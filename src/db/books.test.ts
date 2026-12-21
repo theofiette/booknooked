@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { addBook, deleteBook, getBook, listBooks, updateBook } from './books'
+import { addBook, deleteBook, DuplicateBookError, getBook, listBooks, updateBook } from './books'
 import { db, openDatabase } from './database'
 
 beforeEach(async () => {
@@ -40,9 +40,35 @@ describe('addBook / getBook', () => {
   })
 })
 
+describe('addBook duplicates', () => {
+  it('refuses a book with the same Google Books id', async () => {
+    const first = await addBook({ googleBooksId: 'g1', title: 'Fourth Wing', authors: ['Rebecca Yarros'] })
+    const attempt = addBook({ googleBooksId: 'g1', title: 'Quatrième aile', authors: ['R. Yarros'] })
+    await expect(attempt).rejects.toBeInstanceOf(DuplicateBookError)
+    await expect(attempt).rejects.toMatchObject({ existing: first })
+    expect(await listBooks()).toHaveLength(1)
+  })
+
+  it('refuses the same title and first author, ignoring case, accents and spaces', async () => {
+    await addBook({ title: 'Les Fiancés de l’hiver', authors: ['Christelle Dabos'] })
+    await expect(
+      addBook({ title: 'LES FIANCES  DE L’HIVER', authors: ['christelle dabos'] }),
+    ).rejects.toBeInstanceOf(DuplicateBookError)
+    expect(await listBooks()).toHaveLength(1)
+  })
+
+  it('accepts the same title by another author', async () => {
+    await addBook({ title: 'Persuasion', authors: ['Jane Austen'] })
+    await addBook({ title: 'Persuasion', authors: ['Someone Else'] })
+    expect(await listBooks()).toHaveLength(2)
+  })
+})
+
 describe('listBooks', () => {
   it('lists every book, oldest first', async () => {
     const a = await addBook({ title: 'A', authors: [] })
+    // Two books added in the same millisecond have no defined order.
+    await new Promise((resolve) => setTimeout(resolve, 2))
     const b = await addBook({ title: 'B', authors: [] })
     expect((await listBooks()).map((x) => x.id)).toEqual([a.id, b.id])
   })

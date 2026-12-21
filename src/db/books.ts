@@ -4,18 +4,40 @@ import {
   type BookChanges,
   type NewBookInput,
 } from '../domain/book'
+import { findDuplicate } from '../domain/duplicates'
 import { renumberQueue } from '../domain/queue'
 import type { Book } from '../domain/types'
 import { db } from './database'
+
+/** Thrown by addBook when the book is already in the library. */
+export class DuplicateBookError extends Error {
+  readonly existing: Book
+
+  /**
+   * In: the book already in the library. Out: the error, which keeps that
+   * book so the interface can link to it. Effects: none.
+   */
+  constructor(existing: Book) {
+    super(`Book already in the library: ${existing.id}`)
+    this.name = 'DuplicateBookError'
+    this.existing = existing
+  }
+}
 
 /**
  * Adds a new book.
  * In: the book's fields (status defaults to 'voulu').
  * Out: the saved book, with its new id and dates. A book added as 'a_lire'
- * goes to the end of the timeline. Effects: database.
+ * goes to the end of the timeline. Effects: database. Throws
+ * DuplicateBookError, and saves nothing, if the library already has the
+ * same Google Books id, or the same title and first author.
  */
 export async function addBook(input: NewBookInput): Promise<Book> {
   return db.transaction('rw', db.books, async () => {
+    const existing = findDuplicate(input, await db.books.toArray())
+    if (existing) {
+      throw new DuplicateBookError(existing)
+    }
     const book = createBook(input, crypto.randomUUID(), new Date().toISOString())
     if (book.status === 'a_lire') {
       book.queuePosition = await db.books.where('status').equals('a_lire').count()
