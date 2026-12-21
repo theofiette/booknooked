@@ -8,7 +8,7 @@ import type { CustomSection, Quote, ReadingSheet } from './types'
 export type BuiltInSection = 'review' | 'summary' | 'quotes' | 'tags'
 
 /** Built-in sections in their default order. */
-export const BUILT_IN_SECTIONS: readonly BuiltInSection[] = ['review', 'summary', 'quotes', 'tags']
+export const BUILT_IN_SECTIONS: readonly BuiltInSection[] = ['tags', 'review', 'summary', 'quotes']
 
 /** French title of each built-in section. */
 export const BUILT_IN_SECTION_TITLES: Readonly<Record<BuiltInSection, string>> = {

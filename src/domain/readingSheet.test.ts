@@ -26,13 +26,13 @@ function sheetWithSections(): ReadingSheet {
 
 describe('sectionOrder', () => {
   it('gives the default order for a sheet without one', () => {
-    expect(sectionOrder(emptyReadingSheet())).toEqual(['review', 'summary', 'quotes', 'tags'])
-    expect(sectionOrder(sheetWithSections())).toEqual(['review', 'summary', 'quotes', 'tags', 'c1', 'c2'])
+    expect(sectionOrder(emptyReadingSheet())).toEqual(['tags', 'review', 'summary', 'quotes'])
+    expect(sectionOrder(sheetWithSections())).toEqual(['tags', 'review', 'summary', 'quotes', 'c1', 'c2'])
   })
 
   it('keeps the saved order and appends what is missing', () => {
     const sheet = { ...sheetWithSections(), sectionOrder: ['c2', 'quotes'] }
-    expect(sectionOrder(sheet)).toEqual(['c2', 'quotes', 'review', 'summary', 'tags', 'c1'])
+    expect(sectionOrder(sheet)).toEqual(['c2', 'quotes', 'tags', 'review', 'summary', 'c1'])
   })
 
   it('drops unknown keys and repeats', () => {
@@ -55,17 +55,17 @@ describe('moveSection', () => {
   it('moves a section up and down', () => {
     const sheet = sheetWithSections()
     expect(sectionOrder(moveSection(sheet, 'quotes', 'up'))).toEqual([
-      'review', 'quotes', 'summary', 'tags', 'c1', 'c2',
+      'tags', 'review', 'quotes', 'summary', 'c1', 'c2',
     ])
     expect(sectionOrder(moveSection(sheet, 'c1', 'down'))).toEqual([
-      'review', 'summary', 'quotes', 'tags', 'c2', 'c1',
+      'tags', 'review', 'summary', 'quotes', 'c2', 'c1',
     ])
   })
 
   it('does nothing past the ends or for an unknown key', () => {
     const sheet = sheetWithSections()
     const order = sectionOrder(sheet)
-    expect(sectionOrder(moveSection(sheet, 'review', 'up'))).toEqual(order)
+    expect(sectionOrder(moveSection(sheet, 'tags', 'up'))).toEqual(order)
     expect(sectionOrder(moveSection(sheet, 'c2', 'down'))).toEqual(order)
     expect(sectionOrder(moveSection(sheet, 'nope', 'up'))).toEqual(order)
   })
