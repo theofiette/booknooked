@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   bookFormFromSource,
   bookFormToInput,
+  bookInputFromSource,
   emptyBookForm,
   parseAuthors,
   parsePageCount,
@@ -108,5 +109,29 @@ describe('bookFormToInput', () => {
   it('keeps the Google Books id of a prefilled form', () => {
     const values = bookFormFromSource({ googleBooksId: 'g1', title: 'X', authors: [] })
     expect(bookFormToInput(values).googleBooksId).toBe('g1')
+  })
+})
+
+describe('bookInputFromSource', () => {
+  it('saves a search result as is, with the status voulu', () => {
+    expect(
+      bookInputFromSource({
+        googleBooksId: 'g1',
+        title: ' Dune ',
+        authors: ['Frank Herbert'],
+        language: 'FR',
+        pageCount: 800,
+      }),
+    ).toEqual({
+      googleBooksId: 'g1',
+      title: 'Dune',
+      authors: ['Frank Herbert'],
+      coverUrl: undefined,
+      pageCount: 800,
+      language: 'fr',
+      publishedDate: undefined,
+      description: undefined,
+      status: 'voulu',
+    })
   })
 })

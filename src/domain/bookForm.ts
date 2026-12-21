@@ -144,3 +144,14 @@ function optionalText(text: string): string | undefined {
   const trimmed = text.trim()
   return trimmed === '' ? undefined : trimmed
 }
+
+/**
+ * Builds the input of addBook straight from book data, without the form:
+ * a click on a search result saves the book as is.
+ * In: the source (e.g. a search result). Out: the same input the form
+ * would give unchanged: trimmed fields, lowercase language, status
+ * « voulu ». Effects: none.
+ */
+export function bookInputFromSource(source: BookFormSource): NewBookInput {
+  return bookFormToInput(bookFormFromSource(source))
+}

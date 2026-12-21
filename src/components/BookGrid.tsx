@@ -6,6 +6,8 @@ import { BookCover } from './BookCover'
 // Inputs: books, in display order; onSelect, called with the book the
 // user clicks.
 // Output: a grid of cards (cover + title) that fills the page width.
+// Every title takes the same height: a longer one is cut with « … » and
+// shows in full when the mouse rests on it.
 // Effects: none besides calling onSelect.
 export function BookGrid({ books, onSelect }: { books: readonly Book[]; onSelect: (book: Book) => void }) {
   return (
@@ -14,7 +16,7 @@ export function BookGrid({ books, onSelect }: { books: readonly Book[]; onSelect
         <li key={book.id}>
           <Card type="button" onClick={() => onSelect(book)}>
             <BookCover url={book.coverUrl} title={book.title} size="fill" />
-            <Title>{book.title}</Title>
+            <Title title={book.title}>{book.title}</Title>
           </Card>
         </li>
       ))}
@@ -44,6 +46,7 @@ const Card = styled.button`
   font: inherit;
   text-align: left;
   cursor: pointer;
+  min-width: 0;
 
   &:hover,
   &:focus-visible {
@@ -51,6 +54,14 @@ const Card = styled.button`
   }
 `
 
+// Fixed height of gridTitleLines lines; very long words are broken so
+// they never overflow the card.
 const Title = styled.span`
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: ${({ theme }) => theme.layout.gridTitleLines};
+  height: calc(${({ theme }) => theme.layout.gridTitleLines} * ${({ theme }) => theme.lineHeights.body}em);
+  overflow: hidden;
+  overflow-wrap: anywhere;
   font-weight: ${({ theme }) => theme.fontWeights.bold};
 `

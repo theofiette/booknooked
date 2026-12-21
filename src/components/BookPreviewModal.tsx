@@ -161,6 +161,7 @@ const Top = styled.div`
 
 const Info = styled.div`
   display: flex;
+  min-width: 0;
   flex: 1;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.sm};
@@ -168,6 +169,7 @@ const Info = styled.div`
 
 const Title = styled.h2`
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: ${({ theme }) => theme.fontSizes.title};
   font-weight: ${({ theme }) => theme.fontWeights.bold};
 `

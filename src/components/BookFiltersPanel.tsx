@@ -10,7 +10,7 @@ import {
   type BookFilters,
   type BookSortKey,
 } from '../domain/bookList'
-import { groupTags, tagAppearance } from '../domain/tagAppearance'
+import { groupTags, tagAppearance, type TagGroup } from '../domain/tagAppearance'
 import type { Tag, TagCategory } from '../domain/types'
 import { TextButton } from './Button'
 import { Field, Input, Select } from './Field'
@@ -21,8 +21,9 @@ import { TagChip } from './TagChip'
 // codes found in the library; tags and categories, to build the tag
 // filter; onFiltersChange and onSortChange, called with the new choices.
 // Output: the author field, the language, minimum rating and sort menus,
-// a folding list of tags to toggle (a book must have all the chosen
-// tags), and « Effacer les filtres » when a filter is set.
+// the tag filter (one folding list per category, opened by a click on its
+// name; a book must have all the chosen tags), and « Effacer les filtres »
+// when a filter is set.
 // Effects: none besides calling the handlers.
 export function BookFiltersPanel({
   filters,
@@ -42,8 +43,6 @@ export function BookFiltersPanel({
   onSortChange: (sort: BookSortKey) => void
 }) {
   const ids = { author: useId(), language: useId(), rating: useId(), sort: useId() }
-  // The tag list starts unfolded only when tags are already chosen.
-  const [tagsOpen, setTagsOpen] = useState(filters.tagIds.length > 0)
 
   // toggleTag
   // In: a tag id. Out: nothing. Effects: adds it to the tag filter, or
@@ -118,25 +117,16 @@ export function BookFiltersPanel({
         </Field>
       </Controls>
 
-      <TagFilter open={tagsOpen} onToggle={(e) => setTagsOpen(e.currentTarget.open)}>
-        <summary>
-          Tags{filters.tagIds.length > 0 && ` (${filters.tagIds.length} choisis)`}
-        </summary>
+      <TagFilter>
+        <TagFilterTitle>Tags</TagFilterTitle>
         {groupTags(tags, categories).map((group) => (
-          <Group key={group.title}>
-            <GroupTitle>{group.title}</GroupTitle>
-            <Chips>
-              {group.tags.map((tag) => (
-                <TagChip
-                  key={tag.id}
-                  name={tag.name}
-                  appearance={tagAppearance(tag, categories)}
-                  selected={filters.tagIds.includes(tag.id)}
-                  onClick={() => toggleTag(tag.id)}
-                />
-              ))}
-            </Chips>
-          </Group>
+          <TagGroupFilter
+            key={group.title}
+            group={group}
+            categories={categories}
+            chosen={filters.tagIds}
+            onToggle={toggleTag}
+          />
         ))}
       </TagFilter>
 
@@ -148,6 +138,48 @@ export function BookFiltersPanel({
         </div>
       )}
     </Panel>
+  )
+}
+
+// TagGroupFilter
+// Inputs: group, a category (or « Tags libres ») and its tags; categories,
+// to color the tags; chosen, the ids of the tags in the filter; onToggle,
+// called with the tag the user clicks.
+// Output: the group's name, with how many of its tags are chosen; its tags
+// only show once the user clicks the name. A group that already has
+// chosen tags starts unfolded.
+// Effects: none besides calling onToggle.
+function TagGroupFilter({
+  group,
+  categories,
+  chosen,
+  onToggle,
+}: {
+  group: TagGroup
+  categories: readonly TagCategory[]
+  chosen: readonly string[]
+  onToggle: (id: string) => void
+}) {
+  const count = group.tags.filter((t) => chosen.includes(t.id)).length
+  const [open, setOpen] = useState(count > 0)
+  return (
+    <Group open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        {group.title}
+        {count > 0 && ` (${count})`}
+      </summary>
+      <Chips>
+        {group.tags.map((tag) => (
+          <TagChip
+            key={tag.id}
+            name={tag.name}
+            appearance={tagAppearance(tag, categories)}
+            selected={chosen.includes(tag.id)}
+            onClick={() => onToggle(tag.id)}
+          />
+        ))}
+      </Chips>
+    </Group>
   )
 }
 
@@ -163,22 +195,28 @@ const Controls = styled.div`
   gap: ${({ theme }) => theme.spacing.md};
 `
 
-const TagFilter = styled.details`
+const TagFilter = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing.xs};
+`
+
+const TagFilterTitle = styled.p`
+  margin: 0;
+  font-size: ${({ theme }) => theme.fontSizes.small};
+  font-weight: ${({ theme }) => theme.fontWeights.bold};
+`
+
+const Group = styled.details`
   & > summary {
     cursor: pointer;
+    color: ${({ theme }) => theme.colors.textMuted};
     font-size: ${({ theme }) => theme.fontSizes.small};
-    font-weight: ${({ theme }) => theme.fontWeights.bold};
   }
-`
 
-const Group = styled.div`
-  margin-top: ${({ theme }) => theme.spacing.sm};
-`
-
-const GroupTitle = styled.p`
-  margin: 0 0 ${({ theme }) => theme.spacing.xs};
-  color: ${({ theme }) => theme.colors.textMuted};
-  font-size: ${({ theme }) => theme.fontSizes.small};
+  &[open] > summary {
+    margin-bottom: ${({ theme }) => theme.spacing.xs};
+  }
 `
 
 const Chips = styled.div`

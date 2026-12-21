@@ -76,6 +76,7 @@ export const theme = {
     coverModalWidth: '160px', // cover in the book preview
     bookGridColumnMin: '140px', // narrowest column of the book grid
     modalMaxWidth: '640px', // book preview
+    gridTitleLines: 2, // lines of a title in the book grid before it is cut
     coverAspectRatio: '2 / 3', // empty cover frame
     textAreaMinHeight: '8em',
   },
