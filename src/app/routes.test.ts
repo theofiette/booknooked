@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest'
+import { bookPath, bottomNav, mainNav, paths } from './routes'
+
+describe('routes', () => {
+  it('uses the addresses from the project file', () => {
+    expect(paths).toEqual({
+      home: '/',
+      books: '/livres',
+      book: '/livres/:id',
+      timeline: '/chronologie',
+      addBook: '/ajouter',
+      settings: '/reglages',
+    })
+  })
+
+  it('lists the main pages in the sidebar, settings apart at the bottom', () => {
+    expect(mainNav.map((item) => item.path)).toEqual([
+      '/',
+      '/livres',
+      '/chronologie',
+      '/ajouter',
+    ])
+    expect(bottomNav.map((item) => item.path)).toEqual(['/reglages'])
+  })
+
+  it('has a unique label for each sidebar link', () => {
+    const labels = [...mainNav, ...bottomNav].map((item) => item.label)
+    expect(new Set(labels).size).toBe(labels.length)
+  })
+
+  it('builds a book page address from an id', () => {
+    expect(bookPath('abc-123')).toBe('/livres/abc-123')
+  })
+
+  it('encodes unsafe characters in a book id', () => {
+    expect(bookPath('a/b')).toBe('/livres/a%2Fb')
+  })
+})
