@@ -45,7 +45,7 @@ const Nav = styled.nav`
   height: 100%;
   padding: ${({ theme }) => theme.spacing.md};
   background: ${({ theme }) => theme.colors.surface};
-  border-right: 1px solid ${({ theme }) => theme.colors.border};
+  border-left: 1px solid ${({ theme }) => theme.colors.border};
 `
 
 const Brand = styled(NavLink)`

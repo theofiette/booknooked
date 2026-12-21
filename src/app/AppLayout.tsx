@@ -4,15 +4,15 @@ import { Sidebar } from '../components/Sidebar'
 
 // AppLayout
 // Inputs: none; the current page comes from the router through <Outlet />.
-// Output: the sidebar on the left and the current page on the right.
+// Output: the current page on the left and the sidebar on the right.
 // Effects: none.
 export function AppLayout() {
   return (
     <Shell>
-      <Sidebar />
       <Main>
         <Outlet />
       </Main>
+      <Sidebar />
     </Shell>
   )
 }
