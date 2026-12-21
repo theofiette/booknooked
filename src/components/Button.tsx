@@ -1,17 +1,23 @@
-import styled from 'styled-components'
+import { Link } from 'react-router'
+import styled, { css } from 'styled-components'
 
 // Button
 // Inputs: the usual <button> props (children, onClick, type, disabled…).
 // Output: the app's main action button (filled accent color).
 // Effects: none besides calling the given handlers.
-export const Button = styled.button`
+const mainActionStyle = css`
   padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
   border: none;
   border-radius: ${({ theme }) => theme.radii.sm};
   background: ${({ theme }) => theme.colors.accent};
   color: ${({ theme }) => theme.colors.accentText};
   font: inherit;
+  text-decoration: none;
   cursor: pointer;
+`
+
+export const Button = styled.button`
+  ${mainActionStyle}
 
   &:disabled {
     opacity: ${({ theme }) => theme.opacity.disabled};
@@ -32,4 +38,13 @@ export const TextButton = styled.button`
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
+`
+
+// ButtonLink
+// Inputs: the usual <Link> props (to, children…).
+// Output: a navigation link that looks like the main action button (e.g.
+// « + Ajouter un livre », « Ouvrir la fiche »).
+// Effects: navigation when clicked.
+export const ButtonLink = styled(Link)`
+  ${mainActionStyle}
 `

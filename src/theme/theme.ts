@@ -13,6 +13,7 @@ export const theme = {
     accent: '#3d3d3d',
     accentText: '#ffffff',
     error: '#b3261e',
+    backdrop: 'rgba(0, 0, 0, 0.4)', // behind the book preview
   },
   fonts: {
     body: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
@@ -57,6 +58,13 @@ export const theme = {
     butter: '#f6e3b4',
     periwinkle: '#c9d2f2',
   },
+  // Symbol drawn before a tag's name, for each tag shape.
+  tagShapeGlyphs: {
+    circle: '●',
+    triangle: '▲',
+    star: '★',
+    square: '■',
+  },
   opacity: {
     disabled: 0.5,
   },
@@ -65,6 +73,9 @@ export const theme = {
     contentMaxWidth: '720px', // search and add-a-book form
     coverThumbWidth: '48px', // cover in the search results
     coverPreviewWidth: '96px', // cover preview in the add-a-book form
+    coverModalWidth: '160px', // cover in the book preview
+    bookGridColumnMin: '140px', // narrowest column of the book grid
+    modalMaxWidth: '640px', // book preview
     coverAspectRatio: '2 / 3', // empty cover frame
     textAreaMinHeight: '8em',
   },
