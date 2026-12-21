@@ -12,6 +12,7 @@ export const theme = {
     textMuted: '#6b6b6b',
     accent: '#3d3d3d',
     accentText: '#ffffff',
+    error: '#b3261e',
   },
   fonts: {
     body: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
@@ -56,8 +57,16 @@ export const theme = {
     butter: '#f6e3b4',
     periwinkle: '#c9d2f2',
   },
+  opacity: {
+    disabled: 0.5,
+  },
   layout: {
     sidebarWidth: '240px',
+    contentMaxWidth: '720px', // search and add-a-book form
+    coverThumbWidth: '48px', // cover in the search results
+    coverPreviewWidth: '96px', // cover preview in the add-a-book form
+    coverAspectRatio: '2 / 3', // empty cover frame
+    textAreaMinHeight: '8em',
   },
 } as const
 

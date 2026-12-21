@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyBookChanges, createBook, emptyReadingSheet, removeUndefined } from './book'
+import { applyBookChanges, createBook, emptyReadingSheet, publicationYear, removeUndefined } from './book'
 
 const NOW = '2026-12-21T10:00:00.000Z'
 const LATER = '2026-12-22T10:00:00.000Z'
@@ -71,5 +71,16 @@ describe('removeUndefined', () => {
       c: false,
       d: null,
     })
+  })
+})
+
+describe('publicationYear', () => {
+  it('keeps the year of full or partial dates', () => {
+    expect(publicationYear('2013-06-06')).toBe('2013')
+    expect(publicationYear('2023')).toBe('2023')
+  })
+  it('returns undefined without a year', () => {
+    expect(publicationYear(undefined)).toBeUndefined()
+    expect(publicationYear('inconnue')).toBeUndefined()
   })
 })

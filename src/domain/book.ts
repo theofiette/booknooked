@@ -73,6 +73,15 @@ export function applyBookChanges(book: Book, changes: BookChanges, now: string):
 }
 
 /**
+ * Extracts the year of a publication date.
+ * In: a date such as '2013', '2013-06' or '2013-06-06' (may be missing).
+ * Out: the four-digit year, or undefined if there is none. Effects: none.
+ */
+export function publicationYear(date: string | undefined): string | undefined {
+  return date?.match(/^\d{4}/)?.[0]
+}
+
+/**
  * Returns a copy of an object without its undefined properties, so that
  * absent optional fields are really absent in IndexedDB.
  * In: any object. Out: a shallow copy. Effects: none.
