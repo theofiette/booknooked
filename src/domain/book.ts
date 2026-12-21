@@ -1,0 +1,84 @@
+import type { Book, BookStatus, ReadingSheet } from './types'
+
+/** Fields given when a book is created; the rest gets default values. */
+export interface NewBookInput {
+  googleBooksId?: string
+  title: string
+  authors: string[]
+  coverUrl?: string
+  pageCount?: number
+  language?: string
+  publishedDate?: string
+  description?: string
+  status?: BookStatus // defaults to 'voulu'
+  rating?: number
+  favorite?: boolean
+  tagIds?: string[]
+}
+
+/** Fields that callers may change on an existing book. */
+export type BookChanges = Partial<
+  Omit<Book, 'id' | 'createdAt' | 'updatedAt' | 'queuePosition'>
+>
+
+/** Status proposed by default when a book is added (validated decision). */
+export const DEFAULT_STATUS: BookStatus = 'voulu'
+
+/**
+ * Builds an empty reading sheet.
+ * In: nothing. Out: a new sheet with empty texts and lists. Effects: none.
+ */
+export function emptyReadingSheet(): ReadingSheet {
+  return { summary: '', review: '', quotes: [], customSections: [] }
+}
+
+/**
+ * Builds a complete Book from the user's input.
+ * In: the input, the new id and the current ISO time.
+ * Out: a Book with defaults (status 'voulu', not favorite, no tags, empty
+ * sheet) and no queuePosition (the database sets it). Effects: none.
+ */
+export function createBook(input: NewBookInput, id: string, now: string): Book {
+  return removeUndefined({
+    id,
+    googleBooksId: input.googleBooksId,
+    title: input.title,
+    authors: [...input.authors],
+    coverUrl: input.coverUrl,
+    pageCount: input.pageCount,
+    language: input.language,
+    publishedDate: input.publishedDate,
+    description: input.description,
+    status: input.status ?? DEFAULT_STATUS,
+    rating: input.rating,
+    favorite: input.favorite ?? false,
+    tagIds: [...new Set(input.tagIds ?? [])],
+    sheet: emptyReadingSheet(),
+    createdAt: now,
+    updatedAt: now,
+  })
+}
+
+/**
+ * Applies changes to a book.
+ * In: the current book, the changes and the current ISO time.
+ * Out: a new Book; a change set to undefined removes that optional field,
+ * duplicate tag ids are dropped, updatedAt is refreshed. queuePosition is
+ * kept as is (the database handles it). Effects: none.
+ */
+export function applyBookChanges(book: Book, changes: BookChanges, now: string): Book {
+  const merged: Book = { ...book, ...changes, updatedAt: now }
+  merged.tagIds = [...new Set(merged.tagIds)]
+  return removeUndefined(merged)
+}
+
+/**
+ * Returns a copy of an object without its undefined properties, so that
+ * absent optional fields are really absent in IndexedDB.
+ * In: any object. Out: a shallow copy. Effects: none.
+ */
+export function removeUndefined<T extends object>(value: T): T {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, v]) => v !== undefined),
+  ) as T
+}

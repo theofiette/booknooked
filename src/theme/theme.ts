@@ -40,6 +40,22 @@ export const theme = {
     sm: '4px',
     md: '8px',
   },
+  // Provisional pastel palette for tags. Data stores only the keys
+  // (e.g. 'pink'), so the colors can change without touching saved books.
+  tagPalette: {
+    pink: '#f8c8d4',
+    peach: '#fcd5b5',
+    lemon: '#fdf1a8',
+    mint: '#c4ecd4',
+    sky: '#c3e0f5',
+    lavender: '#d9cdf3',
+    coral: '#f7b7a8',
+    sage: '#d3e2c3',
+    lilac: '#ebc8ec',
+    aqua: '#bfe8e6',
+    butter: '#f6e3b4',
+    periwinkle: '#c9d2f2',
+  },
   layout: {
     sidebarWidth: '240px',
   },
