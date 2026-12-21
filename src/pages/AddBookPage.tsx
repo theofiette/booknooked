@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import styled from 'styled-components'
 import { bookPath } from '../app/routes'
 import { BookForm } from '../components/BookForm'
@@ -9,8 +9,8 @@ import { PageTitle } from '../components/PageTitle'
 import { SearchResultList } from '../components/SearchResultList'
 import { addBook, DuplicateBookError } from '../db/books'
 import {
-  bookFormFromSource,
   bookFormToInput,
+  bookInputFromSource,
   emptyBookForm,
   parseAuthors,
   type BookFormValues,
@@ -44,12 +44,14 @@ type SearchState =
 // Inputs: none.
 // Output: the add-a-book page (#/ajouter). First a Google Books search
 // (title and/or author) with its results, 20 more each time the user
-// scrolls to the bottom (100 at most), and a "Saisie manuelle" link;
-// choosing a result, or manual entry, shows the book form. A book already
-// in the library cannot be saved.
+// scrolls to the bottom (100 at most), and a "Saisie manuelle" link.
+// A click on a result saves that book at once (status « voulu ») and
+// marks it « Ajouté ✓ », so several books can be added in a row; manual
+// entry shows the empty book form. A book already in the library cannot
+// be added again.
 // Effects: network (Google Books search); database (reads every book to
-// detect duplicates, adds the new book); navigation to the new book's page
-// once it is saved.
+// detect duplicates, adds books); navigation to the new book's page after
+// a manual entry.
 export function AddBookPage() {
   const navigate = useNavigate()
   const books = useBooks()
@@ -59,6 +61,11 @@ export function AddBookPage() {
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
   const pending = useRef<AbortController | null>(null)
+  // Search results added during this visit, and those being saved or
+  // whose save failed, by Google Books id.
+  const [added, setAdded] = useState<ReadonlySet<string>>(new Set())
+  const [adding, setAdding] = useState<ReadonlySet<string>>(new Set())
+  const [addFailed, setAddFailed] = useState<ReadonlySet<string>>(new Set())
 
   // Cancels a running search when the page closes.
   useEffect(() => () => pending.current?.abort(), [])
@@ -121,6 +128,50 @@ export function AddBookPage() {
   function openForm(values: BookFormValues) {
     setSaveFailed(false)
     setForm(values)
+  }
+
+  // addResult
+  // In: the search result the user clicked. Out: nothing.
+  // Effects: database (adds the book as is, status « voulu »); the result
+  // then shows « Ajouté ✓ » and the user stays on the search.
+  async function addResult(result: BookSearchResult) {
+    const id = result.googleBooksId
+    setAdding((s) => new Set(s).add(id))
+    setAddFailed((s) => without(s, id))
+    try {
+      await addBook(bookInputFromSource(result))
+      setAdded((s) => new Set(s).add(id))
+    } catch (error) {
+      // A duplicate shows as « Déjà dans ta bibliothèque » by itself.
+      if (!(error instanceof DuplicateBookError)) {
+        console.error('Could not save the book', error)
+        setAddFailed((s) => new Set(s).add(id))
+      }
+    } finally {
+      setAdding((s) => without(s, id))
+    }
+  }
+
+  // resultStatus
+  // In: a search result. Out: the line shown next to it: « Ajout… »,
+  // « Ajouté ✓ », a link to the book already in the library, an error, or
+  // nothing. Effects: none.
+  function resultStatus(result: BookSearchResult) {
+    const id = result.googleBooksId
+    if (adding.has(id)) {
+      return 'Ajout…'
+    }
+    if (added.has(id)) {
+      return 'Ajouté ✓'
+    }
+    const existing = books ? findDuplicate(result, books) : undefined
+    if (existing) {
+      return <ExistingLink to={bookPath(existing.id)}>Déjà dans ta bibliothèque</ExistingLink>
+    }
+    if (addFailed.has(id)) {
+      return <ErrorText role="alert">L’ajout a échoué. Réessaie.</ErrorText>
+    }
+    return null
   }
 
   // save
@@ -205,7 +256,14 @@ export function AddBookPage() {
           )}
           <SearchResultList
             results={search.results}
-            onSelect={(result) => openForm(bookFormFromSource(result))}
+            canSelect={(result) =>
+              books !== undefined &&
+              !adding.has(result.googleBooksId) &&
+              !added.has(result.googleBooksId) &&
+              !findDuplicate(result, books)
+            }
+            renderStatus={resultStatus}
+            onSelect={(result) => void addResult(result)}
           />
           <div ref={endOfList} />
           {search.loadingMore && <Message role="status">Chargement…</Message>}
@@ -241,3 +299,21 @@ const Message = styled.p`
   margin: 0;
   color: ${({ theme }) => theme.colors.textMuted};
 `
+
+const ExistingLink = styled(Link)`
+  color: ${({ theme }) => theme.colors.text};
+`
+
+const ErrorText = styled.span`
+  color: ${({ theme }) => theme.colors.error};
+`
+
+/**
+ * Copies a set without one value.
+ * In: the set and the value. Out: a new set. Effects: none.
+ */
+function without(set: ReadonlySet<string>, value: string): ReadonlySet<string> {
+  const copy = new Set(set)
+  copy.delete(value)
+  return copy
+}
