@@ -32,6 +32,10 @@ export interface ReadingSheet {
   review: string // overall opinion
   quotes: Quote[]
   customSections: CustomSection[]
+  // Display order of the sections: 'review', 'summary', 'quotes', 'tags'
+  // and custom section ids. Optional: absent on books saved before step 5,
+  // where the default order applies (see domain/readingSheet.ts).
+  sectionOrder?: string[]
 }
 
 export interface Book {

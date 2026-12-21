@@ -15,6 +15,8 @@ export const theme = {
     error: '#b3261e',
     backdrop: 'rgba(0, 0, 0, 0.4)', // behind the book preview
     placeholderCover: '#ffffff', // fake cover of a book without one
+    star: '#3d3d3d', // filled part of a rating star
+    starEmpty: '#c4c4c4', // empty part of a rating star
   },
   fonts: {
     body: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
@@ -23,6 +25,8 @@ export const theme = {
     small: '0.875rem',
     body: '1rem',
     title: '1.5rem',
+    sectionTitle: '1.125rem', // headings inside a page (Tags, Fiche de lecture…)
+    star: '1.75rem', // rating stars
     brand: '1.25rem',
   },
   fontWeights: {
@@ -66,6 +70,16 @@ export const theme = {
     star: '★',
     square: '■',
   },
+  // Symbols of the small icon buttons (their French names are given to
+  // screen readers by the components).
+  icons: {
+    edit: '✎',
+    remove: '×',
+    moveUp: '↑',
+    moveDown: '↓',
+    starFull: '★',
+    starEmpty: '☆',
+  },
   opacity: {
     disabled: 0.5,
   },
@@ -80,6 +94,9 @@ export const theme = {
     gridTitleLines: 2, // lines of a title in the book grid before it is cut
     coverAspectRatio: '2 / 3', // every cover, real or fake
     textAreaMinHeight: '8em',
+    colorSwatchSize: '1.75rem', // color choices of a tag or category
+    swatchBorderWidth: '2px', // outline of the chosen color or shape
+    quoteBorderWidth: '3px', // line on the left of a quote
   },
 } as const
 

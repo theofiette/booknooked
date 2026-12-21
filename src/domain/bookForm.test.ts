@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { createBook } from './book'
 import {
+  bookFormFromBook,
+  bookFormToChanges,
   bookFormFromSource,
   bookFormToInput,
   bookInputFromSource,
@@ -133,5 +136,46 @@ describe('bookInputFromSource', () => {
       description: undefined,
       status: 'voulu',
     })
+  })
+})
+
+describe('bookFormFromBook / bookFormToChanges', () => {
+  const book = createBook(
+    {
+      googleBooksId: 'g1',
+      title: 'Fourth Wing',
+      authors: ['Rebecca Yarros'],
+      pageCount: 512,
+      language: 'en',
+      status: 'lu',
+    },
+    'b1',
+    '2026-12-21T00:00:00.000Z',
+  )
+
+  it('fills the form with the book, missing fields as empty texts', () => {
+    const values = bookFormFromBook(book)
+    expect(values).toMatchObject({
+      googleBooksId: 'g1',
+      title: 'Fourth Wing',
+      authors: 'Rebecca Yarros',
+      pageCount: '512',
+      language: 'en',
+      coverUrl: '',
+      description: '',
+      status: 'lu',
+    })
+  })
+
+  it('turns the edited form into changes, emptied fields becoming undefined', () => {
+    const values = { ...bookFormFromBook(book), title: ' Onyx Storm ', pageCount: '', authors: 'A, B' }
+    const changes = bookFormToChanges(values)
+    expect(changes.title).toBe('Onyx Storm')
+    expect(changes.authors).toEqual(['A', 'B'])
+    expect('pageCount' in changes).toBe(true)
+    expect(changes.pageCount).toBeUndefined()
+    expect(changes.language).toBe('en')
+    expect('status' in changes).toBe(false)
+    expect('googleBooksId' in changes).toBe(false)
   })
 })
