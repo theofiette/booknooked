@@ -1,4 +1,4 @@
-// Google Books search (public API, no key in V1).
+// Google Books search (public API, with a browser key).
 // Isolated here so that another source (e.g. Open Library) can be added
 // later behind the same result type.
 
@@ -48,8 +48,28 @@ export const GOOGLE_BOOKS_API_KEY: string = import.meta.env.VITE_GOOGLE_BOOKS_AP
 
 export const GOOGLE_BOOKS_ENDPOINT = 'https://www.googleapis.com/books/v1/volumes'
 
-/** Number of results asked for (the API's maximum is 40). */
-export const MAX_RESULTS = 20
+/** Books asked for at each request (one "page" of results). */
+export const PAGE_SIZE = 20
+
+/** Most results shown for one search (5 pages). */
+export const MAX_TOTAL_RESULTS = 100
+
+/**
+ * How the words are matched:
+ * - strict: title words in titles (intitle:), author words in authors
+ *   (inauthor:). Precise, but one wrong word gives nothing.
+ * - relaxed: every word searched anywhere in the book, which lets Google
+ *   tolerate more mistakes. Used when the strict search finds nothing.
+ */
+export type SearchMode = 'strict' | 'relaxed'
+
+/** One page of results, and where the next page starts. */
+export interface SearchPage {
+  results: BookSearchResult[]
+  mode: SearchMode // the mode that gave these results
+  nextIndex: number // startIndex of the next page
+  hasMore: boolean // false once MAX_TOTAL_RESULTS is reached or nothing is left
+}
 
 /**
  * Tells whether a query has something to search.
@@ -62,19 +82,29 @@ export function isSearchable(query: BookSearchQuery): boolean {
 
 /**
  * Builds the Google Books request address.
- * In: a searchable query and the API key (may be empty). Out: the URL;
- * every word of the title is searched in titles (intitle:) and every word
- * of the author in authors (inauthor:); the key is added when not empty.
- * Effects: none.
+ * In: a searchable query, the match mode, the index of the first result
+ * and the API key (may be empty). Out: the URL for one page of PAGE_SIZE
+ * books; the key is added when not empty. Effects: none.
  */
-export function buildSearchUrl(query: BookSearchQuery, apiKey = ''): string {
-  const terms = [
-    ...words(query.title).map((word) => `intitle:${word}`),
-    ...words(query.author).map((word) => `inauthor:${word}`),
-  ]
+export function buildSearchUrl(
+  query: BookSearchQuery,
+  mode: SearchMode = 'strict',
+  startIndex = 0,
+  apiKey = '',
+): string {
+  const titleWords = words(query.title)
+  const authorWords = words(query.author)
+  const terms =
+    mode === 'strict'
+      ? [
+          ...titleWords.map((word) => `intitle:${word}`),
+          ...authorWords.map((word) => `inauthor:${word}`),
+        ]
+      : [...titleWords, ...authorWords]
   const params = new URLSearchParams({
     q: terms.join(' '),
-    maxResults: String(MAX_RESULTS),
+    startIndex: String(startIndex),
+    maxResults: String(PAGE_SIZE),
     printType: 'books',
   })
   if (apiKey !== '') {
@@ -84,28 +114,79 @@ export function buildSearchUrl(query: BookSearchQuery, apiKey = ''): string {
 }
 
 /**
- * Searches books on Google Books.
+ * Searches books on Google Books: first page of results.
  * In: the query, and options (API key, fetch function, abort signal).
- * Out: the books found (empty list if none, or if the query is blank),
- * without duplicate ids. Effects: network. Throws BookSearchError when the
+ * Out: the first page, from the strict search, or from the relaxed search
+ * when the strict one finds nothing (empty page if the query is blank).
+ * Effects: network (one or two requests). Throws BookSearchError when the
  * network or the API fails (e.g. 429, quota exceeded), and the AbortError
  * when the signal aborts.
  */
 export async function searchBooks(
   query: BookSearchQuery,
   options: SearchOptions = {},
-): Promise<BookSearchResult[]> {
+): Promise<SearchPage> {
+  if (!isSearchable(query)) {
+    return { results: [], mode: 'strict', nextIndex: 0, hasMore: false }
+  }
+  const strict = await fetchPage(query, 'strict', 0, options)
+  if (strict.results.length > 0) {
+    return strict
+  }
+  return fetchPage(query, 'relaxed', 0, options)
+}
+
+/**
+ * Loads the page that follows a previous one (infinite scroll).
+ * In: the same query, the previous page and the options.
+ * Out: the next page, in the same mode; an empty page without request
+ * when the previous one said there is nothing more. Effects: network.
+ * Throws like searchBooks.
+ */
+export async function loadMoreBooks(
+  query: BookSearchQuery,
+  previous: SearchPage,
+  options: SearchOptions = {},
+): Promise<SearchPage> {
+  if (!previous.hasMore) {
+    return { ...previous, results: [] }
+  }
+  return fetchPage(query, previous.mode, previous.nextIndex, options)
+}
+
+/**
+ * Appends a page of results to the ones already shown.
+ * In: the results shown and the new ones. Out: a new list with the new
+ * results that were not shown yet (Google may repeat a book across pages).
+ * Effects: none.
+ */
+export function mergeResults(
+  shown: readonly BookSearchResult[],
+  added: readonly BookSearchResult[],
+): BookSearchResult[] {
+  const ids = new Set(shown.map((result) => result.googleBooksId))
+  return [...shown, ...added.filter((result) => !ids.has(result.googleBooksId))]
+}
+
+/**
+ * Requests one page from Google Books.
+ * In: the query, the mode, the index of the first result and the options.
+ * Out: the page. Effects: network. Throws like searchBooks.
+ */
+async function fetchPage(
+  query: BookSearchQuery,
+  mode: SearchMode,
+  startIndex: number,
+  options: SearchOptions,
+): Promise<SearchPage> {
   const {
     apiKey = GOOGLE_BOOKS_API_KEY,
     fetchFn = (url: string, init?: RequestInit) => fetch(url, init),
     signal,
   } = options
-  if (!isSearchable(query)) {
-    return []
-  }
   let response: Response
   try {
-    response = await fetchFn(buildSearchUrl(query, apiKey), { signal })
+    response = await fetchFn(buildSearchUrl(query, mode, startIndex, apiKey), { signal })
   } catch (error) {
     if (signal?.aborted) {
       throw error
@@ -121,7 +202,15 @@ export async function searchBooks(
   } catch (error) {
     throw new BookSearchError('Google Books sent invalid JSON', { cause: error })
   }
-  return parseSearchResponse(body)
+  const nextIndex = startIndex + PAGE_SIZE
+  const rawCount = isRecord(body) && Array.isArray(body.items) ? body.items.length : 0
+  const total = isRecord(body) && typeof body.totalItems === 'number' ? body.totalItems : undefined
+  return {
+    results: parseSearchResponse(body),
+    mode,
+    nextIndex,
+    hasMore: rawCount > 0 && nextIndex < MAX_TOTAL_RESULTS && (total === undefined || nextIndex < total),
+  }
 }
 
 /**

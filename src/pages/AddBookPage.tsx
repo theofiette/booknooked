@@ -17,19 +17,34 @@ import {
 } from '../domain/bookForm'
 import { findDuplicate } from '../domain/duplicates'
 import { useBooks } from '../hooks/useBooks'
-import { searchBooks, type BookSearchQuery, type BookSearchResult } from '../services/googleBooks'
+import { useOnVisible } from '../hooks/useOnVisible'
+import {
+  loadMoreBooks,
+  mergeResults,
+  searchBooks,
+  type BookSearchQuery,
+  type BookSearchResult,
+  type SearchPage,
+} from '../services/googleBooks'
 
 /** Where the Google Books search stands. */
 type SearchState =
   | { kind: 'idle' }
   | { kind: 'loading' }
-  | { kind: 'done'; results: BookSearchResult[] }
+  | {
+      kind: 'done'
+      results: BookSearchResult[] // every page loaded so far
+      lastPage: SearchPage // tells how to load the next page
+      loadingMore: boolean
+      moreFailed: boolean
+    }
   | { kind: 'error' }
 
 // AddBookPage
 // Inputs: none.
 // Output: the add-a-book page (#/ajouter). First a Google Books search
-// (title and/or author) with its results and a "Saisie manuelle" link;
+// (title and/or author) with its results, 20 more each time the user
+// scrolls to the bottom (100 at most), and a "Saisie manuelle" link;
 // choosing a result, or manual entry, shows the book form. A book already
 // in the library cannot be saved.
 // Effects: network (Google Books search); database (reads every book to
@@ -58,14 +73,47 @@ export function AddBookPage() {
     setQuery(nextQuery)
     setSearch({ kind: 'loading' })
     try {
-      const results = await searchBooks(nextQuery, { signal: controller.signal })
-      setSearch({ kind: 'done', results })
+      const page = await searchBooks(nextQuery, { signal: controller.signal })
+      setSearch({ kind: 'done', results: page.results, lastPage: page, loadingMore: false, moreFailed: false })
     } catch {
       if (!controller.signal.aborted) {
         setSearch({ kind: 'error' })
       }
     }
   }
+
+  // loadMore
+  // In: nothing (uses the current query and last page). Out: nothing.
+  // Effects: network; appends the next page to the results.
+  async function loadMore() {
+    if (search.kind !== 'done' || search.loadingMore || !search.lastPage.hasMore) {
+      return
+    }
+    const current = search
+    const controller = new AbortController()
+    pending.current = controller
+    setSearch({ ...current, loadingMore: true, moreFailed: false })
+    try {
+      const page = await loadMoreBooks(query, current.lastPage, { signal: controller.signal })
+      setSearch({
+        kind: 'done',
+        results: mergeResults(current.results, page.results),
+        lastPage: page,
+        loadingMore: false,
+        moreFailed: false,
+      })
+    } catch {
+      if (!controller.signal.aborted) {
+        setSearch({ ...current, loadingMore: false, moreFailed: true })
+      }
+    }
+  }
+
+  // The empty element under the results: when it scrolls into view, the
+  // next page is loaded (stops after a failure until "Réessayer").
+  const canLoadMore =
+    search.kind === 'done' && search.lastPage.hasMore && !search.loadingMore && !search.moreFailed
+  const endOfList = useOnVisible<HTMLDivElement>(() => void loadMore(), canLoadMore)
 
   // openForm
   // In: the starting values (prefilled or empty). Out: nothing.
@@ -151,10 +199,25 @@ export function AddBookPage() {
         </Message>
       )}
       {search.kind === 'done' && search.results.length > 0 && (
-        <SearchResultList
-          results={search.results}
-          onSelect={(result) => openForm(bookFormFromSource(result))}
-        />
+        <>
+          {search.lastPage.mode === 'relaxed' && (
+            <Message role="status">Aucun résultat exact : voici les livres les plus proches.</Message>
+          )}
+          <SearchResultList
+            results={search.results}
+            onSelect={(result) => openForm(bookFormFromSource(result))}
+          />
+          <div ref={endOfList} />
+          {search.loadingMore && <Message role="status">Chargement…</Message>}
+          {search.moreFailed && (
+            <Message role="alert">
+              Impossible de charger plus de résultats.{' '}
+              <TextButton type="button" onClick={() => void loadMore()}>
+                Réessayer
+              </TextButton>
+            </Message>
+          )}
+        </>
       )}
     </Page>
   )
