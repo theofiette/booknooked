@@ -58,7 +58,7 @@ export function AddBookPage() {
     setQuery(nextQuery)
     setSearch({ kind: 'loading' })
     try {
-      const results = await searchBooks(nextQuery, undefined, controller.signal)
+      const results = await searchBooks(nextQuery, { signal: controller.signal })
       setSearch({ kind: 'done', results })
     } catch {
       if (!controller.signal.aborted) {

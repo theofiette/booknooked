@@ -59,6 +59,11 @@ describe('buildSearchUrl', () => {
     expect(url.searchParams.get('printType')).toBe('books')
   })
 
+  it('adds the API key only when there is one', () => {
+    expect(new URL(buildSearchUrl({ title: 'Dune', author: '' }, 'k1')).searchParams.get('key')).toBe('k1')
+    expect(new URL(buildSearchUrl({ title: 'Dune', author: '' }, '')).searchParams.has('key')).toBe(false)
+  })
+
   it('works with an author only', () => {
     const url = new URL(buildSearchUrl({ title: '', author: 'Sarah J. Maas' }))
     expect(url.searchParams.get('q')).toBe('inauthor:Sarah inauthor:J. inauthor:Maas')
@@ -133,20 +138,27 @@ describe('parseSearchResponse', () => {
 describe('searchBooks', () => {
   it('calls Google Books and returns the parsed results', async () => {
     const fetchFn = fakeFetch({ items: [frenchVolume, englishVolume] })
-    const results = await searchBooks({ title: 'fiancés', author: '' }, fetchFn)
+    const results = await searchBooks({ title: 'fiancés', author: '' }, { apiKey: '', fetchFn })
     expect(fetchFn.calls).toHaveLength(1)
     expect(fetchFn.calls[0]).toContain('intitle%3Afianc%C3%A9s')
     expect(results).toHaveLength(2)
+    expect(new URL(fetchFn.calls[0] ?? '').searchParams.has('key')).toBe(false)
+  })
+
+  it('sends the API key when one is given', async () => {
+    const fetchFn = fakeFetch({ items: [] })
+    await searchBooks({ title: 'dune', author: '' }, { apiKey: 'abc123', fetchFn })
+    expect(new URL(fetchFn.calls[0] ?? '').searchParams.get('key')).toBe('abc123')
   })
 
   it('does not call the network for a blank query', async () => {
     const fetchFn = fakeFetch({ items: [] })
-    expect(await searchBooks({ title: '', author: ' ' }, fetchFn)).toEqual([])
+    expect(await searchBooks({ title: '', author: ' ' }, { fetchFn })).toEqual([])
     expect(fetchFn.calls).toHaveLength(0)
   })
 
   it('throws BookSearchError when the API answers an error', async () => {
-    await expect(searchBooks({ title: 'x', author: '' }, fakeFetch({ error: {} }, 429))).rejects.toBeInstanceOf(
+    await expect(searchBooks({ title: 'x', author: '' }, { fetchFn: fakeFetch({ error: {} }, 429) })).rejects.toBeInstanceOf(
       BookSearchError,
     )
   })
@@ -155,12 +167,12 @@ describe('searchBooks', () => {
     const offline: FetchFunction = async () => {
       throw new TypeError('Failed to fetch')
     }
-    await expect(searchBooks({ title: 'x', author: '' }, offline)).rejects.toBeInstanceOf(BookSearchError)
+    await expect(searchBooks({ title: 'x', author: '' }, { fetchFn: offline })).rejects.toBeInstanceOf(BookSearchError)
   })
 
   it('throws BookSearchError on invalid JSON', async () => {
     const broken: FetchFunction = async () => new Response('<html>', { status: 200 })
-    await expect(searchBooks({ title: 'x', author: '' }, broken)).rejects.toBeInstanceOf(BookSearchError)
+    await expect(searchBooks({ title: 'x', author: '' }, { fetchFn: broken })).rejects.toBeInstanceOf(BookSearchError)
   })
 
   it('lets an abort through unchanged', async () => {
@@ -170,6 +182,6 @@ describe('searchBooks', () => {
       controller.abort()
       throw abortError
     }
-    await expect(searchBooks({ title: 'x', author: '' }, aborting, controller.signal)).rejects.toBe(abortError)
+    await expect(searchBooks({ title: 'x', author: '' }, { fetchFn: aborting, signal: controller.signal })).rejects.toBe(abortError)
   })
 })

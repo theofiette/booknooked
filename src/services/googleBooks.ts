@@ -31,6 +31,21 @@ export class BookSearchError extends Error {
 /** The fetch function used for the request (replaced in tests). */
 export type FetchFunction = (url: string, init?: RequestInit) => Promise<Response>
 
+/** Options of a search; every field has a default. */
+export interface SearchOptions {
+  apiKey?: string // defaults to GOOGLE_BOOKS_API_KEY
+  fetchFn?: FetchFunction // defaults to the browser's fetch
+  signal?: AbortSignal // aborts the request
+}
+
+/**
+ * Browser API key, read at build time from VITE_GOOGLE_BOOKS_API_KEY
+ * (.env.local on the dev machine, a GitHub secret for the deployment).
+ * It is public by nature: Google restricts it to the app's addresses.
+ * Empty when not configured: the request is then sent without a key.
+ */
+export const GOOGLE_BOOKS_API_KEY: string = import.meta.env.VITE_GOOGLE_BOOKS_API_KEY ?? ''
+
 export const GOOGLE_BOOKS_ENDPOINT = 'https://www.googleapis.com/books/v1/volumes'
 
 /** Number of results asked for (the API's maximum is 40). */
@@ -47,11 +62,12 @@ export function isSearchable(query: BookSearchQuery): boolean {
 
 /**
  * Builds the Google Books request address.
- * In: a searchable query. Out: the URL; every word of the title is searched
- * in titles (intitle:) and every word of the author in authors (inauthor:).
+ * In: a searchable query and the API key (may be empty). Out: the URL;
+ * every word of the title is searched in titles (intitle:) and every word
+ * of the author in authors (inauthor:); the key is added when not empty.
  * Effects: none.
  */
-export function buildSearchUrl(query: BookSearchQuery): string {
+export function buildSearchUrl(query: BookSearchQuery, apiKey = ''): string {
   const terms = [
     ...words(query.title).map((word) => `intitle:${word}`),
     ...words(query.author).map((word) => `inauthor:${word}`),
@@ -61,27 +77,35 @@ export function buildSearchUrl(query: BookSearchQuery): string {
     maxResults: String(MAX_RESULTS),
     printType: 'books',
   })
+  if (apiKey !== '') {
+    params.set('key', apiKey)
+  }
   return `${GOOGLE_BOOKS_ENDPOINT}?${params.toString()}`
 }
 
 /**
  * Searches books on Google Books.
- * In: the query, and optionally the fetch function and an abort signal.
+ * In: the query, and options (API key, fetch function, abort signal).
  * Out: the books found (empty list if none, or if the query is blank),
  * without duplicate ids. Effects: network. Throws BookSearchError when the
- * network or the API fails, and the AbortError when the signal aborts.
+ * network or the API fails (e.g. 429, quota exceeded), and the AbortError
+ * when the signal aborts.
  */
 export async function searchBooks(
   query: BookSearchQuery,
-  fetchFn: FetchFunction = (url, init) => fetch(url, init),
-  signal?: AbortSignal,
+  options: SearchOptions = {},
 ): Promise<BookSearchResult[]> {
+  const {
+    apiKey = GOOGLE_BOOKS_API_KEY,
+    fetchFn = (url: string, init?: RequestInit) => fetch(url, init),
+    signal,
+  } = options
   if (!isSearchable(query)) {
     return []
   }
   let response: Response
   try {
-    response = await fetchFn(buildSearchUrl(query), { signal })
+    response = await fetchFn(buildSearchUrl(query, apiKey), { signal })
   } catch (error) {
     if (signal?.aborted) {
       throw error
