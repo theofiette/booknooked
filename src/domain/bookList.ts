@@ -33,8 +33,6 @@ export const BOOK_SORTS: readonly { key: BookSortKey; label: string }[] = [
 export interface BookFilters {
   tagIds: string[] // the book must have ALL of them (validated decision)
   author: string // part of an author's name; '' = any author
-  language: string // exact language code; '' = any language
-  minRating?: number // books without a rating are left out when set
 }
 
 /** Everything the list page keeps in its address. */
@@ -60,7 +58,7 @@ export function defaultBookListState(): BookListState {
  * In: nothing. Out: empty filters. Effects: none.
  */
 export function emptyFilters(): BookFilters {
-  return { tagIds: [], author: '', language: '' }
+  return { tagIds: [], author: '' }
 }
 
 /**
@@ -69,12 +67,7 @@ export function emptyFilters(): BookFilters {
  * Effects: none.
  */
 export function hasActiveFilters(filters: BookFilters): boolean {
-  return (
-    filters.tagIds.length > 0 ||
-    filters.author.trim() !== '' ||
-    filters.language !== '' ||
-    filters.minRating !== undefined
-  )
+  return filters.tagIds.length > 0 || filters.author.trim() !== ''
 }
 
 /**
@@ -88,9 +81,9 @@ export function isInTab(book: Book, tab: BookListTab): boolean {
 
 /**
  * Tells whether a book passes every filter.
- * In: the book and the filters. Out: true if it has all the chosen tags,
- * an author containing the typed text (case, accents and spaces ignored),
- * the chosen language, and at least the minimum rating. Effects: none.
+ * In: the book and the filters. Out: true if it has all the chosen tags
+ * and an author containing the typed text (case, accents and spaces
+ * ignored). Effects: none.
  */
 export function matchesFilters(book: Book, filters: BookFilters): boolean {
   if (!filters.tagIds.every((id) => book.tagIds.includes(id))) {
@@ -98,12 +91,6 @@ export function matchesFilters(book: Book, filters: BookFilters): boolean {
   }
   const author = normalizeForComparison(filters.author)
   if (author !== '' && !book.authors.some((a) => normalizeForComparison(a).includes(author))) {
-    return false
-  }
-  if (filters.language !== '' && normalizeLanguage(book.language) !== filters.language) {
-    return false
-  }
-  if (filters.minRating !== undefined && (book.rating ?? 0) < filters.minRating) {
     return false
   }
   return true
@@ -186,47 +173,6 @@ export function tabCounts(books: readonly Book[], filters: BookFilters): Record<
 }
 
 /**
- * Normalizes a language code so that « FR » and « fr » are the same.
- * In: a code, possibly missing. Out: the trimmed lowercase code, or ''.
- * Effects: none.
- */
-export function normalizeLanguage(language: string | undefined): string {
-  return (language ?? '').trim().toLowerCase()
-}
-
-/** French names of the most common language codes. */
-const LANGUAGE_LABELS: Readonly<Record<string, string>> = {
-  fr: 'Français',
-  en: 'Anglais',
-  es: 'Espagnol',
-  de: 'Allemand',
-  it: 'Italien',
-  ja: 'Japonais',
-}
-
-/**
- * Gives the name shown for a language code.
- * In: a normalized code. Out: its French name when known, else the code
- * in capitals (e.g. « PT »). Effects: none.
- */
-export function languageLabel(code: string): string {
-  return LANGUAGE_LABELS[code] ?? code.toUpperCase()
-}
-
-/**
- * Lists the languages used in the library, for the language filter.
- * In: every book. Out: distinct normalized codes, sorted by their French
- * name; books without a language are ignored. Effects: none.
- */
-export function libraryLanguages(books: readonly Book[]): string[] {
-  const codes = new Set(books.map((b) => normalizeLanguage(b.language)).filter((c) => c !== ''))
-  return [...codes].sort((a, b) => compareText(languageLabel(a), languageLabel(b)))
-}
-
-/** Minimum ratings offered by the filter: 0.5, 1, … 5. */
-export const MIN_RATING_CHOICES: readonly number[] = Array.from({ length: 10 }, (_, i) => (i + 1) / 2)
-
-/**
  * Writes a rating the French way.
  * In: a rating such as 4.5. Out: « 4,5 ». Effects: none.
  */
@@ -239,8 +185,6 @@ const PARAMS = {
   tab: 'statut',
   tags: 'tags',
   author: 'auteur',
-  language: 'langue',
-  minRating: 'note',
   sort: 'tri',
 } as const
 
@@ -267,11 +211,6 @@ export function parseBookListState(params: URLSearchParams): BookListState {
     state.filters.tagIds = [...new Set(tags.split(',').filter((id) => id !== ''))]
   }
   state.filters.author = params.get(PARAMS.author) ?? ''
-  state.filters.language = normalizeLanguage(params.get(PARAMS.language) ?? '')
-  const rating = Number(params.get(PARAMS.minRating))
-  if (MIN_RATING_CHOICES.includes(rating)) {
-    state.filters.minRating = rating
-  }
   return state
 }
 
@@ -290,12 +229,6 @@ export function serializeBookListState(state: BookListState): URLSearchParams {
   }
   if (state.filters.author !== '') {
     params.set(PARAMS.author, state.filters.author)
-  }
-  if (state.filters.language !== '') {
-    params.set(PARAMS.language, state.filters.language)
-  }
-  if (state.filters.minRating !== undefined) {
-    params.set(PARAMS.minRating, String(state.filters.minRating))
   }
   if (state.sort !== DEFAULT_SORT) {
     params.set(PARAMS.sort, state.sort)

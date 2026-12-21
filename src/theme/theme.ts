@@ -14,6 +14,7 @@ export const theme = {
     accentText: '#ffffff',
     error: '#b3261e',
     backdrop: 'rgba(0, 0, 0, 0.4)', // behind the book preview
+    placeholderCover: '#ffffff', // fake cover of a book without one
   },
   fonts: {
     body: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
@@ -77,7 +78,7 @@ export const theme = {
     bookGridColumnMin: '140px', // narrowest column of the book grid
     modalMaxWidth: '640px', // book preview
     gridTitleLines: 2, // lines of a title in the book grid before it is cut
-    coverAspectRatio: '2 / 3', // empty cover frame
+    coverAspectRatio: '2 / 3', // every cover, real or fake
     textAreaMinHeight: '8em',
   },
 } as const

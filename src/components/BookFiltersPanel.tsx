@@ -3,10 +3,7 @@ import styled from 'styled-components'
 import {
   BOOK_SORTS,
   emptyFilters,
-  formatRating,
   hasActiveFilters,
-  languageLabel,
-  MIN_RATING_CHOICES,
   type BookFilters,
   type BookSortKey,
 } from '../domain/bookList'
@@ -17,10 +14,9 @@ import { Field, Input, Select } from './Field'
 import { TagChip } from './TagChip'
 
 // BookFiltersPanel
-// Inputs: filters and sort, the current choices; languages, the language
-// codes found in the library; tags and categories, to build the tag
+// Inputs: filters and sort, the current choices; tags and categories, to build the tag
 // filter; onFiltersChange and onSortChange, called with the new choices.
-// Output: the author field, the language, minimum rating and sort menus,
+// Output: the author field, the sort menu,
 // the tag filter (one folding list per category, opened by a click on its
 // name; a book must have all the chosen tags), and « Effacer les filtres »
 // when a filter is set.
@@ -28,7 +24,6 @@ import { TagChip } from './TagChip'
 export function BookFiltersPanel({
   filters,
   sort,
-  languages,
   tags,
   categories,
   onFiltersChange,
@@ -36,13 +31,12 @@ export function BookFiltersPanel({
 }: {
   filters: BookFilters
   sort: BookSortKey
-  languages: readonly string[]
   tags: readonly Tag[]
   categories: readonly TagCategory[]
   onFiltersChange: (filters: BookFilters) => void
   onSortChange: (sort: BookSortKey) => void
 }) {
-  const ids = { author: useId(), language: useId(), rating: useId(), sort: useId() }
+  const ids = { author: useId(), sort: useId() }
 
   // toggleTag
   // In: a tag id. Out: nothing. Effects: adds it to the tag filter, or
@@ -65,37 +59,6 @@ export function BookFiltersPanel({
             placeholder="Nom de l’auteur"
             onChange={(e) => onFiltersChange({ ...filters, author: e.target.value })}
           />
-        </Field>
-        <Field label="Langue" htmlFor={ids.language}>
-          <Select
-            id={ids.language}
-            value={filters.language}
-            onChange={(e) => onFiltersChange({ ...filters, language: e.target.value })}
-          >
-            <option value="">Toutes</option>
-            {languages.map((code) => (
-              <option key={code} value={code}>
-                {languageLabel(code)}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Note minimale" htmlFor={ids.rating}>
-          <Select
-            id={ids.rating}
-            value={filters.minRating === undefined ? '' : String(filters.minRating)}
-            onChange={(e) => {
-              const minRating = e.target.value === '' ? undefined : Number(e.target.value)
-              onFiltersChange({ ...filters, minRating })
-            }}
-          >
-            <option value="">Toutes</option>
-            {MIN_RATING_CHOICES.map((rating) => (
-              <option key={rating} value={String(rating)}>
-                {formatRating(rating)} et plus
-              </option>
-            ))}
-          </Select>
         </Field>
         <Field label="Trier par" htmlFor={ids.sort}>
           <Select

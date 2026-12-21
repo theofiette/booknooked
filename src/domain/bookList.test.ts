@@ -7,8 +7,6 @@ import {
   formatRating,
   hasActiveFilters,
   isInTab,
-  languageLabel,
-  libraryLanguages,
   matchesFilters,
   parseBookListState,
   serializeBookListState,
@@ -58,26 +56,14 @@ describe('matchesFilters', () => {
     expect(matchesFilters(book('a'), { ...emptyFilters(), author: '   ' })).toBe(true)
   })
 
-  it('filters on the language, whatever its case', () => {
-    const b = book('a', { language: 'FR' })
-    expect(matchesFilters(b, { ...emptyFilters(), language: 'fr' })).toBe(true)
-    expect(matchesFilters(b, { ...emptyFilters(), language: 'en' })).toBe(false)
-    expect(matchesFilters(book('b'), { ...emptyFilters(), language: 'fr' })).toBe(false)
-  })
 
-  it('keeps books rated at least the minimum, and drops unrated ones', () => {
-    const filters = { ...emptyFilters(), minRating: 4 }
-    expect(matchesFilters(book('a', { rating: 4 }), filters)).toBe(true)
-    expect(matchesFilters(book('a', { rating: 4.5 }), filters)).toBe(true)
-    expect(matchesFilters(book('a', { rating: 3.5 }), filters)).toBe(false)
-    expect(matchesFilters(book('a'), filters)).toBe(false)
-  })
 
   it('combines every filter', () => {
-    const b = book('a', { authors: ['Sarah J. Maas'], language: 'en', rating: 5, tagIds: ['fae'] })
-    const filters = { tagIds: ['fae'], author: 'maas', language: 'en', minRating: 4.5 }
+    const b = book('a', { authors: ['Sarah J. Maas'], tagIds: ['fae'] })
+    const filters = { tagIds: ['fae'], author: 'maas' }
     expect(matchesFilters(b, filters)).toBe(true)
-    expect(matchesFilters(b, { ...filters, language: 'fr' })).toBe(false)
+    expect(matchesFilters(b, { ...filters, author: 'hugo' })).toBe(false)
+    expect(matchesFilters(b, { ...filters, tagIds: ['fae', 'x'] })).toBe(false)
   })
 })
 
@@ -139,14 +125,14 @@ describe('sortBooks', () => {
 describe('visibleBooks', () => {
   it('applies the tab, the filters and the order', () => {
     const books = [
-      book('Dune', { status: 'lu', language: 'en', rating: 4 }),
-      book('Babel', { status: 'lu', language: 'en', rating: 5 }),
-      book('Fourth Wing', { status: 'voulu', language: 'en' }),
-      book('Les Misérables', { status: 'lu', language: 'fr', rating: 5 }),
+      book('Dune', { status: 'lu', tagIds: ['sf'] }),
+      book('Babel', { status: 'lu', tagIds: ['sf'] }),
+      book('Fourth Wing', { status: 'voulu', tagIds: ['sf'] }),
+      book('Les Misérables', { status: 'lu' }),
     ]
     const state: BookListState = {
       tab: 'lu',
-      filters: { ...emptyFilters(), language: 'en' },
+      filters: { ...emptyFilters(), tagIds: ['sf'] },
       sort: 'title',
     }
     expect(ids(visibleBooks(books, state))).toEqual(['Babel', 'Dune'])
@@ -156,11 +142,11 @@ describe('visibleBooks', () => {
 describe('tabCounts', () => {
   it('counts the filtered books of each tab', () => {
     const books = [
-      book('a', { status: 'lu', language: 'fr' }),
-      book('b', { status: 'lu', language: 'en' }),
-      book('c', { status: 'voulu', language: 'fr' }),
+      book('a', { status: 'lu', tagIds: ['x'] }),
+      book('b', { status: 'lu' }),
+      book('c', { status: 'voulu', tagIds: ['x'] }),
     ]
-    expect(tabCounts(books, { ...emptyFilters(), language: 'fr' })).toEqual({
+    expect(tabCounts(books, { ...emptyFilters(), tagIds: ['x'] })).toEqual({
       tous: 2,
       voulu: 1,
       a_lire: 0,
@@ -177,21 +163,6 @@ describe('hasActiveFilters', () => {
     expect(hasActiveFilters({ ...emptyFilters(), author: '  ' })).toBe(false)
     expect(hasActiveFilters({ ...emptyFilters(), tagIds: ['x'] })).toBe(true)
     expect(hasActiveFilters({ ...emptyFilters(), author: 'hugo' })).toBe(true)
-    expect(hasActiveFilters({ ...emptyFilters(), language: 'fr' })).toBe(true)
-    expect(hasActiveFilters({ ...emptyFilters(), minRating: 0.5 })).toBe(true)
-  })
-})
-
-describe('languages', () => {
-  it('lists distinct languages of the library, by French name', () => {
-    const books = [book('a', { language: 'en' }), book('b', { language: 'FR' }), book('c'), book('d', { language: 'fr' })]
-    expect(libraryLanguages(books)).toEqual(['en', 'fr'])
-  })
-
-  it('names known languages in French and shows others as capitals', () => {
-    expect(languageLabel('fr')).toBe('Français')
-    expect(languageLabel('en')).toBe('Anglais')
-    expect(languageLabel('pt')).toBe('PT')
   })
 })
 
@@ -211,14 +182,14 @@ describe('address state', () => {
   it('round-trips a full state', () => {
     const state: BookListState = {
       tab: 'a_lire',
-      filters: { tagIds: ['t1', 't2'], author: 'Maas', language: 'en', minRating: 3.5 },
+      filters: { tagIds: ['t1', 't2'], author: 'Maas' },
       sort: 'rating',
     }
     expect(parseBookListState(serializeBookListState(state))).toEqual(state)
   })
 
   it('ignores unknown or malformed values', () => {
-    const state = parseBookListState(new URLSearchParams('statut=lol&tri=price&note=7&tags=,a,,a'))
+    const state = parseBookListState(new URLSearchParams('statut=lol&tri=price&tags=,a,,a'))
     expect(state).toEqual({ ...defaultBookListState(), filters: { ...emptyFilters(), tagIds: ['a'] } })
   })
 })

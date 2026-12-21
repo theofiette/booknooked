@@ -11,7 +11,6 @@ import { StatusTabs } from '../components/StatusTabs'
 import {
   emptyFilters,
   hasActiveFilters,
-  libraryLanguages,
   parseBookListState,
   serializeBookListState,
   tabCounts,
@@ -25,8 +24,7 @@ import { useTagCategories, useTags } from '../hooks/useTags'
 // Inputs: the tab, filters and sort order, read from the address
 // (#/livres?statut=lu&tri=title…), so « back » restores them.
 // Output: the book list page: title and « + Ajouter un livre », status
-// tabs with their counts, filters (tags, author, language, minimum
-// rating) and sort, then the grid of matching books. A click on a book
+// tabs with their counts, filters (tags, author) and sort, then the grid of matching books. A click on a book
 // opens its preview over the page.
 // Effects: database (live reads of books and tags; the preview saves
 // status and favorite); navigation (address updates, book page, add page).
@@ -93,7 +91,6 @@ export function BookListPage() {
       <BookFiltersPanel
         filters={state.filters}
         sort={state.sort}
-        languages={libraryLanguages(books)}
         tags={tags}
         categories={categories}
         onFiltersChange={(filters) => update((s) => ({ ...s, filters }))}
