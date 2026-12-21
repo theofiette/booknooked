@@ -17,6 +17,10 @@ export const theme = {
     placeholderCover: '#ffffff', // fake cover of a book without one
     star: '#3d3d3d', // filled part of a rating star
     starEmpty: '#c4c4c4', // empty part of a rating star
+    dropZone: '#fafafa', // timeline list while a book is dragged over it
+  },
+  shadows: {
+    dragged: '0 4px 12px rgba(0, 0, 0, 0.15)', // book being dragged
   },
   fonts: {
     body: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
@@ -79,9 +83,11 @@ export const theme = {
     moveDown: '↓',
     starFull: '★',
     starEmpty: '☆',
+    dragHandle: '⠿', // grip used to drag a book in the timeline
   },
   opacity: {
     disabled: 0.5,
+    dragSource: 0.4, // place left by a book being dragged
   },
   layout: {
     sidebarWidth: '240px',
@@ -97,6 +103,9 @@ export const theme = {
     colorSwatchSize: '1.75rem', // color choices of a tag or category
     swatchBorderWidth: '2px', // outline of the chosen color or shape
     quoteBorderWidth: '3px', // line on the left of a quote
+    dropZoneMinHeight: '5rem', // empty timeline list, still a drop target
+    dropZoneBorderWidth: '2px', // dashed outline of a timeline list
+    queueNumberWidth: '2ch', // place number of a book in the timeline
   },
 } as const
 

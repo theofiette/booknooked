@@ -30,7 +30,7 @@ export function renumberQueue(books: readonly Book[]): QueueUpdate[] {
  * Orders two queued books by position, then by creation date.
  * In: two books. Out: a negative, zero or positive number. Effects: none.
  */
-function compareQueueOrder(a: Book, b: Book): number {
+export function compareQueueOrder(a: Book, b: Book): number {
   const pa = a.queuePosition ?? Number.POSITIVE_INFINITY
   const pb = b.queuePosition ?? Number.POSITIVE_INFINITY
   if (pa !== pb) {

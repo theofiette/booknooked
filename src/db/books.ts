@@ -5,7 +5,8 @@ import {
   type NewBookInput,
 } from '../domain/book'
 import { findDuplicate } from '../domain/duplicates'
-import { renumberQueue } from '../domain/queue'
+import { compareQueueOrder, renumberQueue } from '../domain/queue'
+import { moveId } from '../domain/timeline'
 import type { Book, ReadingSheet } from '../domain/types'
 import { db } from './database'
 
@@ -97,6 +98,44 @@ export async function updateBook(id: string, changes: BookChanges): Promise<Book
     await db.books.put(updated)
     if (wasQueued && !isQueued) {
       await compactQueue()
+    }
+    return updated
+  })
+}
+
+/**
+ * Puts a book at a given place of the timeline: moves a book already in
+ * it, or brings in a wanted book (« voulu »), which becomes « a_lire ».
+ * In: the book id and its new index in the timeline (0 = read next;
+ * clamped to the end). Out: the updated book. Positions of the whole
+ * timeline stay continuous (0, 1, 2…), all in one transaction.
+ * Effects: database. Throws if the book does not exist, or if its status
+ * is neither « voulu » nor « a_lire ».
+ */
+export async function placeInQueue(id: string, index: number): Promise<Book> {
+  return db.transaction('rw', db.books, async () => {
+    const current = await db.books.get(id)
+    if (!current) {
+      throw new Error(`Book not found: ${id}`)
+    }
+    if (current.status !== 'voulu' && current.status !== 'a_lire') {
+      throw new Error(`Book cannot join the timeline from status ${current.status}: ${id}`)
+    }
+    const queued = (await db.books.where('status').equals('a_lire').toArray()).sort(compareQueueOrder)
+    const order = moveId(
+      queued.map((b) => b.id),
+      id,
+      index,
+    )
+    const now = new Date().toISOString()
+    let updated = current
+    for (const [position, bookId] of order.entries()) {
+      if (bookId === id) {
+        updated = { ...applyBookChanges(current, { status: 'a_lire' }, now), queuePosition: position }
+        await db.books.put(updated)
+      } else if (queued.find((b) => b.id === bookId)?.queuePosition !== position) {
+        await db.books.update(bookId, { queuePosition: position })
+      }
     }
     return updated
   })

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { addQuote } from '../domain/readingSheet'
-import { addBook, deleteBook, DuplicateBookError, editReadingSheet, getBook, setBookTag, listBooks, updateBook } from './books'
+import { addBook, deleteBook, DuplicateBookError, editReadingSheet, getBook, listBooks, placeInQueue, setBookTag, updateBook } from './books'
 import { db, openDatabase } from './database'
 
 beforeEach(async () => {
@@ -215,5 +215,65 @@ describe('setBookTag', () => {
     const book = await addBook({ title: 'Fourth Wing', authors: ['Rebecca Yarros'] })
     await Promise.all([setBookTag(book.id, 'a', true), setBookTag(book.id, 'b', true)])
     expect((await getBook(book.id))?.tagIds.sort()).toEqual(['a', 'b'])
+  })
+})
+
+describe('placeInQueue', () => {
+  it('moves a book inside the timeline and keeps positions continuous', async () => {
+    const a = await addBook({ title: 'A', authors: [], status: 'a_lire' })
+    await addBook({ title: 'B', authors: [], status: 'a_lire' })
+    await addBook({ title: 'C', authors: [], status: 'a_lire' })
+    const moved = await placeInQueue(a.id, 2)
+    expect(moved.queuePosition).toBe(2)
+    expect(await queue()).toEqual([
+      ['B', 0],
+      ['C', 1],
+      ['A', 2],
+    ])
+  })
+
+  it('brings a wanted book in at the index, as a_lire', async () => {
+    await addBook({ title: 'A', authors: [], status: 'a_lire' })
+    await addBook({ title: 'B', authors: [], status: 'a_lire' })
+    const wanted = await addBook({ title: 'W', authors: [] })
+    const placed = await placeInQueue(wanted.id, 1)
+    expect(placed.status).toBe('a_lire')
+    expect(placed.updatedAt >= wanted.updatedAt).toBe(true)
+    expect(await getBook(wanted.id)).toEqual(placed)
+    expect(await queue()).toEqual([
+      ['A', 0],
+      ['W', 1],
+      ['B', 2],
+    ])
+  })
+
+  it('puts a book at the end when the index is too large', async () => {
+    await addBook({ title: 'A', authors: [], status: 'a_lire' })
+    const wanted = await addBook({ title: 'W', authors: [] })
+    await placeInQueue(wanted.id, 99)
+    expect(await queue()).toEqual([
+      ['A', 0],
+      ['W', 1],
+    ])
+  })
+
+  it('refuses a book that is read, being read or abandoned', async () => {
+    const read = await addBook({ title: 'R', authors: [], status: 'lu' })
+    await expect(placeInQueue(read.id, 0)).rejects.toThrow()
+    expect((await getBook(read.id))?.status).toBe('lu')
+  })
+
+  it('throws for an unknown book', async () => {
+    await expect(placeInQueue('nope', 0)).rejects.toThrow()
+  })
+
+  it('renumbers the timeline when a book goes back to voulu or starts', async () => {
+    const a = await addBook({ title: 'A', authors: [], status: 'a_lire' })
+    const b = await addBook({ title: 'B', authors: [], status: 'a_lire' })
+    await addBook({ title: 'C', authors: [], status: 'a_lire' })
+    await updateBook(a.id, { status: 'voulu' })
+    await updateBook(b.id, { status: 'en_cours' })
+    expect(await queue()).toEqual([['C', 0]])
+    expect((await getBook(a.id))?.queuePosition).toBeUndefined()
   })
 })
