@@ -13,15 +13,14 @@ import {
   updateQuote,
   type SheetSection,
 } from '../domain/readingSheet'
-import { tagAppearance } from '../domain/tagAppearance'
 import type { Book, ReadingSheet, Tag, TagCategory } from '../domain/types'
 import { AutoSaveTextArea } from './AutoSaveTextArea'
+import { BookTagsEditor } from './BookTagsEditor'
 import { Button, TextButton } from './Button'
 import { ConfirmDialog, type ConfirmChoice } from './ConfirmDialog'
 import { TextArea } from './Field'
 import { IconButton } from './IconButton'
 import { NameForm } from './NameForm'
-import { TagChip } from './TagChip'
 
 /** A confirmation waiting for the user's answer. */
 interface PendingConfirm {
@@ -31,11 +30,11 @@ interface PendingConfirm {
 
 // ReadingSheetEditor
 // Inputs: book, the book whose sheet is shown (kept up to date by the
-// page's live query); tags and categories, to recall the book's tags;
-// onError, called with a French message when a save fails.
+// page's live query); tags and categories, for the book's tags; onError,
+// called with a French message when a save fails.
 // Output: the reading sheet, section by section in the user's order:
-// « Mon avis », « Mon résumé », « Citations », « Tags » (a reminder of the
-// book's tags) and her own sections. Texts save by themselves; each
+// « Avis », « Résumé », « Citations », « Tags » (the only place where the
+// book's tags are shown and edited) and her own sections. Texts save by themselves; each
 // section moves up or down with ↑ ↓; her own sections can be renamed and
 // deleted, and a form at the bottom adds one. Every deletion asks first.
 // Effects: database (the book's reading sheet).
@@ -90,18 +89,16 @@ export function ReadingSheetEditor({
       case 'review':
         return (
           <AutoSaveTextArea
-            label="Mon avis"
+            label="Avis"
             value={book.sheet.review}
-            placeholder="Ce que tu as pensé du livre…"
             onSave={(text) => edit((sheet) => ({ ...sheet, review: text }))}
           />
         )
       case 'summary':
         return (
           <AutoSaveTextArea
-            label="Mon résumé"
+            label="Résumé"
             value={book.sheet.summary}
-            placeholder="L’histoire racontée avec tes mots…"
             onSave={(text) => edit((sheet) => ({ ...sheet, summary: text }))}
           />
         )
@@ -125,20 +122,8 @@ export function ReadingSheetEditor({
             }
           />
         )
-      case 'tags': {
-        const bookTags = book.tagIds
-          .map((id) => tags.find((t) => t.id === id))
-          .filter((t): t is Tag => t !== undefined)
-        return bookTags.length === 0 ? (
-          <Muted>Aucun tag : ajoute-les dans la partie « Tags » plus haut.</Muted>
-        ) : (
-          <Chips>
-            {bookTags.map((tag) => (
-              <TagChip key={tag.id} name={tag.name} appearance={tagAppearance(tag, categories)} />
-            ))}
-          </Chips>
-        )
-      }
+      case 'tags':
+        return <BookTagsEditor book={book} tags={tags} categories={categories} onError={onError} />
     }
   }
 
@@ -307,7 +292,6 @@ function QuoteList({
       )}
       <TextArea
         aria-label="Nouvelle citation"
-        placeholder="Nouvelle citation…"
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
       />
@@ -356,12 +340,6 @@ const Muted = styled.p`
   margin: 0;
   color: ${({ theme }) => theme.colors.textMuted};
   font-size: ${({ theme }) => theme.fontSizes.small};
-`
-
-const Chips = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: ${({ theme }) => theme.spacing.xs};
 `
 
 const QuoteColumn = styled.div`

@@ -40,10 +40,10 @@ interface PendingConfirm {
 // French message when a save fails.
 // Output: the book's tags (each with a × to take it off the book) and
 // « + Ajouter des tags », which opens a panel listing every category, then
-// the free tags: a click on a tag puts it on the book or takes it off. The
-// panel also creates tags (in a category or free) and categories, and, in
-// « Modifier les tags » mode, renames them, changes their color and shape,
-// and deletes them after a confirmation.
+// the free tags, each folded until the user clicks its name: a click on a
+// tag puts it on the book or takes it off. The « Modifier les tags » mode
+// creates tags (in a category or free) and categories, renames them,
+// changes their color and shape, and deletes them after a confirmation.
 // Effects: database (book tags, tags and categories).
 export function BookTagsEditor({
   book,
@@ -61,6 +61,8 @@ export function BookTagsEditor({
   const [editMode, setEditMode] = useState(false)
   const [editing, setEditing] = useState<Editing>(null)
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null)
+  // Groups unfolded by the user (category id, or 'free'); all start folded.
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set())
 
   const sortedCategories = [...categories].sort((a, b) => a.order - b.order)
   const knownCategories = new Set(categories.map((c) => c.id))
@@ -144,91 +146,108 @@ export function BookTagsEditor({
     const categoryId = category?.id
     const editedTag = groupTags.find((t) => editing?.kind === 'tag' && editing.id === t.id)
     const editingCategory = category !== undefined && editing?.kind === 'category' && editing.id === category.id
+    const groupKey = categoryId ?? 'free'
+    const count = groupTags.filter((t) => book.tagIds.includes(t.id)).length
     return (
-      <Group key={categoryId ?? 'free'}>
-        <GroupHeading>
-          {title}
-          {editMode && category && (
-            <IconButton
-              type="button"
-              aria-label={`Modifier la catégorie ${category.name}`}
-              title="Modifier la catégorie"
-              onClick={() => setEditing({ kind: 'category', id: category.id })}
-            >
-              {theme.icons.edit}
-            </IconButton>
-          )}
-        </GroupHeading>
-
-        {editingCategory && (
-          <CategoryEditor
-            key={category.id}
-            category={category}
-            categories={categories}
-            onSave={(changes) => {
-              setEditing(null)
-              void run(() => updateTagCategory(category.id, changes))
-            }}
-            onDelete={() => askDeleteCategory(category)}
-            onCancel={() => setEditing(null)}
-          />
-        )}
-
-        {groupTags.length > 0 && (
-          <Chips>
-            {groupTags.map((tag) => {
-              const onBook = book.tagIds.includes(tag.id)
-              return (
-                <TagChip
-                  key={tag.id}
-                  name={tag.name}
-                  appearance={tagAppearance(tag, categories)}
-                  selected={editMode ? editedTag?.id === tag.id : onBook}
-                  onClick={() =>
-                    editMode
-                      ? setEditing({ kind: 'tag', id: tag.id })
-                      : void run(() => setBookTag(book.id, tag.id, !onBook))
-                  }
-                />
-              )
-            })}
-          </Chips>
-        )}
-
-        {editedTag && (
-          <TagEditor
-            key={editedTag.id}
-            tag={editedTag}
-            free={categoryId === undefined}
-            tags={tags}
-            categories={categories}
-            onSave={(changes) => {
-              setEditing(null)
-              void run(() => updateTag(editedTag.id, changes))
-            }}
-            onDelete={() => askDeleteTag(editedTag)}
-            onCancel={() => setEditing(null)}
-          />
-        )}
-
-        {!editMode && (
-          <NameForm
-            label={category ? `Nouveau tag dans ${category.name}` : 'Nouveau tag libre'}
-            submitLabel="Créer"
-            clearOnSubmit
-            check={(name) => checkTagName(name, categoryId, tags)}
-            onSubmit={(name) =>
-              void run(async () => {
-                const tag = await addTag(
-                  categoryId === undefined
-                    ? { name, color: newColor(), shape: DEFAULT_NEW_TAG_SHAPE }
-                    : { name, categoryId },
-                )
-                await setBookTag(book.id, tag.id, true)
-              })
+      <Group
+        key={groupKey}
+        open={openGroups.has(groupKey)}
+        onToggle={(e) => {
+          const isOpen = e.currentTarget.open
+          setOpenGroups((current) => {
+            const next = new Set(current)
+            if (isOpen) {
+              next.add(groupKey)
+            } else {
+              next.delete(groupKey)
             }
-          />
-        )}
+            return next
+          })
+        }}
+      >
+        <summary>
+          {title}
+          {count > 0 && ` (${count})`}
+        </summary>
+        <GroupBody>
+          {editMode && category && !editingCategory && (
+            <div>
+              <TextButton type="button" onClick={() => setEditing({ kind: 'category', id: category.id })}>
+                {theme.icons.edit} Modifier la catégorie
+              </TextButton>
+            </div>
+          )}
+
+          {editingCategory && (
+            <CategoryEditor
+              key={category.id}
+              category={category}
+              categories={categories}
+              onSave={(changes) => {
+                setEditing(null)
+                void run(() => updateTagCategory(category.id, changes))
+              }}
+              onDelete={() => askDeleteCategory(category)}
+              onCancel={() => setEditing(null)}
+            />
+          )}
+
+          {groupTags.length === 0 && !editMode && <Muted>Aucun tag dans ce groupe.</Muted>}
+          {groupTags.length > 0 && (
+            <Chips>
+              {groupTags.map((tag) => {
+                const onBook = book.tagIds.includes(tag.id)
+                return (
+                  <TagChip
+                    key={tag.id}
+                    name={tag.name}
+                    appearance={tagAppearance(tag, categories)}
+                    selected={editMode ? editedTag?.id === tag.id : onBook}
+                    onClick={() =>
+                      editMode
+                        ? setEditing({ kind: 'tag', id: tag.id })
+                        : void run(() => setBookTag(book.id, tag.id, !onBook))
+                    }
+                  />
+                )
+              })}
+            </Chips>
+          )}
+
+          {editedTag && (
+            <TagEditor
+              key={editedTag.id}
+              tag={editedTag}
+              free={categoryId === undefined}
+              tags={tags}
+              categories={categories}
+              onSave={(changes) => {
+                setEditing(null)
+                void run(() => updateTag(editedTag.id, changes))
+              }}
+              onDelete={() => askDeleteTag(editedTag)}
+              onCancel={() => setEditing(null)}
+            />
+          )}
+
+          {editMode && (
+            <NameForm
+              label={category ? `Nouveau tag dans ${category.name}` : 'Nouveau tag libre'}
+              submitLabel="Créer"
+              clearOnSubmit
+              check={(name) => checkTagName(name, categoryId, tags)}
+              onSubmit={(name) =>
+                void run(() =>
+                  addTag(
+                    categoryId === undefined
+                      ? { name, color: newColor(), shape: DEFAULT_NEW_TAG_SHAPE }
+                      : { name, categoryId },
+                  ),
+                )
+              }
+            />
+          )}
+        </GroupBody>
       </Group>
     )
   }
@@ -274,8 +293,8 @@ export function BookTagsEditor({
           <PanelTop>
             <Muted>
               {editMode
-                ? 'Clique sur un tag ou sur ✎ pour le modifier.'
-                : 'Clique sur un tag pour l’ajouter à ce livre ou le retirer.'}
+                ? 'Clique sur un tag pour le modifier, ou crée des tags et des catégories.'
+                : 'Ouvre une catégorie, puis clique sur un tag pour l’ajouter à ce livre ou le retirer.'}
             </Muted>
             <TextButton
               type="button"
@@ -302,8 +321,8 @@ export function BookTagsEditor({
             tags.filter((t) => t.categoryId === undefined || !knownCategories.has(t.categoryId)),
           )}
 
-          {!editMode && (
-            <Group>
+          {editMode && (
+            <NewCategory>
               <GroupHeading>Nouvelle catégorie</GroupHeading>
               <NameForm
                 label="Nom de la catégorie (ex. Ambiance)"
@@ -314,7 +333,7 @@ export function BookTagsEditor({
                   void run(() => addTagCategory({ name, color: newColor(), shape: DEFAULT_NEW_TAG_SHAPE }))
                 }
               />
-            </Group>
+            </NewCategory>
           )}
         </Panel>
       )}
@@ -471,7 +490,24 @@ const PanelTop = styled.div`
   gap: ${({ theme }) => theme.spacing.sm};
 `
 
-const Group = styled.section`
+const Group = styled.details`
+  & > summary {
+    cursor: pointer;
+    font-weight: ${({ theme }) => theme.fontWeights.bold};
+  }
+
+  &[open] > summary {
+    margin-bottom: ${({ theme }) => theme.spacing.sm};
+  }
+`
+
+const GroupBody = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing.sm};
+`
+
+const NewCategory = styled.section`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.sm};

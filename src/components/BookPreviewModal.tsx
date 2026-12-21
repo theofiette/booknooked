@@ -3,7 +3,7 @@ import styled from 'styled-components'
 import { bookPath } from '../app/routes'
 import { updateBook } from '../db/books'
 import { formatRating } from '../domain/bookList'
-import { isBookStatus, STATUS_LABELS } from '../domain/status'
+import { canRateAndFavorite, isBookStatus, STATUS_LABELS } from '../domain/status'
 import { tagAppearance } from '../domain/tagAppearance'
 import { BOOK_STATUSES, type Book, type BookStatus, type Tag, type TagCategory } from '../domain/types'
 import { BookCover } from './BookCover'
@@ -17,7 +17,8 @@ import { TagChip } from './TagChip'
 // when the user closes the preview (« Fermer », Échap, or a click outside).
 // Output: a modal window over the current page (no address of its own)
 // with the cover, title, authors, status, rating, tags and publisher's
-// summary; the status and the favorite can be changed here, and « Ouvrir
+// summary (rating and favorite only for a book read, « lu »); the status
+// and the favorite can be changed here, and « Ouvrir
 // la fiche » leads to the book page.
 // Effects: database (saves the new status or favorite); navigation to the
 // book page.
@@ -100,12 +101,16 @@ export function BookPreviewModal({
                 ))}
               </Select>
             </Field>
-            <Muted>{book.rating === undefined ? 'Pas encore noté' : `Note : ${formatRating(book.rating)} / 5`}</Muted>
-            <div>
-              <TextButton type="button" aria-pressed={book.favorite} onClick={() => void save({ favorite: !book.favorite })}>
-                {book.favorite ? '♥ Dans les favoris' : '♡ Ajouter aux favoris'}
-              </TextButton>
-            </div>
+            {canRateAndFavorite(book.status) && (
+              <>
+                <Muted>{book.rating === undefined ? 'Pas encore noté' : `Note : ${formatRating(book.rating)} / 5`}</Muted>
+                <div>
+                  <TextButton type="button" aria-pressed={book.favorite} onClick={() => void save({ favorite: !book.favorite })}>
+                    {book.favorite ? '♥ Dans les favoris' : '♡ Ajouter aux favoris'}
+                  </TextButton>
+                </div>
+              </>
+            )}
           </Info>
         </Top>
 

@@ -102,10 +102,23 @@ describe('sortBooks', () => {
 
   it('sorts by rating, best first, unrated last', () => {
     const sorted = sortBooks(
-      [book('none'), book('low', { rating: 1.5 }), book('top', { rating: 5 }), book('mid', { rating: 3 })],
+      [
+        book('none', { status: 'lu' }),
+        book('low', { status: 'lu', rating: 1.5 }),
+        book('top', { status: 'lu', rating: 5 }),
+        book('mid', { status: 'lu', rating: 3 }),
+      ],
       'rating',
     )
     expect(ids(sorted)).toEqual(['top', 'mid', 'low', 'none'])
+  })
+
+  it('treats a book that is no longer « lu » as unrated', () => {
+    const sorted = sortBooks(
+      [book('reread', { status: 'en_cours', rating: 5 }), book('read', { status: 'lu', rating: 2 })],
+      'rating',
+    )
+    expect(ids(sorted)).toEqual(['read', 'reread'])
   })
 
   it('sorts by date added, most recent first, ties by title', () => {

@@ -4,7 +4,6 @@ import styled, { useTheme } from 'styled-components'
 import { paths } from '../app/routes'
 import { BookCover } from '../components/BookCover'
 import { BookForm } from '../components/BookForm'
-import { BookTagsEditor } from '../components/BookTagsEditor'
 import { TextButton } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Field, Select } from '../components/Field'
@@ -16,7 +15,7 @@ import { deleteBook, DuplicateBookError, updateBook } from '../db/books'
 import type { BookChanges } from '../domain/book'
 import { bookFormFromBook, bookFormToChanges, parseAuthors, type BookFormValues } from '../domain/bookForm'
 import { findDuplicate } from '../domain/duplicates'
-import { isBookStatus, STATUS_LABELS } from '../domain/status'
+import { canRateAndFavorite, isBookStatus, STATUS_LABELS } from '../domain/status'
 import { BOOK_STATUSES, type Book } from '../domain/types'
 import { useBook } from '../hooks/useBook'
 import { useBooks } from '../hooks/useBooks'
@@ -24,11 +23,12 @@ import { useTagCategories, useTags } from '../hooks/useTags'
 
 // BookPage
 // Inputs: the book id, read from the address (#/livres/:id).
-// Output: the book page: cover, title and authors, status, favorite and
-// half-star rating, then the book's information (pages, language,
-// publication date, publisher's summary), which only becomes editable
-// after a click on ✎; then its tags, its reading sheet, and « Supprimer
-// ce livre ». A message replaces the page when the book does not exist.
+// Output: the book page: « ← Retour aux livres », cover, title and
+// authors, status, then favorite and half-star rating for a book read
+// (« lu ») only; the book's information (pages, language, publication
+// date, publisher's summary when there is one), which only becomes
+// editable after a click on ✎; then its reading sheet (with the tags),
+// and « Supprimer ce livre ». A message replaces the page when the book does not exist.
 // Effects: database (live read of the book, the library and the tags;
 // every change is saved at once); navigation to the list after a delete.
 export function BookPage() {
@@ -145,6 +145,9 @@ function BookDetails({
 
   return (
     <Page>
+      <div>
+        <Link to={paths.books}>← Retour aux livres</Link>
+      </div>
       {form ? (
         <Section aria-label="Modifier les informations">
           <PageTitle>Modifier les informations</PageTitle>
@@ -195,16 +198,20 @@ function BookDetails({
                   ))}
                 </Select>
               </Field>
-              <StarRating rating={book.rating} onChange={(rating) => void save({ rating })} />
-              <div>
-                <TextButton
-                  type="button"
-                  aria-pressed={book.favorite}
-                  onClick={() => void save({ favorite: !book.favorite })}
-                >
-                  {book.favorite ? '♥ Dans les favoris' : '♡ Ajouter aux favoris'}
-                </TextButton>
-              </div>
+              {canRateAndFavorite(book.status) && (
+                <>
+                  <StarRating rating={book.rating} onChange={(rating) => void save({ rating })} />
+                  <div>
+                    <TextButton
+                      type="button"
+                      aria-pressed={book.favorite}
+                      onClick={() => void save({ favorite: !book.favorite })}
+                    >
+                      {book.favorite ? '♥ Dans les favoris' : '♡ Ajouter aux favoris'}
+                    </TextButton>
+                  </div>
+                </>
+              )}
             </Info>
           </Top>
 
@@ -218,19 +225,16 @@ function BookDetails({
               ))}
             </Details>
           )}
-          <Section aria-label="Résumé de l’éditeur">
-            <SectionTitle>Résumé de l’éditeur</SectionTitle>
-            {book.description ? <Summary>{book.description}</Summary> : <Muted>Pas de résumé.</Muted>}
-          </Section>
+          {book.description && (
+            <Section aria-label="Résumé de l’éditeur">
+              <SectionTitle>Résumé de l’éditeur</SectionTitle>
+              <Summary>{book.description}</Summary>
+            </Section>
+          )}
         </>
       )}
 
       {error && <ErrorText role="alert">{error}</ErrorText>}
-
-      <Section aria-label="Tags">
-        <SectionTitle>Tags</SectionTitle>
-        <BookTagsEditor book={book} tags={tags} categories={categories} onError={setError} />
-      </Section>
 
       <Section aria-label="Fiche de lecture">
         <SectionTitle>Fiche de lecture</SectionTitle>

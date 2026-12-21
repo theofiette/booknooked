@@ -1,5 +1,5 @@
 // Reading sheet of a book: overall opinion, the reader's own summary,
-// quotes, a reminder of the book's tags, and custom sections, in an order
+// quotes, the book's tags, and custom sections, in an order
 // the user chooses. Pure functions: every change returns a new sheet.
 
 import type { CustomSection, Quote, ReadingSheet } from './types'
@@ -12,8 +12,8 @@ export const BUILT_IN_SECTIONS: readonly BuiltInSection[] = ['review', 'summary'
 
 /** French title of each built-in section. */
 export const BUILT_IN_SECTION_TITLES: Readonly<Record<BuiltInSection, string>> = {
-  review: 'Mon avis',
-  summary: 'Mon résumé',
+  review: 'Avis',
+  summary: 'Résumé',
   quotes: 'Citations',
   tags: 'Tags',
 }
