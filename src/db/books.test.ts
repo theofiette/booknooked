@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { addBook, deleteBook, DuplicateBookError, getBook, listBooks, updateBook } from './books'
+import { addQuote } from '../domain/readingSheet'
+import { addBook, deleteBook, DuplicateBookError, editReadingSheet, getBook, setBookTag, listBooks, updateBook } from './books'
 import { db, openDatabase } from './database'
 
 beforeEach(async () => {
@@ -161,5 +162,58 @@ describe('deleteBook', () => {
 
   it('does nothing for an unknown id', async () => {
     await expect(deleteBook('nope')).resolves.toBeUndefined()
+  })
+})
+
+describe('updateBook and duplicates', () => {
+  it('refuses a new title that makes the book identical to another one', async () => {
+    await addBook({ title: 'Fourth Wing', authors: ['Rebecca Yarros'] })
+    const other = await addBook({ title: 'Iron Flame', authors: ['Rebecca Yarros'] })
+    await expect(updateBook(other.id, { title: 'fourth  wing' })).rejects.toBeInstanceOf(DuplicateBookError)
+    expect((await getBook(other.id))?.title).toBe('Iron Flame')
+  })
+
+  it('lets a book keep its own title and change other fields', async () => {
+    const book = await addBook({ title: 'Fourth Wing', authors: ['Rebecca Yarros'] })
+    const updated = await updateBook(book.id, { title: 'Fourth Wing', pageCount: 500 })
+    expect(updated.pageCount).toBe(500)
+  })
+})
+
+describe('editReadingSheet', () => {
+  it('applies the edit to the saved sheet and refreshes updatedAt', async () => {
+    const book = await addBook({ title: 'Fourth Wing', authors: ['Rebecca Yarros'] })
+    const updated = await editReadingSheet(book.id, (sheet) => ({ ...sheet, review: 'Génial' }))
+    expect(updated.sheet.review).toBe('Génial')
+    expect((await getBook(book.id))?.sheet.review).toBe('Génial')
+    expect(updated.updatedAt >= book.updatedAt).toBe(true)
+  })
+
+  it('never loses an edit when two run at the same time', async () => {
+    const book = await addBook({ title: 'Fourth Wing', authors: ['Rebecca Yarros'] })
+    await Promise.all([
+      editReadingSheet(book.id, (sheet) => addQuote(sheet, 'Une', 'q1')),
+      editReadingSheet(book.id, (sheet) => addQuote(sheet, 'Deux', 'q2')),
+    ])
+    expect((await getBook(book.id))?.sheet.quotes.map((q) => q.id).sort()).toEqual(['q1', 'q2'])
+  })
+
+  it('throws for an unknown book', async () => {
+    await expect(editReadingSheet('nope', (sheet) => sheet)).rejects.toThrow()
+  })
+})
+
+describe('setBookTag', () => {
+  it('adds a tag once and removes it', async () => {
+    const book = await addBook({ title: 'Fourth Wing', authors: ['Rebecca Yarros'], tagIds: ['a'] })
+    expect((await setBookTag(book.id, 'b', true)).tagIds).toEqual(['a', 'b'])
+    expect((await setBookTag(book.id, 'b', true)).tagIds).toEqual(['a', 'b'])
+    expect((await setBookTag(book.id, 'a', false)).tagIds).toEqual(['b'])
+  })
+
+  it('keeps every tag when several are added at the same time', async () => {
+    const book = await addBook({ title: 'Fourth Wing', authors: ['Rebecca Yarros'] })
+    await Promise.all([setBookTag(book.id, 'a', true), setBookTag(book.id, 'b', true)])
+    expect((await getBook(book.id))?.tagIds.sort()).toEqual(['a', 'b'])
   })
 })

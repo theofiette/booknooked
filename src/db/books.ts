@@ -6,7 +6,7 @@ import {
 } from '../domain/book'
 import { findDuplicate } from '../domain/duplicates'
 import { renumberQueue } from '../domain/queue'
-import type { Book } from '../domain/types'
+import type { Book, ReadingSheet } from '../domain/types'
 import { db } from './database'
 
 /** Thrown by addBook when the book is already in the library. */
@@ -69,7 +69,9 @@ export async function listBooks(): Promise<Book[]> {
  * In: the book id and the changes (a field set to undefined is removed).
  * Out: the updated book. If the status becomes 'a_lire', the book goes to
  * the end of the timeline; if it leaves 'a_lire', the timeline is
- * renumbered. Effects: database. Throws if the book does not exist.
+ * renumbered. Effects: database. Throws if the book does not exist, and
+ * throws DuplicateBookError (saving nothing) if a new title or first
+ * author makes it identical to another book of the library.
  */
 export async function updateBook(id: string, changes: BookChanges): Promise<Book> {
   return db.transaction('rw', db.books, async () => {
@@ -78,6 +80,13 @@ export async function updateBook(id: string, changes: BookChanges): Promise<Book
       throw new Error(`Book not found: ${id}`)
     }
     const updated = applyBookChanges(current, changes, new Date().toISOString())
+    if (changes.title !== undefined || changes.authors !== undefined) {
+      const others = (await db.books.toArray()).filter((b) => b.id !== id)
+      const existing = findDuplicate(updated, others)
+      if (existing) {
+        throw new DuplicateBookError(existing)
+      }
+    }
     const wasQueued = current.status === 'a_lire'
     const isQueued = updated.status === 'a_lire'
     if (isQueued && !wasQueued) {
@@ -89,6 +98,51 @@ export async function updateBook(id: string, changes: BookChanges): Promise<Book
     if (wasQueued && !isQueued) {
       await compactQueue()
     }
+    return updated
+  })
+}
+
+/**
+ * Adds a tag to a book, or removes it from the book (the tag itself is
+ * kept for other books).
+ * In: the book id, the tag id, and true to add or false to remove.
+ * Out: the updated book. Reading and writing happen in one transaction,
+ * so quick clicks on several tags are all kept. Effects: database.
+ * Throws if the book does not exist.
+ */
+export async function setBookTag(bookId: string, tagId: string, present: boolean): Promise<Book> {
+  return db.transaction('rw', db.books, async () => {
+    const current = await db.books.get(bookId)
+    if (!current) {
+      throw new Error(`Book not found: ${bookId}`)
+    }
+    const others = current.tagIds.filter((t) => t !== tagId)
+    const tagIds = present ? [...others, tagId] : others
+    const updated = applyBookChanges(current, { tagIds }, new Date().toISOString())
+    await db.books.put(updated)
+    return updated
+  })
+}
+
+/**
+ * Changes a book's reading sheet.
+ * In: the book id and a function that builds the new sheet from the saved
+ * one (e.g. sheet => addQuote(sheet, text, id)). Reading and writing
+ * happen in one transaction, so two quick edits never overwrite each other.
+ * Out: the updated book. Effects: database. Throws if the book does not
+ * exist.
+ */
+export async function editReadingSheet(
+  id: string,
+  edit: (sheet: ReadingSheet) => ReadingSheet,
+): Promise<Book> {
+  return db.transaction('rw', db.books, async () => {
+    const current = await db.books.get(id)
+    if (!current) {
+      throw new Error(`Book not found: ${id}`)
+    }
+    const updated = applyBookChanges(current, { sheet: edit(current.sheet) }, new Date().toISOString())
+    await db.books.put(updated)
     return updated
   })
 }

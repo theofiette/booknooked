@@ -10,18 +10,20 @@ import {
 import { isBookStatus, STATUS_LABELS } from '../domain/status'
 import { BOOK_STATUSES, type Book } from '../domain/types'
 import { BookCover } from './BookCover'
-import { Button } from './Button'
+import { Button, TextButton } from './Button'
 import { Field, Input, Select, TextArea } from './Field'
 
 // BookForm
 // Inputs: values, the current form values; onChange, called with the new
 // values on every keystroke; duplicate, the book of the library this one
 // would duplicate (if any); saving, true while the book is being saved;
-// onSubmit, called with valid values when the user saves.
-// Output: every field of a new book (prefilled or empty), the starting
-// status, and "Enregistrer". When a duplicate exists, the button is
-// disabled and a message links to the existing book. Errors appear after
-// the first save attempt.
+// onSubmit, called with valid values when the user saves; mode, 'add'
+// (new book, default) or 'edit' (book page); onCancel, shown as
+// « Annuler » in edit mode.
+// Output: every field of the book (prefilled or empty), the starting
+// status when adding, and "Enregistrer". When a duplicate exists, the
+// button is disabled and a message links to the existing book. Errors
+// appear after the first save attempt.
 // Effects: navigation when the "existing book" link is clicked.
 export function BookForm({
   values,
@@ -29,12 +31,16 @@ export function BookForm({
   duplicate,
   saving,
   onSubmit,
+  mode = 'add',
+  onCancel,
 }: {
   values: BookFormValues
   onChange: (values: BookFormValues) => void
   duplicate: Book | undefined
   saving: boolean
   onSubmit: (values: BookFormValues) => void
+  mode?: 'add' | 'edit'
+  onCancel?: () => void
 }) {
   const [errors, setErrors] = useState<BookFormErrors>({})
   const [attempted, setAttempted] = useState(false)
@@ -88,23 +94,25 @@ export function BookForm({
               onChange={(e) => update('authors', e.target.value)}
             />
           </Field>
-          <Field label="Statut" htmlFor={ids.status}>
-            <Select
-              id={ids.status}
-              value={values.status}
-              onChange={(e) => {
-                if (isBookStatus(e.target.value)) {
-                  onChange({ ...values, status: e.target.value })
-                }
-              }}
-            >
-              {BOOK_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {STATUS_LABELS[status]}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          {mode === 'add' && (
+            <Field label="Statut" htmlFor={ids.status}>
+              <Select
+                id={ids.status}
+                value={values.status}
+                onChange={(e) => {
+                  if (isBookStatus(e.target.value)) {
+                    onChange({ ...values, status: e.target.value })
+                  }
+                }}
+              >
+                {BOOK_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {STATUS_LABELS[status]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
         </Fields>
       </Columns>
 
@@ -152,11 +160,18 @@ export function BookForm({
 
       {duplicate && (
         <Notice role="status">
-          Ce livre est déjà dans ta bibliothèque.{' '}
+          {mode === 'add'
+            ? 'Ce livre est déjà dans ta bibliothèque.'
+            : 'Un autre livre de ta bibliothèque a déjà ce titre et cet auteur.'}{' '}
           <Link to={bookPath(duplicate.id)}>Ouvrir la fiche existante</Link>
         </Notice>
       )}
       <Actions>
+        {onCancel && (
+          <TextButton type="button" onClick={onCancel}>
+            Annuler
+          </TextButton>
+        )}
         <Button type="submit" disabled={saving || duplicate !== undefined}>
           Enregistrer
         </Button>
@@ -203,5 +218,7 @@ const Notice = styled.p`
 
 const Actions = styled.div`
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: ${({ theme }) => theme.spacing.md};
 `

@@ -3,6 +3,7 @@
 // Pure functions: no dependency on React or on the database.
 
 import { normalizeForComparison } from './duplicates'
+import { effectiveRating } from './status'
 import type { Book, BookStatus } from './types'
 
 /** A status tab: every book, or one status. */
@@ -121,7 +122,8 @@ export function authorSortKey(name: string): string {
  * - title: A → Z;
  * - author: A → Z on the first author's last name (books without an
  *   author last);
- * - rating: best first, books without a rating last;
+ * - rating: best first, books without a rating last (a rating only
+ *   counts while the book is « lu »);
  * - createdAt: most recently added first.
  * Ties are broken by title, then by id, so the order never jumps.
  * Effects: none.
@@ -138,7 +140,7 @@ export function sortBooks(books: readonly Book[], key: BookSortKey): Book[] {
       }
       return compareText(authorSortKey(authorA), authorSortKey(authorB)) || compareText(authorA, authorB)
     },
-    rating: (a, b) => (b.rating ?? -1) - (a.rating ?? -1),
+    rating: (a, b) => (effectiveRating(b) ?? -1) - (effectiveRating(a) ?? -1),
     createdAt: (a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0),
   }
   return [...books].sort((a, b) => primary[key](a, b) || byTitle(a, b))

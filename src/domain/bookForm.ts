@@ -1,5 +1,5 @@
-import { DEFAULT_STATUS, type NewBookInput } from './book'
-import type { BookStatus } from './types'
+import { DEFAULT_STATUS, type BookChanges, type NewBookInput } from './book'
+import type { Book, BookStatus } from './types'
 
 /**
  * Values of the add-a-book form, as typed by the user (texts), plus the
@@ -154,4 +154,33 @@ function optionalText(text: string): string | undefined {
  */
 export function bookInputFromSource(source: BookFormSource): NewBookInput {
   return bookFormToInput(bookFormFromSource(source))
+}
+
+/**
+ * Builds the values of the edit form from a saved book.
+ * In: the book. Out: its fields as texts (missing fields become empty
+ * texts), with its Google Books id and status. Effects: none.
+ */
+export function bookFormFromBook(book: Book): BookFormValues {
+  return { ...bookFormFromSource(book), status: book.status }
+}
+
+/**
+ * Converts valid edit form values into changes for updateBook.
+ * In: form values (call validateBookForm first). Out: the book's
+ * information fields; a field emptied by the user is set to undefined, so
+ * that updateBook removes it. Status, Google Books id and reading sheet
+ * are not part of the changes. Effects: none.
+ */
+export function bookFormToChanges(values: BookFormValues): BookChanges {
+  const input = bookFormToInput(values)
+  return {
+    title: input.title,
+    authors: input.authors,
+    coverUrl: input.coverUrl,
+    pageCount: input.pageCount,
+    language: input.language,
+    publishedDate: input.publishedDate,
+    description: input.description,
+  }
 }
