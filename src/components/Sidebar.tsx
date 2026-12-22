@@ -32,7 +32,6 @@ function TabList({ items, small = false }: { items: readonly NavItem[]; small?: 
         <li key={item.path}>
           {/* `end` on "/" so that Accueil is not active on every page. */}
           <Tab to={item.path} end={item.path === paths.home} $tint={item.tint} $small={small}>
-            {item.number && <span aria-hidden="true">{item.number} </span>}
             {item.label}
           </Tab>
         </li>
