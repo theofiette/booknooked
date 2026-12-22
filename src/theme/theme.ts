@@ -69,6 +69,20 @@ function tartanBackground(base: string, band: string): string {
   return `${stripes('90deg')}, ${stripes('0deg')}, ${weave}, ${base}`
 }
 
+/**
+ * Real tapestry « The Unicorn Rests in a Garden » (1495-1505, The
+ * Metropolitan Museum of Art, 37.80.6, public domain CC0), cut in two
+ * pictures: the flowered ground, which repeats without a visible seam, and
+ * the unicorn, whose soft edges melt into it, at the bottom right. The
+ * flowers are darkened so that the window and the name of the app stand out.
+ */
+const tapestry = [
+  'radial-gradient(260px 100px at right 130px top 75px, rgba(11, 16, 20, 0.75), transparent)',
+  `url("${new URL('./textures/unicorn.webp', import.meta.url).href}") right -9px bottom 110px / 248px auto no-repeat`,
+  'linear-gradient(rgba(8, 10, 14, 0.28), rgba(8, 10, 14, 0.28))',
+  `url("${new URL('./textures/millefleurs.webp', import.meta.url).href}") 0 0 / 588px auto`,
+].join(', ')
+
 const kraftPrint = 'repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.035) 0 2px, transparent 2px 5px)'
 
 /** Colors of the tags, also offered for the papers. */
@@ -86,9 +100,10 @@ const tagColors = {
 const penLine = 'rgba(90, 120, 140, 0.16)' // blue lines of the papers
 const penLineStrong = 'rgba(90, 120, 140, 0.25)'
 
-/** Every available tartan. To change the background of the app, change
+/** Every available cloth. To change the background of the app, change
  * `surface.plaid` below. */
-const tartans = {
+const cloths = {
+  unicorn: `${tapestry} #10151b`,
   forest: tartanBackground(tartan.forest, tartan.burgundy),
   midnight: tartanBackground(tartan.midnight, tartan.burgundy),
   rust: tartanBackground(tartan.rust, tartan.forest),
@@ -122,10 +137,11 @@ const shelf = { height: 212, board: 12 } as const
 
 export const theme = {
   surface: {
-    plaid: tartans.forest, // background of the whole app
-    app: tartan.forest, // plain color behind the plaid (installed app)
+    plaid: cloths.unicorn, // background of the whole app
+    app: '#10151b', // plain color behind the plaid (installed app)
     window: fade(cream.window, 0.94),
     windowSolid: cream.window, // dialogs, dragged rows
+    tabActive: '#eeebe3', // the window as seen over the cloth, but opaque
     windowEdge: 'rgba(255, 255, 255, 0.7)',
     control: 'rgba(255, 255, 255, 0.6)', // text fields and menus
     hover: fade(ink.main, 0.06),

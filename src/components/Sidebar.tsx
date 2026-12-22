@@ -93,7 +93,7 @@ const Tab = styled(NavLink)<{ $tint: TabTint; $small: boolean }>`
   /* NavLink adds the "active" class on the link of the current page. */
   &.active {
     width: ${({ theme }) => theme.layout.tabActiveWidth};
-    background: ${({ theme }) => theme.surface.window};
+    background: ${({ theme }) => theme.surface.tabActive};
     font-weight: ${({ theme }) => theme.fontWeights.bold};
   }
 `
