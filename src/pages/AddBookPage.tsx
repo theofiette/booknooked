@@ -142,7 +142,7 @@ export function AddBookPage() {
       await addBook(bookInputFromSource(result))
       setAdded((s) => new Set(s).add(id))
     } catch (error) {
-      // A duplicate shows as « Déjà dans ta bibliothèque » by itself.
+      // A duplicate shows as « Déjà dans la bibliothèque » by itself.
       if (!(error instanceof DuplicateBookError)) {
         console.error('Could not save the book', error)
         setAddFailed((s) => new Set(s).add(id))
@@ -166,10 +166,10 @@ export function AddBookPage() {
     }
     const existing = books ? findDuplicate(result, books) : undefined
     if (existing) {
-      return <ExistingLink to={bookPath(existing.id)}>Déjà dans ta bibliothèque</ExistingLink>
+      return <ExistingLink to={bookPath(existing.id)}>Déjà dans la bibliothèque</ExistingLink>
     }
     if (addFailed.has(id)) {
-      return <ErrorText role="alert">L’ajout a échoué. Réessaie.</ErrorText>
+      return <ErrorText role="alert">L’ajout a échoué. Réessayer.</ErrorText>
     }
     return null
   }
@@ -216,7 +216,7 @@ export function AddBookPage() {
           saving={saving || books === undefined}
           onSubmit={(values) => void save(values)}
         />
-        {saveFailed && <Message role="alert">L’enregistrement a échoué. Réessaie.</Message>}
+        {saveFailed && <Message role="alert">L’enregistrement a échoué. Réessayer.</Message>}
       </Page>
     )
   }
@@ -246,7 +246,7 @@ export function AddBookPage() {
       )}
       {search.kind === 'done' && search.results.length === 0 && (
         <Message role="status">
-          Aucun livre trouvé. Essaie d’autres mots.{' '}{manualEntry}
+          Aucun livre trouvé. Essayer avec d’autres mots.{' '}{manualEntry}
         </Message>
       )}
       {search.kind === 'done' && search.results.length > 0 && (

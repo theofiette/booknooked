@@ -6,7 +6,7 @@ import { Input } from './Field'
 
 /** French message of each name problem. */
 const PROBLEM_MESSAGES: Readonly<Record<Exclude<NameProblem, undefined>, string>> = {
-  empty: 'Écris un nom.',
+  empty: 'Le nom est vide.',
   taken: 'Ce nom existe déjà.',
 }
 

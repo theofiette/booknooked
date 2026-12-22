@@ -78,7 +78,7 @@ export function BookTagsEditor({
       await action()
     } catch (error) {
       console.error('Could not save the tags', error)
-      onError('La modification des tags a échoué. Réessaie.')
+      onError('La modification des tags a échoué. Réessayer.')
     }
   }
 
@@ -293,8 +293,8 @@ export function BookTagsEditor({
           <PanelTop>
             <Muted>
               {editMode
-                ? 'Clique sur un tag pour le modifier, ou crée des tags et des catégories.'
-                : 'Ouvre une catégorie, puis clique sur un tag pour l’ajouter à ce livre ou le retirer.'}
+                ? 'Cliquer sur un tag pour le modifier, ou créer des tags et des catégories.'
+                : 'Ouvrir une catégorie, puis cliquer sur un tag pour l’ajouter à ce livre ou le retirer.'}
             </Muted>
             <TextButton
               type="button"

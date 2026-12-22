@@ -54,7 +54,7 @@ export function BookListPage() {
 
   const header = (
     <Header>
-      <PageTitle>Liste des livres</PageTitle>
+      <PageTitle>Mes livres</PageTitle>
       <ButtonLink to={paths.addBook}>+ Ajouter un livre</ButtonLink>
     </Header>
   )
@@ -72,7 +72,7 @@ export function BookListPage() {
     return (
       <Page>
         {header}
-        <Message>Ta bibliothèque est vide pour l’instant. Ajoute ton premier livre !</Message>
+        <Message>La bibliothèque est vide pour l’instant.</Message>
       </Page>
     )
   }

@@ -161,8 +161,8 @@ export function BookForm({
       {duplicate && (
         <Notice role="status">
           {mode === 'add'
-            ? 'Ce livre est déjà dans ta bibliothèque.'
-            : 'Un autre livre de ta bibliothèque a déjà ce titre et cet auteur.'}{' '}
+            ? 'Ce livre est déjà dans la bibliothèque.'
+            : 'Un autre livre de la bibliothèque a déjà ce titre et cet auteur.'}{' '}
           <Link to={bookPath(duplicate.id)}>Ouvrir la fiche existante</Link>
         </Notice>
       )}

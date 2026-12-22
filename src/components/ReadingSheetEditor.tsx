@@ -60,7 +60,7 @@ export function ReadingSheetEditor({
   function edit(change: (sheet: ReadingSheet) => ReadingSheet) {
     editReadingSheet(book.id, change).catch((error: unknown) => {
       console.error('Could not save the reading sheet', error)
-      onError('La fiche de lecture n’a pas pu être enregistrée. Réessaie.')
+      onError('La fiche de lecture n’a pas pu être enregistrée. Réessayer.')
     })
   }
 

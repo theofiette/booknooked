@@ -124,7 +124,7 @@ export function BookPreviewModal({
 
         {book.description ? <Summary>{book.description}</Summary> : <Muted>Pas de résumé.</Muted>}
 
-        {saveFailed && <ErrorText role="alert">La modification a échoué. Réessaie.</ErrorText>}
+        {saveFailed && <ErrorText role="alert">La modification a échoué. Réessayer.</ErrorText>}
 
         <Actions>
           <TextButton type="button" onClick={onClose}>

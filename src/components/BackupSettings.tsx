@@ -51,7 +51,7 @@ export function BackupSettings() {
       downloadBackup(buildBackup(await readLibrary(), now), backupFileName(now))
     } catch (error) {
       console.error('Could not export the library', error)
-      setResult({ text: 'L’export a échoué. Réessaie.', error: true })
+      setResult({ text: 'L’export a échoué. Réessayer.', error: true })
     } finally {
       setBusy(false)
     }
@@ -105,11 +105,11 @@ export function BackupSettings() {
   return (
     <SettingsSection title="Sauvegarde">
       <SettingsText>
-        Tes livres sont gardés seulement dans ce navigateur. Exporte-les de temps en temps pour ne pas les perdre.
+        Les livres sont gardés seulement dans ce navigateur. Un export régulier évite de les perdre.
       </SettingsText>
       <SettingsActions>
         <Button type="button" disabled={busy} onClick={() => void exportLibrary()}>
-          Exporter mes données
+          Exporter les données
         </Button>
         <Button type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
           Importer une sauvegarde
@@ -130,7 +130,7 @@ export function BackupSettings() {
       )}
       {pending && (
         <ConfirmDialog
-          message={`Remplacer toute ta bibliothèque par cette sauvegarde du ${new Date(pending.exportedAt).toLocaleDateString('fr-FR')} (${bookCount(pending.books.length)}) ? Tes données actuelles seront effacées.`}
+          message={`Remplacer toute la bibliothèque par cette sauvegarde du ${new Date(pending.exportedAt).toLocaleDateString('fr-FR')} (${bookCount(pending.books.length)}) ? Les données actuelles seront effacées.`}
           choices={[{ label: 'Remplacer', onChoose: () => void importBackup(pending) }]}
           onCancel={() => setPending(null)}
         />

@@ -20,7 +20,7 @@ export interface NavItem {
 // Main sidebar links, in display order.
 export const mainNav: readonly NavItem[] = [
   { path: paths.home, label: 'Accueil' },
-  { path: paths.books, label: 'Liste des livres' },
+  { path: paths.books, label: 'Mes livres' },
   { path: paths.timeline, label: 'Chronologie' },
   { path: paths.addBook, label: '+ Ajouter un livre' },
 ]

@@ -45,7 +45,7 @@ export function BookPage() {
       <>
         <PageTitle>Livre introuvable</PageTitle>
         <p>
-          Ce livre n’est pas (ou plus) dans ta bibliothèque. <Link to={paths.books}>Retour à la liste des livres</Link>
+          Ce livre n’est pas (ou plus) dans la bibliothèque. <Link to={paths.books}>Retour aux livres</Link>
         </p>
       </>
     )
@@ -87,7 +87,7 @@ function BookDetails({
       await updateBook(book.id, changes)
     } catch (failure) {
       console.error('Could not update the book', failure)
-      setError('La modification a échoué. Réessaie.')
+      setError('La modification a échoué. Réessayer.')
     }
   }
 
@@ -106,8 +106,8 @@ function BookDetails({
       }
       setError(
         failure instanceof DuplicateBookError
-          ? 'Un autre livre de ta bibliothèque a déjà ce titre et cet auteur.'
-          : 'La modification a échoué. Réessaie.',
+          ? 'Un autre livre de la bibliothèque a déjà ce titre et cet auteur.'
+          : 'La modification a échoué. Réessayer.',
       )
     } finally {
       setSaving(false)
@@ -124,7 +124,7 @@ function BookDetails({
       void navigate(paths.books)
     } catch (failure) {
       console.error('Could not delete the book', failure)
-      setError('La suppression a échoué. Réessaie.')
+      setError('La suppression a échoué. Réessayer.')
     }
   }
 

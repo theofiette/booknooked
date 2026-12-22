@@ -205,7 +205,7 @@ export function TimelinePage() {
   return (
     <Page>
       <PageTitle>Chronologie</PageTitle>
-      {saveFailed && <ErrorText role="alert">La modification a échoué. Réessaie.</ErrorText>}
+      {saveFailed && <ErrorText role="alert">La modification a échoué. Réessayer.</ErrorText>}
       <DndContext
         sensors={sensors}
         collisionDetection={closestCorners}
@@ -220,13 +220,13 @@ export function TimelinePage() {
           announcements,
           screenReaderInstructions: {
             draggable:
-              'Pour déplacer un livre, appuie sur Espace, puis utilise les flèches. Appuie de nouveau sur Espace pour le déposer, ou sur Échap pour annuler.',
+              'Pour déplacer un livre, appuyer sur Espace, puis utiliser les flèches. Appuyer de nouveau sur Espace pour le déposer, ou sur Échap pour annuler.',
           },
         }}
       >
         <Section>
           <SectionTitle>À lire</SectionTitle>
-          <TimelineList zone="queue" ids={columns.queue} empty="Glisse ici un livre voulu pour prévoir de le lire.">
+          <TimelineList zone="queue" ids={columns.queue} empty="Glisser ici un livre voulu pour prévoir de le lire.">
             {rowsOf(columns.queue).map((book, index) => (
               <SortableTimelineRow
                 key={book.id}
