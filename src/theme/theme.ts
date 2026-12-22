@@ -137,8 +137,8 @@ const shelf = { height: 212, board: 12 } as const
 
 export const theme = {
   surface: {
-    plaid: cloths.unicorn, // background of the whole app
-    app: '#10151b', // plain color behind the plaid (installed app)
+    plaid: cloths.forest, // background of the whole app
+    app: tartan.forest, // plain color behind the plaid (installed app)
     window: fade(cream.window, 0.94),
     windowSolid: cream.window, // dialogs, dragged rows
     tabActive: '#eeebe3', // the window as seen over the cloth, but opaque
