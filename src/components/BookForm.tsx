@@ -208,8 +208,8 @@ const Row = styled.div`
 const Notice = styled.p`
   margin: 0;
   padding: ${({ theme }) => theme.spacing.md};
-  border-radius: ${({ theme }) => theme.radii.md};
-  background: ${({ theme }) => theme.colors.surface};
+  border-radius: ${({ theme }) => theme.radii.control};
+  background: ${({ theme }) => theme.surface.hover};
 
   a {
     color: inherit;

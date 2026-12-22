@@ -90,5 +90,5 @@ const SectionTitle = styled.h2`
 
 const Muted = styled.p`
   margin: 0;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.text.muted};
 `

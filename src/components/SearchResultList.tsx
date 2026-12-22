@@ -7,7 +7,7 @@ import { BookCover } from './BookCover'
 // SearchResultList
 // Inputs: results, the books found; canSelect, tells whether a result can
 // still be clicked (not when it is already in the library or being
-// saved); renderStatus, the line shown under a result (e.g. « Ajouté ✓ »,
+// saved); renderStatus, the line shown under a result (e.g. « Ajouté »,
 // or nothing); onSelect, called with the book the user clicks.
 // Output: one row per book: cover, title, authors, year and status line.
 // Effects: none besides calling onSelect.
@@ -69,7 +69,7 @@ const Row = styled.button`
   min-width: 0;
   padding: ${({ theme }) => theme.spacing.sm};
   border: none;
-  border-radius: ${({ theme }) => theme.radii.md};
+  border-radius: ${({ theme }) => theme.radii.control};
   background: none;
   color: inherit;
   font: inherit;
@@ -78,7 +78,7 @@ const Row = styled.button`
 
   &:enabled:hover,
   &:enabled:focus-visible {
-    background: ${({ theme }) => theme.colors.surface};
+    background: ${({ theme }) => theme.surface.hover};
   }
 
   &:disabled {
@@ -98,7 +98,7 @@ const Title = styled.span`
 `
 
 const Muted = styled.span`
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.text.muted};
   font-size: ${({ theme }) => theme.fontSizes.small};
 `
 

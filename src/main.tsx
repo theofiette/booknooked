@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './app/App'
 import { openDatabase } from './db/database'
 import { requestPersistentStorage } from './services/persistence'
+import './theme/fonts.css'
 
 // Entry point: mounts <App /> into the #root element of index.html.
 const rootElement = document.getElementById('root')

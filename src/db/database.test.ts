@@ -11,7 +11,7 @@ describe('first launch', () => {
   it('creates Genre and Trope, in that order', async () => {
     const categories = await db.tagCategories.orderBy('order').toArray()
     expect(categories.map((c) => [c.name, c.order, c.shape])).toEqual([
-      ['Genre', 0, 'circle'],
+      ['Genre', 0, 'square'],
       ['Trope', 1, 'star'],
     ])
   })

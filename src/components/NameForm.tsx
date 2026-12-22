@@ -94,6 +94,6 @@ const Line = styled.div`
 
 const ErrorText = styled.p`
   margin: 0;
-  color: ${({ theme }) => theme.colors.error};
+  color: ${({ theme }) => theme.text.error};
   font-size: ${({ theme }) => theme.fontSizes.small};
 `

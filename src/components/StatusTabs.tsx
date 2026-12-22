@@ -30,28 +30,32 @@ export function StatusTabs({
 const Row = styled.div`
   display: flex;
   flex-wrap: wrap;
+  align-self: flex-start;
   gap: ${({ theme }) => theme.spacing.xs};
-  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+  padding: ${({ theme }) => theme.spacing.xs};
+  border-radius: ${({ theme }) => theme.radii.segmented};
+  background: ${({ theme }) => theme.surface.segmented};
 `
 
 const Tab = styled.button`
-  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
+  padding: ${({ theme }) => `${theme.spacing.sm} ${theme.spacing.md}`};
   border: none;
-  border-bottom: 2px solid transparent;
+  border-radius: ${({ theme }) => theme.radii.control};
   background: none;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.text.main};
   font: inherit;
+  font-size: ${({ theme }) => theme.fontSizes.small};
   cursor: pointer;
+  transition: background ${({ theme }) => theme.motion.fade};
 
   &[aria-selected='true'] {
-    border-bottom-color: ${({ theme }) => theme.colors.accent};
-    color: ${({ theme }) => theme.colors.text};
+    background: ${({ theme }) => theme.surface.segment};
+    box-shadow: ${({ theme }) => theme.shadows.segment};
     font-weight: ${({ theme }) => theme.fontWeights.bold};
   }
 `
 
 const Count = styled.span`
-  color: ${({ theme }) => theme.colors.textMuted};
-  font-size: ${({ theme }) => theme.fontSizes.small};
+  color: ${({ theme }) => theme.text.muted};
   font-weight: ${({ theme }) => theme.fontWeights.regular};
 `

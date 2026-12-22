@@ -142,5 +142,5 @@ const Header = styled.header`
 
 const Message = styled.p`
   margin: 0;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.text.muted};
 `

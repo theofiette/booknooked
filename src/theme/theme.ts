@@ -1,111 +1,323 @@
 // Design tokens for BookNooked.
-// This is the ONLY place where visual values (colors, fonts, sizes, spacing,
-// radii) may appear. V1 uses a deliberately neutral look; the real aesthetic
-// will replace these values later without touching components.
+// src/theme/ is the ONLY place where visual values (colors, fonts, sizes,
+// spacing, radii, textures) may appear.
+//
+// Two levels:
+// - the primitives below: raw values, named by family. Never used outside
+//   this file;
+// - the exported theme: roles (surface.window, text.muted, paper.grid…).
+//   Components only know these names.
+
+const tartan = {
+  forest: '#2c3a2c',
+  burgundy: '#7a2a2a',
+  cream: '#e8dcbe',
+  midnight: '#1f2a3c',
+  rust: '#b5763a',
+} as const
+
+const ink = {
+  main: '#2a2622',
+  secondary: '#5b544b',
+  marginRed: '#a8322e',
+} as const
+
+const pastel = {
+  pink: '#f6c9d0',
+  mint: '#cfe6d5',
+  blue: '#cdd9f2',
+  yellow: '#f5e3a8',
+} as const
+
+const washed = {
+  burgundy: '#d9a7a0',
+  sage: '#b9c6ad',
+  slate: '#aebbc6',
+  mustard: '#e3cf94',
+} as const
+
+const cream = {
+  window: '#faf6ee',
+  paper: '#f3ecda',
+  grid: '#f7f3e8',
+  page: '#f6f1e4',
+  ruled: '#fbf8ef',
+  rings: '#e7dcc4',
+  kraft: '#c9a974',
+} as const
+
+/**
+ * Builds a color with some transparency.
+ * In: a '#rrggbb' color and its opacity, from 0 to 1. Out: a CSS color.
+ * Effects: none.
+ */
+function fade(hex: string, opacity: number): string {
+  const channel = (start: number) => Number.parseInt(hex.slice(start, start + 2), 16)
+  return `rgba(${channel(1)}, ${channel(3)}, ${channel(5)}, ${opacity})`
+}
+
+/**
+ * Draws a wool tartan in pure CSS: crossed bands, thin cream lines and a
+ * fine diagonal weave.
+ * In: the main color and the color of the bands. Out: the value of a CSS
+ * `background`. Effects: none.
+ */
+function tartanBackground(base: string, band: string): string {
+  const stripes = (angle: string) =>
+    `repeating-linear-gradient(${angle}, ${fade(band, 0.45)} 0 14px, transparent 14px 46px, ${fade(tartan.cream, 0.18)} 46px 49px, transparent 49px 92px)`
+  const weave = 'repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.08) 0 2px, transparent 2px 4px)'
+  return `${stripes('90deg')}, ${stripes('0deg')}, ${weave}, ${base}`
+}
+
+const penLine = 'rgba(90, 120, 140, 0.16)' // blue lines of the papers
+const penLineStrong = 'rgba(90, 120, 140, 0.25)'
+
+/** Every available tartan. To change the background of the app, change
+ * `surface.plaid` below. */
+const tartans = {
+  forest: tartanBackground(tartan.forest, tartan.burgundy),
+  midnight: tartanBackground(tartan.midnight, tartan.burgundy),
+  rust: tartanBackground(tartan.rust, tartan.forest),
+  burgundy: tartanBackground(tartan.burgundy, tartan.midnight),
+} as const
+
+/**
+ * Draws the torn bottom edge of a paper, as a CSS clip-path. The teeth keep
+ * the same height whatever the height of the paper.
+ * In: nothing. Out: the clip-path. Effects: none.
+ */
+function tornBottom(): string {
+  const xs = [100, 95, 89, 82, 75, 68, 60, 52, 45, 37, 30, 22, 15, 7, 0]
+  const depths = [9, 0, 7, 1, 8, 0, 7, 1, 8, 0, 7, 1, 8, 0, 7]
+  const edge = xs.map((x, i) => `${x}% calc(100% - ${depths[i] ?? 0}px)`)
+  return `polygon(0 0, 100% 0, ${edge.join(', ')})`
+}
+
+/**
+ * Cuts a round notch in the middle of the left and right edges (ticket).
+ * In: the radius of the notches, in pixels. Out: a CSS mask. Effects: none.
+ */
+function ticketMask(radius: number): string {
+  const half = (side: string, x: string) =>
+    `radial-gradient(circle at ${x} 50%, transparent ${radius}px, #000 ${radius + 0.5}px) ${side} / 51% 100% no-repeat`
+  return `${half('left', '0')}, ${half('right', '100%')}`
+}
 
 export const theme = {
-  colors: {
-    background: '#ffffff',
-    surface: '#f5f5f5',
-    border: '#e0e0e0',
-    text: '#1f1f1f',
-    textMuted: '#6b6b6b',
-    accent: '#3d3d3d',
-    accentText: '#ffffff',
-    error: '#b3261e',
-    backdrop: 'rgba(0, 0, 0, 0.4)', // behind the book preview
-    placeholderCover: '#ffffff', // fake cover of a book without one
-    star: '#3d3d3d', // filled part of a rating star
-    starEmpty: '#c4c4c4', // empty part of a rating star
-    dropZone: '#fafafa', // timeline list while a book is dragged over it
+  surface: {
+    plaid: tartans.forest, // background of the whole app
+    app: tartan.forest, // plain color behind the plaid (installed app)
+    window: fade(cream.window, 0.94),
+    windowSolid: cream.window, // dialogs, dragged rows
+    windowEdge: 'rgba(255, 255, 255, 0.7)',
+    control: 'rgba(255, 255, 255, 0.6)', // text fields and menus
+    hover: fade(ink.main, 0.06),
+    segmented: fade(ink.main, 0.06), // track of the status selector
+    segment: '#ffffff', // its active option
+    dropZone: fade(washed.sage, 0.3), // timeline list while a book is over it
+    backdrop: fade(tartan.forest, 0.55), // behind a dialog
   },
+  text: {
+    main: ink.main,
+    muted: ink.secondary,
+    error: ink.marginRed,
+    success: '#4a5f3c',
+    onPlaid: cream.paper, // written directly on the tartan
+  },
+  action: {
+    background: ink.main,
+    text: cream.window,
+  },
+  line: {
+    soft: fade(ink.main, 0.22),
+    strong: ink.main,
+  },
+  rating: {
+    full: ink.main,
+    empty: fade(ink.main, 0.35),
+  },
+  // Colors of the folder tabs of the navigation.
+  tabTint: {
+    burgundy: washed.burgundy,
+    sage: washed.sage,
+    mustard: washed.mustard,
+    slate: washed.slate,
+  },
+  // Fake covers, for books without an image.
+  coverTints: [washed.burgundy, washed.sage, washed.slate, washed.mustard],
+  // Palette of the tags. Data stores only the keys (e.g. 'pink').
+  tagPalette: {
+    pink: pastel.pink,
+    mint: pastel.mint,
+    sky: pastel.blue,
+    lemon: pastel.yellow,
+    coral: washed.burgundy,
+    sage: washed.sage,
+    periwinkle: washed.slate,
+    butter: washed.mustard,
+  },
+  // Papers of the notebook: the value of a CSS `background`.
+  paper: {
+    page: `radial-gradient(rgba(90, 120, 140, 0.22) 1px, transparent 1.2px) 0 0 / 18px 18px, ${cream.page}`,
+    rings: `radial-gradient(circle, ${ink.main} 3.5px, transparent 4px) 5px 14px / 16px 28px repeat-y, ${cream.rings}`,
+    card: cream.paper,
+    grid: `linear-gradient(${penLine} 1px, transparent 1px) 0 0 / 16px 16px, linear-gradient(90deg, ${penLine} 1px, transparent 1px) 0 0 / 16px 16px, ${cream.grid}`,
+    ruled: `linear-gradient(90deg, transparent 30px, ${fade(ink.marginRed, 0.45)} 30px 31px, transparent 31px), repeating-linear-gradient(0deg, transparent 0 23px, ${penLineStrong} 23px 24px), ${cream.ruled}`,
+    kraft: `repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.035) 0 2px, transparent 2px 5px), ${cream.kraft}`,
+    kraftMuted: '#4a3f30', // muted text on kraft
+    tape: 'rgba(232, 222, 190, 0.8)',
+    // Papers of the user's own sections, one after the other.
+    tints: [pastel.pink, pastel.mint, pastel.blue, pastel.yellow],
+  },
+  // Edges of the papers: clip-path or mask.
+  edges: {
+    tornBottom: tornBottom(),
+    ticket: ticketMask(9),
+    tagTicket: ticketMask(5),
+    tagTorn:
+      'polygon(0 8%, 6% 0, 13% 7%, 21% 1%, 30% 8%, 39% 0, 48% 6%, 57% 1%, 66% 8%, 75% 0, 84% 7%, 92% 1%, 100% 7%, 100% 92%, 94% 100%, 86% 94%, 77% 100%, 68% 93%, 59% 99%, 50% 94%, 41% 100%, 32% 93%, 23% 99%, 14% 94%, 6% 100%, 0 93%)',
+    tagLabel: 'polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%)',
+  },
+  // Shading of a cover's spine, on its left edge.
+  coverSpine: 'linear-gradient(90deg, rgba(0, 0, 0, 0.35), rgba(255, 255, 255, 0.18) 55%, rgba(0, 0, 0, 0.12))',
   shadows: {
-    dragged: '0 4px 12px rgba(0, 0, 0, 0.15)', // book being dragged
+    window: '0 24px 60px rgba(0, 0, 0, 0.38)',
+    tab: '3px 4px 10px rgba(0, 0, 0, 0.25)',
+    segment: '0 1px 3px rgba(0, 0, 0, 0.15)',
+    notebook: '0 2px 0 rgba(0, 0, 0, 0.06), 0 10px 24px rgba(0, 0, 0, 0.14)',
+    cover: '1px 2px 0 rgba(0, 0, 0, 0.15), 4px 8px 16px rgba(0, 0, 0, 0.22)',
+    coverLifted: '1px 2px 0 rgba(0, 0, 0, 0.15), 8px 18px 26px rgba(0, 0, 0, 0.28)',
+    // Used as `filter`, so the shadow follows the torn and notched edges.
+    paper: 'drop-shadow(0 1px 0 rgba(0, 0, 0, 0.06)) drop-shadow(0 4px 5px rgba(0, 0, 0, 0.12))',
+    tape: '0 1px 2px rgba(0, 0, 0, 0.1)',
   },
   fonts: {
-    body: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+    title: "'DM Serif Display', Georgia, serif",
+    body: "'Courier Prime', 'Courier New', monospace",
   },
   fontSizes: {
-    small: '0.875rem',
-    body: '1rem',
-    title: '1.5rem',
-    sectionTitle: '1.125rem', // headings inside a page (Tags, Fiche de lecture…)
-    star: '1.75rem', // rating stars
-    brand: '1.25rem',
+    label: '12px', // capitals above a field
+    small: '13px',
+    body: '15px',
+    cover: '18px', // title on a fake cover
+    sectionTitle: '22px',
+    bookTitle: '28px',
+    title: '46px',
+    brand: '28px',
+    star: '28px', // rating stars
+    icon: '18px',
   },
   fontWeights: {
     regular: 400,
-    bold: 600,
+    bold: 700,
   },
   lineHeights: {
+    title: 1.1,
     body: 1.5,
+    paper: '24px', // matches the lines of the ruled paper
+  },
+  letterSpacing: {
+    label: '2px',
+    sheetTitle: '4px',
   },
   spacing: {
-    xs: '0.25rem',
-    sm: '0.5rem',
-    md: '1rem',
-    lg: '1.5rem',
-    xl: '2rem',
+    xs: '4px',
+    sm: '8px',
+    md: '16px',
+    lg: '24px',
+    xl: '32px',
+    xxl: '48px',
   },
   radii: {
-    sm: '4px',
-    md: '8px',
+    sm: '6px',
+    control: '9px',
+    segmented: '12px',
+    window: '18px',
+    notebook: '10px',
+    tab: '0 14px 14px 0',
+    cover: '2px 6px 6px 2px',
+    pill: '999px',
   },
-  // Provisional pastel palette for tags. Data stores only the keys
-  // (e.g. 'pink'), so the colors can change without touching saved books.
-  tagPalette: {
-    pink: '#f8c8d4',
-    peach: '#fcd5b5',
-    lemon: '#fdf1a8',
-    mint: '#c4ecd4',
-    sky: '#c3e0f5',
-    lavender: '#d9cdf3',
-    coral: '#f7b7a8',
-    sage: '#d3e2c3',
-    lilac: '#ebc8ec',
-    aqua: '#bfe8e6',
-    butter: '#f6e3b4',
-    periwinkle: '#c9d2f2',
-  },
-  // Symbol drawn before a tag's name, for each tag shape.
-  tagShapeGlyphs: {
-    circle: '●',
-    triangle: '▲',
-    star: '★',
-    square: '■',
-  },
-  // Symbols of the small icon buttons (their French names are given to
-  // screen readers by the components).
-  icons: {
-    edit: '✎',
-    remove: '×',
-    moveUp: '↑',
-    moveDown: '↓',
-    starFull: '★',
-    starEmpty: '☆',
-    dragHandle: '⠿', // grip used to drag a book in the timeline
+  blur: {
+    window: 'blur(18px)',
   },
   opacity: {
     disabled: 0.5,
     dragSource: 0.4, // place left by a book being dragged
+    tagOff: '40%', // share of its color kept by a tag that is not chosen
+  },
+  motion: {
+    fade: '120ms ease',
+    lift: '250ms ease', // cover under the mouse
+    stamp: '350ms ease-out', // « LU » stamp
+  },
+  transforms: {
+    coverLifted: 'translateY(-8px) rotate(-1.5deg)',
+    stamp: 'rotate(-8deg)',
+    stampStart: 'rotate(-14deg) scale(1.7)',
+    tapes: ['rotate(-3deg)', 'rotate(4deg)', 'rotate(-5deg)'],
+    // Fixed tilts of the papers and of the tags.
+    sheetTitle: 'rotate(-0.6deg)',
+    papers: ['rotate(0.8deg)', 'rotate(-1deg)', 'rotate(1.2deg)', 'rotate(-1.4deg)', 'rotate(0.6deg)'],
+    tags: ['rotate(-2deg)', 'rotate(-1.5deg)', 'rotate(-0.5deg)', 'rotate(1deg)', 'rotate(1.5deg)', 'rotate(2deg)'],
   },
   layout: {
-    sidebarWidth: '240px',
-    contentMaxWidth: '720px', // search and add-a-book form
+    appMinWidth: '1024px',
+    windowMargin: '44px', // plaid around the window
+    windowPadding: '40px 48px',
+    navWidth: '232px',
+    navTop: '14px', // plaid above the name of the app
+    tabWidth: '170px',
+    tabActiveWidth: '186px',
+    tabSmallWidth: '144px',
+    tabPadding: '14px 18px',
+    contentMaxWidth: '760px', // search, add-a-book form, timeline, settings
+    sheetAsideWidth: '230px', // left column of the book page
+    ringsWidth: '26px',
+    coverSpineWidth: '10px',
     coverThumbWidth: '48px', // cover in the search results
+    coverThumbSpineWidth: '4px',
     coverPreviewWidth: '96px', // cover preview in the add-a-book form
-    coverModalWidth: '160px', // cover in the book preview
+    coverModalWidth: '180px', // cover in the book preview and on its page
+    coverTextPadding: '14px 12px 14px 20px', // title on a fake cover
     bookGridColumnMin: '140px', // narrowest column of the book grid
     modalMaxWidth: '640px', // book preview
     gridTitleLines: 2, // lines of a title in the book grid before it is cut
     coverAspectRatio: '2 / 3', // every cover, real or fake
-    textAreaMinHeight: '8em',
-    colorSwatchSize: '1.75rem', // color choices of a tag or category
+    controlHeight: '42px', // text fields and menus
+    textAreaMinHeight: '120px',
+    paperTextMinHeight: '72px', // text field on a paper of the notebook
+    colorSwatchSize: '28px', // color choices of a tag or category
     swatchBorderWidth: '2px', // outline of the chosen color or shape
-    quoteBorderWidth: '3px', // line on the left of a quote
-    dropZoneMinHeight: '5rem', // empty timeline list, still a drop target
+    shapeSampleWidth: '44px', // tag shape in the shape choices
+    dropZoneMinHeight: '80px', // empty timeline list, still a drop target
     dropZoneBorderWidth: '2px', // dashed outline of a timeline list
     queueNumberWidth: '2ch', // place number of a book in the timeline
+    focusWidth: '2px',
+    focusOffset: '2px',
+    iconStroke: 1.5, // thin line of the icons
+    // Notebook: a dense collage, where each paper overlaps the previous one.
+    pagePadding: '30px 26px 40px',
+    paperWidths: ['96%', '92%', '88%', '94%', '90%'],
+    paperOverlap: '-10px',
+    paperPadding: '18px 20px 24px',
+    ruledPadding: '18px 20px 24px 42px',
+    kraftPadding: '20px 28px',
+    sheetTitlePadding: '10px 16px',
+    doubleRuleWidth: '1.5px',
+    doubleRuleGap: '3px',
+    tapeWidth: '74px',
+    tapeHeight: '20px',
+    tapeTop: '-10px',
+    tapeLefts: ['40%', '12px', '68%'],
+    stampBorderWidth: '3px',
+    stampRight: '6px',
+    stampTop: '-10px',
+    stampPadding: '4px 14px',
+    tagPadding: '6px 14px',
+    tagLabelPadding: '6px 14px 6px 22px',
+    tagEyelet: '6px',
+    tagEyeletLeft: '10px',
   },
 } as const
 

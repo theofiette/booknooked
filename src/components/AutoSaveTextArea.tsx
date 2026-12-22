@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { TextArea } from './Field'
+import styled from 'styled-components'
 
 /** Time without typing after which the text is saved, in milliseconds. */
 const SAVE_DELAY_MS = 800
@@ -8,7 +8,8 @@ const SAVE_DELAY_MS = 800
 // Inputs: label, its name for screen readers; value, the saved text (read once, when the
 // field appears: this field is the only place that changes it);
 // placeholder; onSave, called with the text to save.
-// Output: a multi-line text field without a save button: the text is
+// Output: a text field written directly on its paper (no frame, and as
+// tall as its text where the browser allows it), without a save button: the text is
 // saved when the user stops typing for a moment, when the field loses the
 // focus, and when the page closes with unsaved changes.
 // Effects: calls onSave (the caller writes to the database).
@@ -56,7 +57,7 @@ export function AutoSaveTextArea({
   )
 
   return (
-    <TextArea
+    <PaperText
       aria-label={label}
       value={draft}
       placeholder={placeholder}
@@ -71,3 +72,17 @@ export function AutoSaveTextArea({
     />
   )
 }
+
+const PaperText = styled.textarea`
+  display: block;
+  width: 100%;
+  min-height: ${({ theme }) => theme.layout.paperTextMinHeight};
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  resize: vertical;
+  field-sizing: content;
+`

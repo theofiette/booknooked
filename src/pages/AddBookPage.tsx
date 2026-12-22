@@ -5,6 +5,7 @@ import { bookPath } from '../app/routes'
 import { BookForm } from '../components/BookForm'
 import { BookSearchForm } from '../components/BookSearchForm'
 import { TextButton } from '../components/Button'
+import { Icon } from '../components/Icon'
 import { PageTitle } from '../components/PageTitle'
 import { SearchResultList } from '../components/SearchResultList'
 import { addBook, DuplicateBookError } from '../db/books'
@@ -46,7 +47,7 @@ type SearchState =
 // (title and/or author) with its results, 20 more each time the user
 // scrolls to the bottom (100 at most), and a "Saisie manuelle" link.
 // A click on a result saves that book at once (status « voulu ») and
-// marks it « Ajouté ✓ », so several books can be added in a row; manual
+// marks it « Ajouté », so several books can be added in a row; manual
 // entry shows the empty book form. A book already in the library cannot
 // be added again.
 // Effects: network (Google Books search); database (reads every book to
@@ -133,7 +134,7 @@ export function AddBookPage() {
   // addResult
   // In: the search result the user clicked. Out: nothing.
   // Effects: database (adds the book as is, status « voulu »); the result
-  // then shows « Ajouté ✓ » and the user stays on the search.
+  // then shows « Ajouté » and the user stays on the search.
   async function addResult(result: BookSearchResult) {
     const id = result.googleBooksId
     setAdding((s) => new Set(s).add(id))
@@ -154,7 +155,7 @@ export function AddBookPage() {
 
   // resultStatus
   // In: a search result. Out: the line shown next to it: « Ajout… »,
-  // « Ajouté ✓ », a link to the book already in the library, an error, or
+  // « Ajouté », a link to the book already in the library, an error, or
   // nothing. Effects: none.
   function resultStatus(result: BookSearchResult) {
     const id = result.googleBooksId
@@ -162,7 +163,11 @@ export function AddBookPage() {
       return 'Ajout…'
     }
     if (added.has(id)) {
-      return 'Ajouté ✓'
+      return (
+        <>
+          <Icon name="check" /> Ajouté
+        </>
+      )
     }
     const existing = books ? findDuplicate(result, books) : undefined
     if (existing) {
@@ -206,7 +211,7 @@ export function AddBookPage() {
         <PageTitle>Ajouter un livre</PageTitle>
         <Back>
           <TextButton type="button" onClick={() => setForm(null)}>
-            ← Retour à la recherche
+            <Icon name="back" /> Retour à la recherche
           </TextButton>
         </Back>
         <BookForm
@@ -297,15 +302,15 @@ const Back = styled.div``
 
 const Message = styled.p`
   margin: 0;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.text.muted};
 `
 
 const ExistingLink = styled(Link)`
-  color: ${({ theme }) => theme.colors.text};
+  color: ${({ theme }) => theme.text.main};
 `
 
 const ErrorText = styled.span`
-  color: ${({ theme }) => theme.colors.error};
+  color: ${({ theme }) => theme.text.error};
 `
 
 /**

@@ -1,6 +1,7 @@
 // How a tag looks: a tag of a category uses its category's color and
 // shape; a free tag has its own. Pure functions, no React, no database.
 
+import { currentColor } from './tagColors'
 import type { Tag, TagCategory, TagShape } from './types'
 
 /** The color key (in theme.tagPalette) and shape a tag is drawn with. */
@@ -10,7 +11,7 @@ export interface TagAppearance {
 }
 
 /** Used when data is incomplete (e.g. a category was removed meanwhile). */
-export const FALLBACK_APPEARANCE: TagAppearance = { color: 'lavender', shape: 'circle' }
+export const FALLBACK_APPEARANCE: TagAppearance = { color: 'sky', shape: 'circle' }
 
 /**
  * Finds the color and shape of a tag.
@@ -21,10 +22,10 @@ export const FALLBACK_APPEARANCE: TagAppearance = { color: 'lavender', shape: 'c
 export function tagAppearance(tag: Tag, categories: readonly TagCategory[]): TagAppearance {
   if (tag.categoryId !== undefined) {
     const category = categories.find((c) => c.id === tag.categoryId)
-    return category ? { color: category.color, shape: category.shape } : FALLBACK_APPEARANCE
+    return category ? { color: currentColor(category.color), shape: category.shape } : FALLBACK_APPEARANCE
   }
   return {
-    color: tag.color ?? FALLBACK_APPEARANCE.color,
+    color: currentColor(tag.color ?? FALLBACK_APPEARANCE.color),
     shape: tag.shape ?? FALLBACK_APPEARANCE.shape,
   }
 }

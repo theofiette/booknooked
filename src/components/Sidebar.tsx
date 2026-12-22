@@ -1,87 +1,101 @@
 import { NavLink } from 'react-router'
 import styled from 'styled-components'
-import { bottomNav, mainNav, paths, type NavItem } from '../app/routes'
+import { bottomNav, mainNav, paths, type NavItem, type TabTint } from '../app/routes'
+import { serifTitle } from '../theme/mixins'
 
 // Sidebar
 // Inputs: none (reads the route table).
-// Output: the always-visible side navigation, main links on top and
-// "Réglages" apart at the bottom. The link of the current page is highlighted.
+// Output: the always-visible navigation on the right: the name of the app
+// on the tartan, then one folder tab per page, sticking out of the window,
+// with « Réglages » apart at the bottom. The tab of the current page looks
+// like an open folder: color of the window, longer, in bold.
 // Effects: navigation when a link is clicked.
 export function Sidebar() {
   return (
     <Nav aria-label="Navigation principale">
       <Brand to={paths.home}>BookNooked</Brand>
-      <LinkList items={mainNav} />
+      <TabList items={mainNav} />
       <Spacer />
-      <LinkList items={bottomNav} />
+      <TabList items={bottomNav} small />
     </Nav>
   )
 }
 
-// LinkList
-// Inputs: items, the links to render.
-// Output: a vertical list of navigation links.
+// TabList
+// Inputs: items, the links to render; small, true for shorter tabs.
+// Output: a vertical list of folder tabs.
 // Effects: navigation when a link is clicked.
-function LinkList({ items }: { items: readonly NavItem[] }) {
+function TabList({ items, small = false }: { items: readonly NavItem[]; small?: boolean }) {
   return (
     <List>
       {items.map((item) => (
         <li key={item.path}>
           {/* `end` on "/" so that Accueil is not active on every page. */}
-          <Link to={item.path} end={item.path === paths.home}>
+          <Tab to={item.path} end={item.path === paths.home} $tint={item.tint} $small={small}>
+            {item.number && <span aria-hidden="true">{item.number} </span>}
             {item.label}
-          </Link>
+          </Tab>
         </li>
       ))}
     </List>
   )
 }
 
+// Positioned, so that the tabs are drawn above the shadow of the window.
 const Nav = styled.nav`
+  position: relative;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  width: ${({ theme }) => theme.layout.sidebarWidth};
+  width: ${({ theme }) => theme.layout.navWidth};
   height: 100%;
-  padding: ${({ theme }) => theme.spacing.md};
-  background: ${({ theme }) => theme.colors.surface};
-  border-left: 1px solid ${({ theme }) => theme.colors.border};
+  overflow-y: auto;
+  padding: ${({ theme }) => `${theme.layout.windowMargin} 0`};
 `
 
 const Brand = styled(NavLink)`
-  display: block;
-  margin-bottom: ${({ theme }) => theme.spacing.lg};
-  padding: ${({ theme }) => theme.spacing.sm};
-  color: ${({ theme }) => theme.colors.text};
+  ${serifTitle}
+  align-self: flex-start;
+  margin: ${({ theme }) => `${theme.layout.navTop} ${theme.spacing.md} ${theme.spacing.lg}`};
+  color: ${({ theme }) => theme.text.onPlaid};
   font-size: ${({ theme }) => theme.fontSizes.brand};
-  font-weight: ${({ theme }) => theme.fontWeights.bold};
   text-decoration: none;
+
+  &:focus-visible {
+    outline-color: currentColor;
+  }
 `
 
 const List = styled.ul`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.xs};
+  gap: ${({ theme }) => theme.spacing.sm};
   margin: 0;
   padding: 0;
   list-style: none;
 `
 
-const Link = styled(NavLink)`
+const Tab = styled(NavLink)<{ $tint: TabTint; $small: boolean }>`
   display: block;
-  padding: ${({ theme }) => theme.spacing.sm};
-  border-radius: ${({ theme }) => theme.radii.sm};
-  color: ${({ theme }) => theme.colors.text};
+  width: ${({ theme, $small }) => ($small ? theme.layout.tabSmallWidth : theme.layout.tabWidth)};
+  padding: ${({ theme }) => theme.layout.tabPadding};
+  border-radius: ${({ theme }) => theme.radii.tab};
+  background: ${({ theme, $tint }) => theme.tabTint[$tint]};
+  box-shadow: ${({ theme }) => theme.shadows.tab};
+  color: ${({ theme }) => theme.text.main};
   text-decoration: none;
+  white-space: nowrap;
 
-  &:hover {
-    background: ${({ theme }) => theme.colors.border};
+  /* Drawn inside: the tab touches the window on its left. */
+  &:focus-visible {
+    outline-offset: calc(-2 * ${({ theme }) => theme.layout.focusWidth});
   }
 
   /* NavLink adds the "active" class on the link of the current page. */
   &.active {
-    background: ${({ theme }) => theme.colors.accent};
-    color: ${({ theme }) => theme.colors.accentText};
+    width: ${({ theme }) => theme.layout.tabActiveWidth};
+    background: ${({ theme }) => theme.surface.window};
+    font-weight: ${({ theme }) => theme.fontWeights.bold};
   }
 `
 

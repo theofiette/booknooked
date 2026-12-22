@@ -16,6 +16,7 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useState, type ReactNode } from 'react'
 import styled from 'styled-components'
+import { serifTitle } from '../theme/mixins'
 import { BookPreviewModal } from '../components/BookPreviewModal'
 import { PageTitle } from '../components/PageTitle'
 import { DraggedTimelineRow, SortableTimelineRow } from '../components/TimelineBookRow'
@@ -312,8 +313,8 @@ const Section = styled.section`
 
 const SectionTitle = styled.h2`
   margin: 0;
+  ${serifTitle}
   font-size: ${({ theme }) => theme.fontSizes.sectionTitle};
-  font-weight: ${({ theme }) => theme.fontWeights.bold};
 `
 
 const List = styled.ul<{ $over: boolean }>`
@@ -323,25 +324,25 @@ const List = styled.ul<{ $over: boolean }>`
   min-height: ${({ theme }) => theme.layout.dropZoneMinHeight};
   margin: 0;
   padding: ${({ theme }) => theme.spacing.xs};
-  border: ${({ theme }) => theme.layout.dropZoneBorderWidth} dashed ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.md};
-  background: ${({ theme, $over }) => ($over ? theme.colors.dropZone : 'none')};
+  border: ${({ theme }) => theme.layout.dropZoneBorderWidth} dashed ${({ theme }) => theme.line.soft};
+  border-radius: ${({ theme }) => theme.radii.control};
+  background: ${({ theme, $over }) => ($over ? theme.surface.dropZone : 'none')};
   list-style: none;
 `
 
 const EmptyItem = styled.li`
   margin: auto;
   padding: ${({ theme }) => theme.spacing.md};
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.text.muted};
   text-align: center;
 `
 
 const Muted = styled.p`
   margin: 0;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.text.muted};
 `
 
 const ErrorText = styled.p`
   margin: 0;
-  color: ${({ theme }) => theme.colors.error};
+  color: ${({ theme }) => theme.text.error};
 `

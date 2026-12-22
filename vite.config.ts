@@ -24,7 +24,7 @@ export default defineConfig({
       injectRegister: 'script-defer',
       includeManifestIcons: false, // already in globPatterns
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
       },
       manifest: {
         name: 'BookNooked',
@@ -32,8 +32,8 @@ export default defineConfig({
         description: 'Suivi de lecture',
         lang: 'fr',
         display: 'standalone',
-        theme_color: theme.colors.accent,
-        background_color: theme.colors.background,
+        theme_color: theme.surface.app,
+        background_color: theme.surface.app,
         // Provisional icon: drawn in public/icon.svg, the PNG files are
         // copies of it. The background fills the square and the letter stays
         // in the center, so the system can round the corners ('maskable').

@@ -1,10 +1,11 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { HTMLAttributes } from 'react'
-import styled, { useTheme } from 'styled-components'
+import styled from 'styled-components'
 import type { Book } from '../domain/types'
 import { BookCover } from './BookCover'
 import { Button } from './Button'
+import { Icon } from './Icon'
 
 /** What a timeline row shows besides the book itself. */
 interface RowOptions {
@@ -17,7 +18,7 @@ interface RowOptions {
 // Inputs: book, the book shown; place, its 1-based place in the timeline
 // (absent for a wanted book); onOpen, called when the user clicks the
 // title; onStart, called by « Commencer » (absent for a wanted book).
-// Output: a list item that can be dragged by its grip (⠿), with the
+// Output: a list item that can be dragged by its grip (three lines), with the
 // mouse or the keyboard (Espace to pick up, arrows to move, Espace to
 // drop, Échap to cancel). While dragged, it stays as a faded placeholder.
 // Effects: none besides calling the callbacks (the page saves the drop).
@@ -73,11 +74,10 @@ function TimelineRowContent({
   handleRef?: (element: HTMLElement | null) => void
   handleProps?: HTMLAttributes<HTMLElement>
 }) {
-  const theme = useTheme()
   return (
     <Row>
       <Handle ref={handleRef} type="button" aria-label={`Déplacer ${book.title}`} {...handleProps}>
-        {theme.icons.dragHandle}
+        <Icon name="dragHandle" />
       </Handle>
       {place !== undefined && <Place aria-hidden="true">{place}</Place>}
       <BookCover url={book.coverUrl} title={book.title} size="thumb" />
@@ -98,15 +98,14 @@ function TimelineRowContent({
 
 const Item = styled.li<{ $placeholder: boolean }>`
   position: relative;
-  border-radius: ${({ theme }) => theme.radii.md};
-  background: ${({ theme }) => theme.colors.background};
+  border-radius: ${({ theme }) => theme.radii.control};
   opacity: ${({ theme, $placeholder }) => ($placeholder ? theme.opacity.dragSource : 1)};
 `
 
 const Floating = styled.div`
-  border-radius: ${({ theme }) => theme.radii.md};
-  background: ${({ theme }) => theme.colors.background};
-  box-shadow: ${({ theme }) => theme.shadows.dragged};
+  border-radius: ${({ theme }) => theme.radii.control};
+  background: ${({ theme }) => theme.surface.windowSolid};
+  box-shadow: ${({ theme }) => theme.shadows.coverLifted};
   cursor: grabbing;
 `
 
@@ -124,22 +123,22 @@ const Handle = styled.button`
   border: none;
   border-radius: ${({ theme }) => theme.radii.sm};
   background: none;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.text.muted};
   font: inherit;
-  font-size: ${({ theme }) => theme.fontSizes.title};
+  font-size: ${({ theme }) => theme.fontSizes.icon};
   cursor: grab;
   touch-action: none;
 
   &:hover,
   &:focus-visible {
-    color: ${({ theme }) => theme.colors.text};
-    background: ${({ theme }) => theme.colors.surface};
+    color: ${({ theme }) => theme.text.main};
+    background: ${({ theme }) => theme.surface.hover};
   }
 `
 
 const Place = styled.span`
   min-width: ${({ theme }) => theme.layout.queueNumberWidth};
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.text.muted};
   font-weight: ${({ theme }) => theme.fontWeights.bold};
   text-align: right;
 `
@@ -172,7 +171,7 @@ const TitleButton = styled.button`
 
 const Muted = styled.span`
   overflow: hidden;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.text.muted};
   text-overflow: ellipsis;
   white-space: nowrap;
 `
