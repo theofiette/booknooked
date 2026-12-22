@@ -1,0 +1,135 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { BackupFile, Book } from '../domain/types'
+import { backupFileName, buildBackup, downloadBackup, InvalidBackupError, parseBackup } from './backup'
+
+const book: Book = {
+  id: 'b1',
+  googleBooksId: 'g1',
+  title: 'Les Fiancés de l’hiver',
+  authors: ['Christelle Dabos'],
+  pageCount: 528,
+  status: 'lu',
+  rating: 4.5,
+  favorite: true,
+  tagIds: ['t1', 't2'],
+  sheet: {
+    summary: 'Résumé',
+    review: 'Avis « génial » 💛',
+    quotes: [{ id: 'q1', text: 'Une citation' }],
+    customSections: [{ id: 's1', title: 'Personnages', content: 'Ophélie' }],
+    sectionOrder: ['tags', 's1', 'review'],
+  },
+  createdAt: '2026-12-21T10:00:00.000Z',
+  updatedAt: '2026-12-22T10:00:00.000Z',
+}
+
+/** Builds a valid backup with one book. */
+function validBackup(): BackupFile {
+  return buildBackup(
+    {
+      books: [book],
+      tagCategories: [{ id: 'c1', name: 'Genre', color: 'pink', shape: 'circle', order: 0 }],
+      tags: [
+        { id: 't1', name: 'Fantasy', categoryId: 'c1' },
+        { id: 't2', name: 'Coup de cœur', color: 'mint', shape: 'star' },
+      ],
+    },
+    new Date('2026-12-22T12:00:00Z'),
+  )
+}
+
+/** Parses a value after turning it into JSON text. */
+const parse = (value: unknown) => parseBackup(JSON.stringify(value))
+
+describe('buildBackup', () => {
+  it('writes the app, the schema version, the date and the three tables only', () => {
+    const backup = validBackup()
+    expect(backup).toMatchObject({
+      app: 'booknooked',
+      schemaVersion: 1,
+      exportedAt: '2026-12-22T12:00:00.000Z',
+    })
+    expect(Object.keys(backup).sort()).toEqual([
+      'app',
+      'books',
+      'exportedAt',
+      'schemaVersion',
+      'tagCategories',
+      'tags',
+    ])
+  })
+})
+
+describe('backupFileName', () => {
+  it('uses the local date, on two digits', () => {
+    expect(backupFileName(new Date(2027, 0, 5, 23, 30))).toBe('booknooked-2027-01-05.json')
+  })
+})
+
+describe('parseBackup', () => {
+  it('reads back exactly what was exported', () => {
+    expect(parse(validBackup())).toEqual(validBackup())
+  })
+
+  it('accepts an empty library, and a book whose tag no longer exists', () => {
+    expect(parse({ ...validBackup(), books: [], tagCategories: [], tags: [] }).books).toEqual([])
+    expect(parse({ ...validBackup(), tags: [] }).books).toHaveLength(1)
+  })
+
+  it.each([
+    ['text that is not JSON', '{ oops'],
+    ['an empty file', ''],
+    ['a JSON list', '[]'],
+    ['null', 'null'],
+  ])('refuses %s', (_name, text) => {
+    expect(() => parseBackup(text)).toThrow(InvalidBackupError)
+  })
+
+  it.each<[string, object]>([
+    ['another app', { app: 'other' }],
+    ['a newer schema version', { schemaVersion: 2 }],
+    ['an unreadable date', { exportedAt: 'yesterday' }],
+    ['a missing table', { tags: undefined }],
+    ['an unknown shape', { tags: [{ id: 't1', name: 'X', color: 'pink', shape: 'heart' }] }],
+    ['a category without a name', { tagCategories: [{ id: 'c1', color: 'pink', shape: 'star', order: 0 }] }],
+    ['two books with the same id', { books: [book, book] }],
+  ])('refuses %s', (_name, change) => {
+    expect(() => parse({ ...validBackup(), ...change })).toThrow(InvalidBackupError)
+  })
+
+  it.each<[string, object]>([
+    ['an unknown status', { status: 'perdu' }],
+    ['an impossible rating', { rating: 7 }],
+    ['a missing title', { title: undefined }],
+    ['a negative position', { queuePosition: -1 }],
+    ['authors that are not texts', { authors: [3] }],
+    ['a missing reading sheet', { sheet: null }],
+    ['an invalid quote', { sheet: { ...book.sheet, quotes: ['text'] } }],
+  ])('refuses the whole file for one book with %s', (_name, change) => {
+    const books = [book, { ...book, id: 'b2', ...change }]
+    expect(() => parse({ ...validBackup(), books })).toThrow(InvalidBackupError)
+  })
+})
+
+describe('downloadBackup', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  it('downloads the backup under the given name, then frees its address', async () => {
+    vi.useFakeTimers()
+    const link = { href: '', download: '', click: vi.fn() }
+    vi.stubGlobal('document', { createElement: () => link })
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x')
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined)
+    downloadBackup(validBackup(), 'booknooked-2026-12-22.json')
+    expect(link).toMatchObject({ href: 'blob:x', download: 'booknooked-2026-12-22.json' })
+    expect(link.click).toHaveBeenCalledOnce()
+    const blob = create.mock.calls[0]?.[0] as Blob
+    expect(parseBackup(await blob.text())).toEqual(validBackup())
+    vi.runAllTimers()
+    expect(revoke).toHaveBeenCalledWith('blob:x')
+  })
+})

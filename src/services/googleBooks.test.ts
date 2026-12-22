@@ -3,6 +3,7 @@ import {
   BookSearchError,
   buildSearchUrl,
   coverFromImageLinks,
+  currentApiKey,
   isSearchable,
   loadMoreBooks,
   mergeResults,
@@ -290,5 +291,13 @@ describe('mergeResults', () => {
     const a = parseSearchResponse({ items: [frenchVolume] })
     const b = parseSearchResponse({ items: [frenchVolume, englishVolume] })
     expect(mergeResults(a, b).map((r) => r.googleBooksId)).toEqual(['fr123', 'en456'])
+  })
+})
+
+describe('currentApiKey', () => {
+  it('uses the key of the settings first, then the one of the build', () => {
+    expect(currentApiKey('mine', 'built')).toBe('mine')
+    expect(currentApiKey('', 'built')).toBe('built')
+    expect(currentApiKey('', '')).toBe('')
   })
 })
