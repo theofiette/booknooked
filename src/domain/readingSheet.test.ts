@@ -3,11 +3,15 @@ import { emptyReadingSheet } from './book'
 import {
   addCustomSection,
   addQuote,
-  moveSection,
+  addSheetImage,
   orderedSections,
+  removeBuiltInSection,
   removeCustomSection,
   removeQuote,
+  removeSheetImage,
+  restoreBuiltInSection,
   sectionOrder,
+  setImageCaption,
   updateCustomSection,
   updateQuote,
 } from './readingSheet'
@@ -26,18 +30,18 @@ function sheetWithSections(): ReadingSheet {
 
 describe('sectionOrder', () => {
   it('gives the default order for a sheet without one', () => {
-    expect(sectionOrder(emptyReadingSheet())).toEqual(['tags', 'review', 'summary', 'quotes'])
-    expect(sectionOrder(sheetWithSections())).toEqual(['tags', 'review', 'summary', 'quotes', 'c1', 'c2'])
+    expect(sectionOrder(emptyReadingSheet())).toEqual(['review', 'quotes'])
+    expect(sectionOrder(sheetWithSections())).toEqual(['review', 'quotes', 'c1', 'c2'])
   })
 
   it('keeps the saved order and appends what is missing', () => {
     const sheet = { ...sheetWithSections(), sectionOrder: ['c2', 'quotes'] }
-    expect(sectionOrder(sheet)).toEqual(['c2', 'quotes', 'tags', 'review', 'summary', 'c1'])
+    expect(sectionOrder(sheet)).toEqual(['c2', 'quotes', 'review', 'c1'])
   })
 
-  it('drops unknown keys and repeats', () => {
-    const sheet = { ...sheetWithSections(), sectionOrder: ['gone', 'tags', 'tags', 'c1'] }
-    expect(sectionOrder(sheet)).toEqual(['tags', 'c1', 'review', 'summary', 'quotes', 'c2'])
+  it('drops unknown keys (tags and the summary were sections once) and repeats', () => {
+    const sheet = { ...sheetWithSections(), sectionOrder: ['gone', 'tags', 'summary', 'c1', 'c1'] }
+    expect(sectionOrder(sheet)).toEqual(['c1', 'review', 'quotes', 'c2'])
   })
 })
 
@@ -47,33 +51,7 @@ describe('orderedSections', () => {
     const sections = orderedSections(sheet)
     expect(sections[0]).toEqual({ kind: 'custom', section: { id: 'c2', title: 'Playlist', content: '' } })
     expect(sections[1]).toEqual({ kind: 'builtIn', key: 'review' })
-    expect(sections).toHaveLength(6)
-  })
-})
-
-describe('moveSection', () => {
-  it('moves a section up and down', () => {
-    const sheet = sheetWithSections()
-    expect(sectionOrder(moveSection(sheet, 'quotes', 'up'))).toEqual([
-      'tags', 'review', 'quotes', 'summary', 'c1', 'c2',
-    ])
-    expect(sectionOrder(moveSection(sheet, 'c1', 'down'))).toEqual([
-      'tags', 'review', 'summary', 'quotes', 'c2', 'c1',
-    ])
-  })
-
-  it('does nothing past the ends or for an unknown key', () => {
-    const sheet = sheetWithSections()
-    const order = sectionOrder(sheet)
-    expect(sectionOrder(moveSection(sheet, 'tags', 'up'))).toEqual(order)
-    expect(sectionOrder(moveSection(sheet, 'c2', 'down'))).toEqual(order)
-    expect(sectionOrder(moveSection(sheet, 'nope', 'up'))).toEqual(order)
-  })
-
-  it('does not modify the original sheet', () => {
-    const sheet = sheetWithSections()
-    moveSection(sheet, 'tags', 'up')
-    expect(sheet.sectionOrder).toBeUndefined()
+    expect(sections).toHaveLength(4)
   })
 })
 
@@ -127,5 +105,38 @@ describe('custom sections', () => {
     const sheet = removeCustomSection({ ...sheetWithSections(), sectionOrder: ['c1', 'review'] }, 'c1')
     expect(sheet.customSections.map((s) => s.id)).toEqual(['c2'])
     expect(sheet.sectionOrder).not.toContain('c1')
+  })
+})
+
+describe('built-in sections', () => {
+  it('deletes one with its text, its place and its look', () => {
+    const full: ReadingSheet = {
+      ...addQuote({ ...emptyReadingSheet(), review: 'Beau' }, 'A', 'q1'),
+      places: { review: { x: 0, y: 0, level: 1 }, quotes: { x: 0, y: 90, level: 2 } },
+      looks: { review: { paper: 'grid' } },
+    }
+    const sheet = removeBuiltInSection(full, 'review')
+    expect(sectionOrder(sheet)).toEqual(['quotes'])
+    expect(sheet).toMatchObject({ review: '', looks: {}, places: { quotes: { y: 90 } } })
+    expect(sheet.quotes).toHaveLength(1)
+    const empty = removeBuiltInSection(sheet, 'quotes')
+    expect(sectionOrder(empty)).toEqual([])
+    expect(empty.quotes).toEqual([])
+  })
+
+  it('puts one back, empty and last', () => {
+    const sheet = removeBuiltInSection(sheetWithSections(), 'review')
+    expect(sectionOrder(restoreBuiltInSection(sheet, 'review'))).toEqual(['quotes', 'c1', 'c2', 'review'])
+  })
+})
+
+describe('pictures', () => {
+  it('adds a picture, changes its caption and removes it with its place', () => {
+    let sheet = addSheetImage(addSheetImage(emptyReadingSheet(), 'i1'), 'i2')
+    sheet = setImageCaption(sheet, 'i1', 'Pemberley')
+    expect(sheet.images).toEqual([{ id: 'i1', caption: 'Pemberley' }, { id: 'i2', caption: '' }])
+    sheet = removeSheetImage({ ...sheet, places: { i1: { x: 0, y: 0, level: 1 } } }, 'i1')
+    expect(sheet.images).toEqual([{ id: 'i2', caption: '' }])
+    expect(sheet.places).toEqual({})
   })
 })

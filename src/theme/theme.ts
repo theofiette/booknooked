@@ -69,6 +69,20 @@ function tartanBackground(base: string, band: string): string {
   return `${stripes('90deg')}, ${stripes('0deg')}, ${weave}, ${base}`
 }
 
+const kraftPrint = 'repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.035) 0 2px, transparent 2px 5px)'
+
+/** Colors of the tags, also offered for the papers. */
+const tagColors = {
+  pink: pastel.pink,
+  mint: pastel.mint,
+  sky: pastel.blue,
+  lemon: pastel.yellow,
+  coral: washed.burgundy,
+  sage: washed.sage,
+  periwinkle: washed.slate,
+  butter: washed.mustard,
+} as const
+
 const penLine = 'rgba(90, 120, 140, 0.16)' // blue lines of the papers
 const penLineStrong = 'rgba(90, 120, 140, 0.25)'
 
@@ -103,6 +117,9 @@ function ticketMask(radius: number): string {
   return `${half('left', '0')}, ${half('right', '100%')}`
 }
 
+/** Height of a shelf of the home page and of its board, in pixels. */
+const shelf = { height: 212, board: 12 } as const
+
 export const theme = {
   surface: {
     plaid: tartans.forest, // background of the whole app
@@ -131,6 +148,7 @@ export const theme = {
   line: {
     soft: fade(ink.main, 0.22),
     strong: ink.main,
+    today: ink.marginRed, // current day on the timeline
   },
   rating: {
     full: ink.main,
@@ -143,28 +161,64 @@ export const theme = {
     mustard: washed.mustard,
     slate: washed.slate,
   },
+  // Strips of paper of the horizontal timeline, by book status.
+  bandTint: {
+    voulu: 'transparent',
+    a_lire: fade(cream.window, 0.6),
+    en_cours: washed.mustard,
+    lu: washed.sage,
+    dnf: washed.slate,
+  },
   // Fake covers, for books without an image.
   coverTints: [washed.burgundy, washed.sage, washed.slate, washed.mustard],
   // Palette of the tags. Data stores only the keys (e.g. 'pink').
-  tagPalette: {
-    pink: pastel.pink,
-    mint: pastel.mint,
-    sky: pastel.blue,
-    lemon: pastel.yellow,
-    coral: washed.burgundy,
-    sage: washed.sage,
-    periwinkle: washed.slate,
-    butter: washed.mustard,
-  },
-  // Papers of the notebook: the value of a CSS `background`.
+  tagPalette: tagColors,
+  // Spines of the books on the home page, with a readable text color.
+  spines: [
+    { background: tartan.burgundy, text: cream.paper },
+    { background: tartan.forest, text: tartan.cream },
+    { background: tartan.midnight, text: tartan.cream },
+    { background: '#5a3c4e', text: cream.paper },
+    { background: '#4e6a5e', text: '#ffffff' },
+    { background: washed.burgundy, text: ink.main },
+    { background: washed.sage, text: ink.main },
+    { background: washed.slate, text: ink.main },
+    { background: washed.mustard, text: ink.main },
+    { background: cream.paper, text: ink.main },
+  ],
+  // Soft light on the rounded middle of a spine.
+  spineShade: 'linear-gradient(90deg, rgba(0, 0, 0, 0.16), rgba(255, 255, 255, 0.12) 45%, rgba(0, 0, 0, 0.1))',
+  // Boards of the bookcase, one at the bottom of each shelf, and the shade
+  // they throw on the shelf below.
+  shelfBoards: `repeating-linear-gradient(180deg, ${fade(ink.main, 0.32)} 0, ${fade(ink.main, 0.16)} 12px, ${fade(ink.main, 0.16)} ${shelf.height - shelf.board}px, ${cream.rings} ${shelf.height - shelf.board}px, ${cream.rings} ${shelf.height}px)`,
+  // Papers of the notebook.
   paper: {
     page: `radial-gradient(rgba(90, 120, 140, 0.22) 1px, transparent 1.2px) 0 0 / 18px 18px, ${cream.page}`,
     rings: `radial-gradient(circle, ${ink.main} 3.5px, transparent 4px) 5px 14px / 16px 28px repeat-y, ${cream.rings}`,
-    card: cream.paper,
-    grid: `linear-gradient(${penLine} 1px, transparent 1px) 0 0 / 16px 16px, linear-gradient(90deg, ${penLine} 1px, transparent 1px) 0 0 / 16px 16px, ${cream.grid}`,
-    ruled: `linear-gradient(90deg, transparent 30px, ${fade(ink.marginRed, 0.45)} 30px 31px, transparent 31px), repeating-linear-gradient(0deg, transparent 0 23px, ${penLineStrong} 23px 24px), ${cream.ruled}`,
-    kraft: `repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.035) 0 2px, transparent 2px 5px), ${cream.kraft}`,
-    kraftMuted: '#4a3f30', // muted text on kraft
+    // What is printed on each paper, over its color (CSS `background-image`).
+    prints: {
+      grid: `linear-gradient(${penLine} 1px, transparent 1px), linear-gradient(90deg, ${penLine} 1px, transparent 1px)`,
+      ruled: `linear-gradient(90deg, transparent 30px, ${fade(ink.marginRed, 0.45)} 30px 31px, transparent 31px), repeating-linear-gradient(0deg, transparent 0 23px, ${penLineStrong} 23px 24px)`,
+      kraft: kraftPrint,
+    },
+    gridSize: '16px 16px',
+    // The same prints, smaller, on the buttons that choose a paper.
+    samples: {
+      grid: `linear-gradient(${penLine} 1px, transparent 1px), linear-gradient(90deg, ${penLine} 1px, transparent 1px)`,
+      ruled: `repeating-linear-gradient(0deg, transparent 0 7px, ${penLineStrong} 7px 8px)`,
+      kraft: kraftPrint,
+    },
+    sampleGridSize: '8px 8px',
+    // Color of each paper before the user chooses one.
+    colorOf: { tint: cream.ruled, grid: cream.grid, ruled: cream.ruled, kraft: cream.kraft },
+    // Colors offered for a paper. Data stores only the keys.
+    colors: { white: '#fffdf8', cream: cream.paper, kraft: cream.kraft, ...tagColors },
+    kraft: `${kraftPrint}, ${cream.kraft}`,
+    muted: '#4a3f30', // muted text, readable on every paper color
+    photo: '#fffdf8', // border of a picture
+    corner: `linear-gradient(135deg, transparent 50%, ${fade(ink.main, 0.35)} 50%)`, // resize corner
+    ribbon: `linear-gradient(180deg, ${fade(cream.paper, 0.5)} 1px, transparent 1px 100%), linear-gradient(0deg, ${fade(cream.paper, 0.5)} 1px, transparent 1px 100%), ${tartan.burgundy}`,
+    pin: `radial-gradient(circle at 38% 34%, ${washed.burgundy} 0 18%, ${ink.marginRed} 22%)`,
     tape: 'rgba(232, 222, 190, 0.8)',
     // Papers of the user's own sections, one after the other.
     tints: [pastel.pink, pastel.mint, pastel.blue, pastel.yellow],
@@ -172,6 +226,8 @@ export const theme = {
   // Edges of the papers: clip-path or mask.
   edges: {
     tornBottom: tornBottom(),
+    // Swallow-tailed ends.
+    ribbon: 'polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%)',
     ticket: ticketMask(9),
     tagTicket: ticketMask(5),
     tagTorn:
@@ -184,11 +240,14 @@ export const theme = {
     window: '0 24px 60px rgba(0, 0, 0, 0.38)',
     tab: '3px 4px 10px rgba(0, 0, 0, 0.25)',
     segment: '0 1px 3px rgba(0, 0, 0, 0.15)',
+    spine: '1px 0 2px rgba(0, 0, 0, 0.3)',
     notebook: '0 2px 0 rgba(0, 0, 0, 0.06), 0 10px 24px rgba(0, 0, 0, 0.14)',
     cover: '1px 2px 0 rgba(0, 0, 0, 0.15), 4px 8px 16px rgba(0, 0, 0, 0.22)',
     coverLifted: '1px 2px 0 rgba(0, 0, 0, 0.15), 8px 18px 26px rgba(0, 0, 0, 0.28)',
     // Used as `filter`, so the shadow follows the torn and notched edges.
     paper: 'drop-shadow(0 1px 0 rgba(0, 0, 0, 0.06)) drop-shadow(0 4px 5px rgba(0, 0, 0, 0.12))',
+    paperLifted: 'drop-shadow(0 2px 0 rgba(0, 0, 0, 0.06)) drop-shadow(0 12px 12px rgba(0, 0, 0, 0.22))',
+    pin: '1px 3px 3px rgba(0, 0, 0, 0.35)',
     tape: '0 1px 2px rgba(0, 0, 0, 0.1)',
   },
   fonts: {
@@ -218,7 +277,7 @@ export const theme = {
   },
   letterSpacing: {
     label: '2px',
-    sheetTitle: '4px',
+    stamp: '4px',
   },
   spacing: {
     xs: '4px',
@@ -236,6 +295,7 @@ export const theme = {
     notebook: '10px',
     tab: '0 14px 14px 0',
     cover: '2px 6px 6px 2px',
+    spine: '2px',
     pill: '999px',
   },
   blur: {
@@ -253,11 +313,12 @@ export const theme = {
   },
   transforms: {
     coverLifted: 'translateY(-8px) rotate(-1.5deg)',
+    // The spine is upside down (its text reads upwards): down is up.
+    spineLifted: 'translateY(8px)',
     stamp: 'rotate(-8deg)',
     stampStart: 'rotate(-14deg) scale(1.7)',
     tapes: ['rotate(-3deg)', 'rotate(4deg)', 'rotate(-5deg)'],
     // Fixed tilts of the papers and of the tags.
-    sheetTitle: 'rotate(-0.6deg)',
     papers: ['rotate(0.8deg)', 'rotate(-1deg)', 'rotate(1.2deg)', 'rotate(-1.4deg)', 'rotate(0.6deg)'],
     tags: ['rotate(-2deg)', 'rotate(-1.5deg)', 'rotate(-0.5deg)', 'rotate(1deg)', 'rotate(1.5deg)', 'rotate(2deg)'],
   },
@@ -267,6 +328,7 @@ export const theme = {
     windowPadding: '40px 48px',
     navWidth: '232px',
     navTop: '14px', // plaid above the name of the app
+    navBottom: '28px', // window below the last tab: more than its rounded corner
     tabWidth: '170px',
     tabActiveWidth: '186px',
     tabSmallWidth: '144px',
@@ -277,11 +339,12 @@ export const theme = {
     coverSpineWidth: '10px',
     coverThumbWidth: '48px', // cover in the search results
     coverThumbSpineWidth: '4px',
+    coverBandWidth: '36px', // cover on the horizontal timeline
     coverPreviewWidth: '96px', // cover preview in the add-a-book form
     coverModalWidth: '180px', // cover in the book preview and on its page
     coverTextPadding: '14px 12px 14px 20px', // title on a fake cover
     bookGridColumnMin: '140px', // narrowest column of the book grid
-    modalMaxWidth: '640px', // book preview
+    modalMaxWidth: '640px', // confirmations
     gridTitleLines: 2, // lines of a title in the book grid before it is cut
     coverAspectRatio: '2 / 3', // every cover, real or fake
     controlHeight: '42px', // text fields and menus
@@ -293,26 +356,52 @@ export const theme = {
     dropZoneMinHeight: '80px', // empty timeline list, still a drop target
     dropZoneBorderWidth: '2px', // dashed outline of a timeline list
     queueNumberWidth: '2ch', // place number of a book in the timeline
+    // Horizontal timeline. Numbers are pixels, used in computations.
+    bandDayWidth: 10,
+    bandBookMinWidth: 210, // room for a cover and the start of a title
+    bandRowHeight: 74, // a book and the gap below it
+    bandBookHeight: '64px',
+    bandMinRows: 3,
+    bandHeaderHeight: '56px',
+    bandTicks: [5, 10, 15, 20, 25], // days written under each month
+    bandMarkWidth: '2px', // line of today and of the drop day
+    // Bookcase of the home page. Numbers are pixels, used in computations.
+    shelfHeight: shelf.height,
+    shelfBoardHeight: shelf.board,
+    minShelves: 3,
+    casePadding: '12px 12px 0',
+    spineMinWidth: 30,
+    spineMaxWidth: 58,
+    spineTitleChars: 17, // longest title and author on one line
+    spineTitleMax: 46, // longest title on several lines, then cut
+    spineHeights: ['158px', '166px', '174px', '182px'],
+    spinePadding: '18px 0',
+    spineLinesHeight: '4px',
+    spineLinesInset: '8px',
     focusWidth: '2px',
     focusOffset: '2px',
     iconStroke: 1.5, // thin line of the icons
     // Notebook: a dense collage, where each paper overlaps the previous one.
+    stickerRowMinHeight: '36px', // tags not glued on the page
+    pieceMinWidth: 150, // narrowest paper or picture, in pixels
+    cornerSize: '20px', // resize corner of a paper
+    dragScrollEdge: 60, // edge that scrolls the page during a drag, in pixels
+    frontLevel: 100000, // above every piece of the page
+    photoPadding: '10px 10px 6px',
     pagePadding: '30px 26px 40px',
     paperWidths: ['96%', '92%', '88%', '94%', '90%'],
-    paperOverlap: '-10px',
     paperPadding: '18px 20px 24px',
     ruledPadding: '18px 20px 24px 42px',
     kraftPadding: '20px 28px',
-    sheetTitlePadding: '10px 16px',
-    doubleRuleWidth: '1.5px',
-    doubleRuleGap: '3px',
     tapeWidth: '74px',
     tapeHeight: '20px',
+    ribbonHeight: '16px',
+    pinSize: '16px',
     tapeTop: '-10px',
     tapeLefts: ['40%', '12px', '68%'],
     stampBorderWidth: '3px',
-    stampRight: '6px',
-    stampTop: '-10px',
+    stampRight: '20px',
+    stampTop: '14px',
     stampPadding: '4px 14px',
     tagPadding: '6px 14px',
     tagLabelPadding: '6px 14px 6px 22px',

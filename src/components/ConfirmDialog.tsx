@@ -28,7 +28,8 @@ export function ConfirmDialog({
   const dialog = useRef<HTMLDialogElement>(null)
   const messageId = useId()
 
-  // Opens the window as a modal when it appears (see BookPreviewModal).
+  // Opens the window as a modal when it appears the
+  // browser then keeps the focus inside it and closes it on Échap.
   useEffect(() => {
     const element = dialog.current
     if (element && !element.open) {

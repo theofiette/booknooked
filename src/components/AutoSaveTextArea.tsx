@@ -83,6 +83,8 @@ const PaperText = styled.textarea`
   color: inherit;
   font: inherit;
   line-height: inherit;
-  resize: vertical;
+  /* Fills the paper, which is resized instead of the field. */
+  flex: 1;
+  resize: none;
   field-sizing: content;
 `

@@ -18,9 +18,13 @@ describe('routes', () => {
       '/',
       '/livres',
       '/chronologie',
-      '/ajouter',
     ])
     expect(bottomNav.map((item) => item.path)).toEqual(['/reglages'])
+  })
+
+  it('leaves the add-a-book page out of the sidebar', () => {
+    // It opens from « Mes livres » and « Chronologie ».
+    expect([...mainNav, ...bottomNav].map((item) => item.path)).not.toContain(paths.addBook)
   })
 
   it('has a unique label for each sidebar link', () => {

@@ -5,14 +5,13 @@ const NOW = '2026-12-21T10:00:00.000Z'
 const LATER = '2026-12-22T10:00:00.000Z'
 
 describe('createBook', () => {
-  it('fills the defaults: voulu, not favorite, no tags, empty sheet', () => {
+  it('fills the defaults: voulu, no tags, empty sheet', () => {
     const book = createBook({ title: 'Fourth Wing', authors: ['Rebecca Yarros'] }, 'id-1', NOW)
     expect(book).toEqual({
       id: 'id-1',
       title: 'Fourth Wing',
       authors: ['Rebecca Yarros'],
       status: 'voulu',
-      favorite: false,
       tagIds: [],
       sheet: emptyReadingSheet(),
       createdAt: NOW,
@@ -29,13 +28,12 @@ describe('createBook', () => {
 
   it('keeps the given fields and drops duplicate tags', () => {
     const book = createBook(
-      { title: 'A', authors: ['X'], status: 'lu', rating: 4.5, favorite: true, tagIds: ['t1', 't1', 't2'], language: 'en' },
+      { title: 'A', authors: ['X'], status: 'lu', rating: 4.5, tagIds: ['t1', 't1', 't2'], language: 'en' },
       'id',
       NOW,
     )
     expect(book.status).toBe('lu')
     expect(book.rating).toBe(4.5)
-    expect(book.favorite).toBe(true)
     expect(book.tagIds).toEqual(['t1', 't2'])
     expect(book.language).toBe('en')
   })
@@ -45,9 +43,9 @@ describe('applyBookChanges', () => {
   const base = createBook({ title: 'A', authors: ['X'], rating: 3 }, 'id', NOW)
 
   it('applies changes and refreshes updatedAt only', () => {
-    const updated = applyBookChanges(base, { title: 'B', favorite: true }, LATER)
+    const updated = applyBookChanges(base, { title: 'B', rating: 4 }, LATER)
     expect(updated.title).toBe('B')
-    expect(updated.favorite).toBe(true)
+    expect(updated.rating).toBe(4)
     expect(updated.createdAt).toBe(NOW)
     expect(updated.updatedAt).toBe(LATER)
   })

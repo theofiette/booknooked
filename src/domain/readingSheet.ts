@@ -1,21 +1,13 @@
-// Reading sheet of a book: overall opinion, the reader's own summary,
-// quotes, the book's tags, and custom sections, in an order
-// the user chooses. Pure functions: every change returns a new sheet.
+// Reading sheet of a book: overall opinion, quotes, custom sections and pictures. Where they are on the page is in
+// domain/sheetLayout.ts. Pure functions: every change returns a new sheet.
 
-import type { CustomSection, Quote, ReadingSheet } from './types'
-
-/** The sections every sheet has; they can be moved but not deleted. */
-export type BuiltInSection = 'review' | 'summary' | 'quotes' | 'tags'
-
-/** Built-in sections in their default order. */
-export const BUILT_IN_SECTIONS: readonly BuiltInSection[] = ['tags', 'review', 'summary', 'quotes']
+import { forgetPiece } from './sheetLayout'
+import { BUILT_IN_SECTIONS, type BuiltInSection, type CustomSection, type Quote, type ReadingSheet } from './types'
 
 /** French title of each built-in section. */
 export const BUILT_IN_SECTION_TITLES: Readonly<Record<BuiltInSection, string>> = {
   review: 'Avis',
-  summary: 'Résumé',
   quotes: 'Citations',
-  tags: 'Tags',
 }
 
 /** A section as displayed: a built-in one, or a custom one. */
@@ -23,13 +15,10 @@ export type SheetSection =
   | { kind: 'builtIn'; key: BuiltInSection }
   | { kind: 'custom'; section: CustomSection }
 
-/** Direction of a move in the section order. */
-export type MoveDirection = 'up' | 'down'
-
 /**
  * Tells whether a key names a built-in section.
- * In: any key of sectionOrder. Out: true for 'review', 'summary', 'quotes'
- * or 'tags'. Effects: none.
+ * In: any key of sectionOrder. Out: true for 'review' or 'quotes'.
+ * Effects: none.
  */
 export function isBuiltInSection(key: string): key is BuiltInSection {
   return (BUILT_IN_SECTIONS as readonly string[]).includes(key)
@@ -39,16 +28,17 @@ export function isBuiltInSection(key: string): key is BuiltInSection {
  * Gives the complete, clean order of a sheet's sections.
  * In: a sheet; its sectionOrder may be missing (books saved before step 5)
  * or out of date. Out: every section key exactly once: the saved order
- * first (unknown keys and repeats dropped), then the missing built-in
- * sections in their default order, then the missing custom sections in
- * creation order. Effects: none.
+ * first (unknown keys, deleted sections and repeats dropped), then the
+ * missing built-in sections in their default order, then the missing
+ * custom sections in creation order. Effects: none.
  */
 export function sectionOrder(sheet: ReadingSheet): string[] {
-  const valid = new Set<string>([...BUILT_IN_SECTIONS, ...sheet.customSections.map((s) => s.id)])
+  const builtIn = BUILT_IN_SECTIONS.filter((key) => !sheet.removedSections?.includes(key))
+  const valid = new Set<string>([...builtIn, ...sheet.customSections.map((s) => s.id)])
   const order: string[] = []
   for (const key of [
     ...(sheet.sectionOrder ?? []),
-    ...BUILT_IN_SECTIONS,
+    ...builtIn,
     ...sheet.customSections.map((s) => s.id),
   ]) {
     if (valid.has(key) && !order.includes(key)) {
@@ -71,27 +61,6 @@ export function orderedSections(sheet: ReadingSheet): SheetSection[] {
     const section = sheet.customSections.find((s) => s.id === key)
     return section ? [{ kind: 'custom', section }] : []
   })
-}
-
-/**
- * Moves a section one place up or down.
- * In: a sheet, the section key (built-in key or custom section id) and the
- * direction. Out: a new sheet with an updated sectionOrder; unchanged
- * order if the section is already first (up) or last (down), or unknown.
- * Effects: none.
- */
-export function moveSection(sheet: ReadingSheet, key: string, direction: MoveDirection): ReadingSheet {
-  const order = sectionOrder(sheet)
-  const from = order.indexOf(key)
-  const to = direction === 'up' ? from - 1 : from + 1
-  const moved = order[from]
-  const other = order[to]
-  if (moved === undefined || other === undefined) {
-    return { ...sheet, sectionOrder: order }
-  }
-  order[from] = other
-  order[to] = moved
-  return { ...sheet, sectionOrder: order }
 }
 
 /**
@@ -176,12 +145,65 @@ export function updateCustomSection(
 /**
  * Removes a custom section (the confirmation is asked by the interface).
  * In: a sheet and the section id. Out: a new sheet without it, also gone
- * from the order. Effects: none.
+ * from the order and from the page. Effects: none.
  */
 export function removeCustomSection(sheet: ReadingSheet, id: string): ReadingSheet {
   return {
-    ...sheet,
+    ...forgetPiece(sheet, id),
     customSections: sheet.customSections.filter((s) => s.id !== id),
     sectionOrder: sectionOrder(sheet).filter((key) => key !== id),
   }
+}
+
+/**
+ * Removes a built-in section and what it holds (the confirmation is asked
+ * by the interface).
+ * In: a sheet and the section. Out: a new sheet without it, its texts, its
+ * place nor its look. Effects: none.
+ */
+export function removeBuiltInSection(sheet: ReadingSheet, key: BuiltInSection): ReadingSheet {
+  return {
+    ...forgetPiece(sheet, key),
+    ...(key === 'review' ? { review: '' } : { quotes: [] }),
+    sectionOrder: sectionOrder(sheet).filter((k) => k !== key),
+    removedSections: [...(sheet.removedSections ?? []).filter((k) => k !== key), key],
+  }
+}
+
+/**
+ * Puts back a built-in section deleted earlier, empty and last in the order.
+ * In: a sheet and the section. Out: a new sheet. Effects: none.
+ */
+export function restoreBuiltInSection(sheet: ReadingSheet, key: BuiltInSection): ReadingSheet {
+  return {
+    ...sheet,
+    sectionOrder: [...sectionOrder(sheet).filter((k) => k !== key), key],
+    removedSections: (sheet.removedSections ?? []).filter((k) => k !== key),
+  }
+}
+
+/**
+ * Adds a picture, without a caption.
+ * In: a sheet and the picture's id. Out: a new sheet. Effects: none.
+ */
+export function addSheetImage(sheet: ReadingSheet, id: string): ReadingSheet {
+  return { ...sheet, images: [...(sheet.images ?? []), { id, caption: '' }] }
+}
+
+/**
+ * Changes the caption of a picture.
+ * In: a sheet, the picture's id and the text. Out: a new sheet.
+ * Effects: none.
+ */
+export function setImageCaption(sheet: ReadingSheet, id: string, caption: string): ReadingSheet {
+  return { ...sheet, images: sheet.images?.map((i) => (i.id === id ? { ...i, caption } : i)) }
+}
+
+/**
+ * Removes a picture.
+ * In: a sheet and the picture's id. Out: a new sheet without it, its place
+ * nor its look. Effects: none.
+ */
+export function removeSheetImage(sheet: ReadingSheet, id: string): ReadingSheet {
+  return { ...forgetPiece(sheet, id), images: sheet.images?.filter((i) => i.id !== id) }
 }

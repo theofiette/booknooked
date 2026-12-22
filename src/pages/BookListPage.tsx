@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import styled from 'styled-components'
-import { paths } from '../app/routes'
+import { bookPath } from '../app/routes'
+import { AddBookHeader } from '../components/AddBookHeader'
 import { BookFiltersPanel } from '../components/BookFiltersPanel'
 import { BookGrid } from '../components/BookGrid'
-import { BookPreviewModal } from '../components/BookPreviewModal'
-import { ButtonLink, TextButton } from '../components/Button'
-import { PageTitle } from '../components/PageTitle'
+import { TextButton } from '../components/Button'
 import { StatusTabs } from '../components/StatusTabs'
 import {
   emptyFilters,
@@ -25,15 +24,14 @@ import { useTagCategories, useTags } from '../hooks/useTags'
 // (#/livres?statut=lu&tri=title…), so « back » restores them.
 // Output: the book list page: title and « + Ajouter un livre », status
 // tabs with their counts, filters (tags, author) and sort, then the grid of matching books. A click on a book
-// opens its preview over the page.
-// Effects: database (live reads of books and tags; the preview saves
-// status and favorite); navigation (address updates, book page, add page).
+// opens its page.
+// Effects: database (live reads of books and tags); navigation (address updates, book page, add page).
 export function BookListPage() {
   const books = useBooks()
   const tags = useTags()
   const categories = useTagCategories()
   const [params, setParams] = useSearchParams()
-  const [openBookId, setOpenBookId] = useState<string | null>(null)
+  const navigate = useNavigate()
   // The page state lives here; the address is only a copy of it, read once
   // when the page opens (e.g. after « back »).
   const [state, setState] = useState<BookListState>(() => parseBookListState(params))
@@ -52,12 +50,7 @@ export function BookListPage() {
     setState(change)
   }
 
-  const header = (
-    <Header>
-      <PageTitle>Mes livres</PageTitle>
-      <ButtonLink to={paths.addBook}>+ Ajouter un livre</ButtonLink>
-    </Header>
-  )
+  const header = <AddBookHeader title="Mes livres" />
 
   if (!books || !tags || !categories) {
     return (
@@ -78,7 +71,6 @@ export function BookListPage() {
   }
 
   const shown = visibleBooks(books, state)
-  const openBook = books.find((b) => b.id === openBookId)
 
   return (
     <Page>
@@ -98,7 +90,7 @@ export function BookListPage() {
       />
 
       {shown.length > 0 ? (
-        <BookGrid books={shown} onSelect={(book) => setOpenBookId(book.id)} />
+        <BookGrid books={shown} onSelect={(book) => void navigate(bookPath(book.id))} />
       ) : hasActiveFilters(state.filters) ? (
         <Message role="status">
           Aucun livre ne correspond à ces filtres.{' '}
@@ -108,15 +100,6 @@ export function BookListPage() {
         </Message>
       ) : (
         <Message role="status">Aucun livre dans cet onglet.</Message>
-      )}
-
-      {openBook && (
-        <BookPreviewModal
-          book={openBook}
-          tags={tags}
-          categories={categories}
-          onClose={() => setOpenBookId(null)}
-        />
       )}
     </Page>
   )
@@ -131,13 +114,6 @@ const Page = styled.div`
   & h1 {
     margin-bottom: 0;
   }
-`
-
-const Header = styled.header`
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: ${({ theme }) => theme.spacing.md};
 `
 
 const Message = styled.p`

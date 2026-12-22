@@ -2,16 +2,27 @@
 // before an import, and the download. The database itself is read and
 // replaced by db/library.ts.
 
+import { isDay } from '../domain/readingDates'
 import { isValidRating } from '../domain/rating'
 import { isBookStatus } from '../domain/status'
 import {
+  BUILT_IN_SECTIONS,
+  FASTENERS,
+  PAPER_KINDS,
   SCHEMA_VERSION,
   TAG_SHAPES,
   type BackupFile,
   type Book,
+  type BuiltInSection,
   type CustomSection,
+  type Fastener,
+  type PaperKind,
+  type PieceLook,
+  type PiecePlace,
   type Quote,
   type ReadingSheet,
+  type SheetImage,
+  type StoredImage,
   type Tag,
   type TagCategory,
   type TagShape,
@@ -32,11 +43,11 @@ export class InvalidBackupError extends Error {
 /**
  * Builds the content of a backup.
  * In: the whole library and the current date. Out: the backup, which
- * holds the three tables and nothing else (never the Google Books key).
+ * holds the four tables and nothing else (never the Google Books key).
  * Effects: none.
  */
 export function buildBackup(
-  data: Pick<BackupFile, 'books' | 'tagCategories' | 'tags'>,
+  data: Pick<BackupFile, 'books' | 'tagCategories' | 'tags' | 'images'>,
   now: Date,
 ): BackupFile {
   return {
@@ -46,6 +57,7 @@ export function buildBackup(
     books: data.books,
     tagCategories: data.tagCategories,
     tags: data.tags,
+    images: data.images,
   }
 }
 
@@ -88,9 +100,11 @@ export function parseBackup(text: string): BackupFile {
     app: 'booknooked',
     schemaVersion: SCHEMA_VERSION,
     exportedAt: value.exportedAt,
-    books: checkTable(value.books, 'books', isBook),
+    books: checkTable(value.books, 'books', isBook).map(withoutFavorite),
     tagCategories: checkTable(value.tagCategories, 'tagCategories', isTagCategory),
     tags: checkTable(value.tags, 'tags', isTag),
+    // Absent from the files saved before pictures existed.
+    images: value.images === undefined ? [] : checkTable(value.images, 'images', isStoredImage),
   }
 }
 
@@ -147,7 +161,6 @@ function isBook(value: unknown): value is Book {
     isListOf(value.authors, isString) &&
     isString(value.status) &&
     isBookStatus(value.status) &&
-    typeof value.favorite === 'boolean' &&
     isListOf(value.tagIds, isString) &&
     isReadingSheet(value.sheet) &&
     isDate(value.createdAt) &&
@@ -160,8 +173,20 @@ function isBook(value: unknown): value is Book {
     isOptional(value.description, isString) &&
     isOptional(value.queuePosition, isPosition) &&
     isOptional(value.wantedPosition, isPosition) &&
+    isOptional(value.startDate, isDay) &&
+    isOptional(value.endDate, isDay) &&
     isOptional(value.rating, (r): r is number => isNumber(r) && isValidRating(r))
   )
+}
+
+/**
+ * Removes the heart of the files saved before favorites were dropped.
+ * In: a book. Out: the same book without it. Effects: none.
+ */
+function withoutFavorite(book: Book): Book {
+  const copy: Book & { favorite?: unknown } = { ...book }
+  delete copy.favorite
+  return copy
 }
 
 /** Checks a reading sheet. In: any value. Out: true if valid. Effects: none. */
@@ -172,7 +197,11 @@ function isReadingSheet(value: unknown): value is ReadingSheet {
     isString(value.review) &&
     isListOf(value.quotes, isQuote) &&
     isListOf(value.customSections, isCustomSection) &&
-    isOptional(value.sectionOrder, (order): order is string[] => isListOf(order, isString))
+    isOptional(value.images, (images): images is SheetImage[] => isListOf(images, isSheetImage)) &&
+    isOptional(value.places, (places): places is Record<string, PiecePlace> => isRecordOf(places, isPiecePlace)) &&
+    isOptional(value.looks, (looks): looks is Record<string, PieceLook> => isRecordOf(looks, isPieceLook)) &&
+    isOptional(value.sectionOrder, (order): order is string[] => isListOf(order, isString)) &&
+    isOptional(value.removedSections, (keys): keys is BuiltInSection[] => isListOf(keys, isBuiltIn))
   )
 }
 
@@ -184,6 +213,43 @@ function isQuote(value: unknown): value is Quote {
 /** Checks a custom section. In: any value. Out: true if valid. Effects: none. */
 function isCustomSection(value: unknown): value is CustomSection {
   return isRecord(value) && isId(value.id) && isString(value.title) && isString(value.content)
+}
+
+/** Checks a picture of a sheet. In: any value. Out: true if valid. Effects: none. */
+function isSheetImage(value: unknown): value is SheetImage {
+  return isRecord(value) && isId(value.id) && isString(value.caption)
+}
+
+/** Checks a place on the page. In: any value. Out: true if valid. Effects: none. */
+function isPiecePlace(value: unknown): value is PiecePlace {
+  return (
+    isRecord(value) &&
+    isNumber(value.x) &&
+    isNumber(value.y) &&
+    isNumber(value.level) &&
+    isOptional(value.width, isNumber) &&
+    isOptional(value.height, isNumber)
+  )
+}
+
+/** Checks the look of a paper. In: any value. Out: true if valid. Effects: none. */
+function isPieceLook(value: unknown): value is PieceLook {
+  return (
+    isRecord(value) &&
+    isOptional(value.color, isString) &&
+    isOptional(value.paper, (p): p is PaperKind => PAPER_KINDS.some((known) => known === p)) &&
+    isOptional(value.fastener, (f): f is Fastener => FASTENERS.some((known) => known === f))
+  )
+}
+
+/** Checks a built-in section. In: any value. Out: true if known. Effects: none. */
+function isBuiltIn(value: unknown): value is BuiltInSection {
+  return BUILT_IN_SECTIONS.some((key) => key === value)
+}
+
+/** Checks a stored picture. In: any value. Out: true if valid. Effects: none. */
+function isStoredImage(value: unknown): value is StoredImage {
+  return isRecord(value) && isId(value.id) && isId(value.bookId) && isString(value.dataUrl) && value.dataUrl.startsWith('data:image/')
 }
 
 /** Checks a tag category. In: any value. Out: true if valid. Effects: none. */
@@ -218,6 +284,15 @@ function isShape(value: unknown): value is TagShape {
 /** Checks an object. In: any value. Out: true for a non-array object. Effects: none. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * Checks an object used as a dictionary.
+ * In: any value and the check of one entry. Out: true for an object whose
+ * entries are all valid. Effects: none.
+ */
+function isRecordOf<T>(value: unknown, check: (v: unknown) => v is T): value is Record<string, T> {
+  return isRecord(value) && Object.values(value).every(check)
 }
 
 /** Checks a text. In: any value. Out: true for a string. Effects: none. */

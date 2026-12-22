@@ -11,13 +11,14 @@ import { Icon } from '../components/Icon'
 import { IconButton } from '../components/IconButton'
 import { Notebook } from '../components/Notebook'
 import { PageTitle } from '../components/PageTitle'
+import { ReadingDateFields } from '../components/ReadingDateFields'
 import { ReadingSheetEditor } from '../components/ReadingSheetEditor'
 import { StarRating } from '../components/StarRating'
 import { deleteBook, DuplicateBookError, updateBook } from '../db/books'
 import type { BookChanges } from '../domain/book'
 import { bookFormFromBook, bookFormToChanges, parseAuthors, type BookFormValues } from '../domain/bookForm'
 import { findDuplicate } from '../domain/duplicates'
-import { canRateAndFavorite, isBookStatus, STATUS_LABELS } from '../domain/status'
+import { canRate, isBookStatus, STATUS_LABELS } from '../domain/status'
 import { BOOK_STATUSES, type Book } from '../domain/types'
 import { useBook } from '../hooks/useBook'
 import { useBooks } from '../hooks/useBooks'
@@ -27,7 +28,8 @@ import { capsLabel, serifTitle } from '../theme/mixins'
 // BookPage
 // Inputs: the book id, read from the address (#/livres/:id).
 // Output: the book page: « Retour aux livres »; in a column on the left,
-// the cover, title and authors, status, then favorite and half-star rating for a book read
+// the cover, title and authors, status, reading dates (planned or real), then
+// half-star rating for a book read
 // (« lu ») only; the book's information (pages, language, publication
 // date, publisher's summary when there is one), which only becomes
 // editable after a click on the pencil; on the right, its reading sheet
@@ -210,23 +212,12 @@ function BookDetails({
                 ))}
               </Select>
             </Field>
-            {canRateAndFavorite(book.status) && (
-              <>
-                <div>
-                  <FieldName aria-hidden="true">Note</FieldName>
-                  <StarRating rating={book.rating} onChange={(rating) => void save({ rating })} />
-                </div>
-                <div>
-                  <TextButton
-                    type="button"
-                    aria-pressed={book.favorite}
-                    onClick={() => void save({ favorite: !book.favorite })}
-                  >
-                    <Icon name="heart" filled={book.favorite} />{' '}
-                    {book.favorite ? 'Dans les favoris' : 'Ajouter aux favoris'}
-                  </TextButton>
-                </div>
-              </>
+            <ReadingDateFields book={book} onSave={(changes) => void save(changes)} />
+            {canRate(book.status) && (
+              <div>
+                <FieldName aria-hidden="true">Note</FieldName>
+                <StarRating rating={book.rating} onChange={(rating) => void save({ rating })} />
+              </div>
             )}
             {shownDetails.length > 0 && (
               <Details>

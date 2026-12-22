@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canRateAndFavorite, effectiveRating, isBookStatus, isEffectiveFavorite, STATUS_LABELS } from './status'
+import { canRate, effectiveRating, isBookStatus, STATUS_LABELS } from './status'
 import { BOOK_STATUSES } from './types'
 
 describe('STATUS_LABELS', () => {
@@ -7,7 +7,7 @@ describe('STATUS_LABELS', () => {
     for (const status of BOOK_STATUSES) {
       expect(STATUS_LABELS[status]).toBeTruthy()
     }
-    expect(STATUS_LABELS.a_lire).toBe('À lire')
+    expect(STATUS_LABELS.a_lire).toBe('TBR')
   })
 })
 
@@ -20,20 +20,18 @@ describe('isBookStatus', () => {
   })
 })
 
-describe('canRateAndFavorite', () => {
-  it('allows rating and favorites only for a book read', () => {
-    expect(BOOK_STATUSES.filter(canRateAndFavorite)).toEqual(['lu'])
+describe('canRate', () => {
+  it('allows rating only for a book read', () => {
+    expect(BOOK_STATUSES.filter(canRate)).toEqual(['lu'])
   })
 })
 
-describe('effectiveRating / isEffectiveFavorite', () => {
-  it('counts the rating and heart of a book read', () => {
+describe('effectiveRating', () => {
+  it('counts the rating of a book read', () => {
     expect(effectiveRating({ status: 'lu', rating: 4.5 })).toBe(4.5)
-    expect(isEffectiveFavorite({ status: 'lu', favorite: true })).toBe(true)
   })
 
-  it('ignores a saved rating and heart once the book is no longer read', () => {
+  it('ignores a saved rating once the book is no longer read', () => {
     expect(effectiveRating({ status: 'en_cours', rating: 4.5 })).toBeUndefined()
-    expect(isEffectiveFavorite({ status: 'dnf', favorite: true })).toBe(false)
   })
 })
