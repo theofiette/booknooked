@@ -2,6 +2,8 @@
 // Isolated here so that another source (e.g. Open Library) can be added
 // later behind the same result type.
 
+import { loadApiKey } from './apiKey'
+
 /** What the user typed: a title, an author, or both. */
 export interface BookSearchQuery {
   title: string
@@ -33,7 +35,7 @@ export type FetchFunction = (url: string, init?: RequestInit) => Promise<Respons
 
 /** Options of a search; every field has a default. */
 export interface SearchOptions {
-  apiKey?: string // defaults to GOOGLE_BOOKS_API_KEY
+  apiKey?: string // defaults to currentApiKey()
   fetchFn?: FetchFunction // defaults to the browser's fetch
   signal?: AbortSignal // aborts the request
 }
@@ -45,6 +47,16 @@ export interface SearchOptions {
  * Empty when not configured: the request is then sent without a key.
  */
 export const GOOGLE_BOOKS_API_KEY: string = import.meta.env.VITE_GOOGLE_BOOKS_API_KEY ?? ''
+
+/**
+ * Chooses the key used for a search.
+ * In: the key saved in the settings and the build's key (read from the
+ * browser and the build by default). Out: the saved key if there is one,
+ * else the build's key (may be empty). Effects: none (reads localStorage).
+ */
+export function currentApiKey(saved = loadApiKey(), built = GOOGLE_BOOKS_API_KEY): string {
+  return saved !== '' ? saved : built
+}
 
 export const GOOGLE_BOOKS_ENDPOINT = 'https://www.googleapis.com/books/v1/volumes'
 
@@ -180,7 +192,7 @@ async function fetchPage(
   options: SearchOptions,
 ): Promise<SearchPage> {
   const {
-    apiKey = GOOGLE_BOOKS_API_KEY,
+    apiKey = currentApiKey(),
     fetchFn = (url: string, init?: RequestInit) => fetch(url, init),
     signal,
   } = options
