@@ -7,20 +7,24 @@ import {
   useDroppable,
   useSensor,
   useSensors,
+  pointerWithin,
   type Announcements,
+  type CollisionDetection,
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
   type UniqueIdentifier,
 } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import styled from 'styled-components'
 import { serifTitle } from '../theme/mixins'
 import { AddBookHeader } from '../components/AddBookHeader'
 import { BookPreviewModal } from '../components/BookPreviewModal'
-import { DraggedTimelineRow, SortableTimelineRow } from '../components/TimelineBookRow'
-import { placeInTimeline, updateBook } from '../db/books'
+import { BAND_ID, bookOfBandId, ReadingBand, type ReadingBandHandle } from '../components/ReadingBand'
+import { DraggedBook, DraggedTimelineRow, SortableTimelineRow } from '../components/TimelineBookRow'
+import { placeInTimeline, planReading, updateBook } from '../db/books'
+import { dayOf, dayToNumber, numberToDay } from '../domain/readingDates'
 import { moveBook, moveId, timelineColumns, zoneOf, type TimelineColumns, type TimelineZone } from '../domain/timeline'
 import type { Book } from '../domain/types'
 import { useBooks } from '../hooks/useBooks'
@@ -34,31 +38,70 @@ interface PendingColumns {
   columns: TimelineColumns
 }
 
+// bandFirst
+// In: the dnd-kit positions during a drag. Out: the target under the
+// dragged book: the horizontal timeline when the pointer is over it, or
+// else the closest list or book. With the keyboard there is no pointer:
+// only the lists can be reached (dates are typed in the book preview).
+// Effects: none.
+const bandFirst: CollisionDetection = (args) => {
+  const onBand = pointerWithin(args).filter((c) => c.id === BAND_ID)
+  if (onBand.length > 0) {
+    return onBand
+  }
+  return closestCorners({ ...args, droppableContainers: args.droppableContainers.filter((c) => c.id !== BAND_ID) })
+}
+
+/** Days under the pointer during a drag with the mouse or a finger. */
+interface DragPointer {
+  grabbedDay: string // where the drag began
+  day: string // now
+}
+
 // TimelinePage
 // Inputs: none.
 // Output: the reading timeline page (#/chronologie), with its « + Ajouter
-// un livre » button: « À lire », the
-// books to read in planned order, then « Voulus », the wanted books in
-// the order chosen by the user. A book is dragged by its grip: inside a
-// list to change its order, from « Voulus » into « À lire » to plan it
-// (it becomes « a_lire » at that place), and back to « Voulus » to
-// unplan it (it becomes « voulu » at that place).
-// « Commencer » sets a planned book to « en_cours », which removes it.
-// A click on a title opens the book preview.
+// un livre » button: the horizontal timeline of dated books, then « À
+// lire », the books to read without a date, in order, then « Voulus », the
+// wanted books in the order chosen by the user. A book is dragged by its
+// grip: inside a list to change its order, onto the timeline to plan its
+// start, from « Voulus » into « À lire » and back. A planned book is
+// dragged along the timeline to change its dates, or down into a list to
+// erase them. « Commencer » sets a book to « en_cours », starting today.
+// A click on a title opens the book preview, where dates can be typed.
 // Effects: database (live reads; saves each drop and « Commencer »).
 export function TimelinePage() {
   const books = useBooks()
   const tags = useTags()
   const categories = useTagCategories()
+  const [overBand, setOverBand] = useState(false)
   const [pending, setPending] = useState<PendingColumns | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [openBookId, setOpenBookId] = useState<string | null>(null)
   const [saveFailed, setSaveFailed] = useState(false)
+  const [today] = useState(() => dayOf(new Date()))
+  const band = useRef<ReadingBandHandle>(null)
+  const [pointer, setPointer] = useState<DragPointer | null>(null)
   const sensors = useSensors(
     // A small move is needed before a drag starts, so a click stays a click.
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
+
+  // Follows the pointer during a drag: the day under it depends on the
+  // scroll of the timeline, which dnd-kit's own distances do not give.
+  const dragging = activeId !== null
+  useEffect(() => {
+    if (!dragging) {
+      return
+    }
+    const follow = (e: PointerEvent) => {
+      const day = band.current?.dayAt(e.clientX)
+      setPointer((p) => (p && day !== undefined && p.day !== day ? { ...p, day } : p))
+    }
+    window.addEventListener('pointermove', follow)
+    return () => window.removeEventListener('pointermove', follow)
+  }, [dragging])
 
   if (!books || !tags || !categories) {
     return (
@@ -73,14 +116,16 @@ export function TimelinePage() {
   const saved = timelineColumns(loadedBooks)
   const columns = pending && pending.books === loadedBooks ? pending.columns : saved
   const byId = new Map(loadedBooks.map((b) => [b.id, b]))
-  const activeBook = activeId ? byId.get(activeId) : undefined
+  const movedOnBand = activeId ? bookOfBandId(activeId) : undefined
+  const activeBook = activeId ? byId.get(movedOnBand ?? activeId) : undefined
+  const dropDay = activeBook && overBand && pointer ? plannedStart(activeBook, movedOnBand !== undefined, pointer) : undefined
   const openBook = openBookId ? byId.get(openBookId) : undefined
 
   // titleOf
   // In: a dnd-kit id. Out: the title of that book, or the id itself.
   // Effects: none.
   function titleOf(id: UniqueIdentifier): string {
-    return byId.get(String(id))?.title ?? String(id)
+    return byId.get(bookOfBandId(String(id)) ?? String(id))?.title ?? String(id)
   }
 
   // zoneOfTarget
@@ -93,7 +138,10 @@ export function TimelinePage() {
   // handleDragStart
   // In: the dnd-kit event. Out: nothing.
   // Effects: shows the dragged copy; freezes the columns during the drag.
-  function handleDragStart({ active }: DragStartEvent) {
+  function handleDragStart({ active, activatorEvent }: DragStartEvent) {
+    const day = activatorEvent instanceof PointerEvent ? band.current?.dayAt(activatorEvent.clientX) : undefined
+    setPointer(day === undefined ? null : { grabbedDay: day, day })
+    setOverBand(false)
     setSaveFailed(false)
     setActiveId(String(active.id))
     setPending({ books: loadedBooks, columns: saved })
@@ -104,6 +152,7 @@ export function TimelinePage() {
   // Effects: when the book passes into the other list, moves it there on
   // screen (nothing is saved before the drop).
   function handleDragOver({ active, over }: DragOverEvent) {
+    setOverBand(over?.id === BAND_ID)
     if (!over) {
       return
     }
@@ -129,7 +178,26 @@ export function TimelinePage() {
   // « voulu »); keeps the new order on screen until the database answers.
   function handleDragEnd({ active, over }: DragEndEvent) {
     setActiveId(null)
+    setOverBand(false)
     const id = String(active.id)
+    if (activeBook && over?.id === BAND_ID) {
+      if (dropDay !== undefined && dropDay !== activeBook.startDate) {
+        // Out of its list on screen until the database answers.
+        const without = (ids: string[]) => ids.filter((x) => x !== activeBook.id)
+        setPending({ books: loadedBooks, columns: { queue: without(columns.queue), wanted: without(columns.wanted) } })
+        void saveDrop(() => planReading(activeBook.id, dropDay))
+      }
+      return
+    }
+    if (activeBook && movedOnBand !== undefined) {
+      const target = over ? zoneOfTarget(columns, over.id) : undefined
+      if (over && target) {
+        const overIndex = columns[target].indexOf(String(over.id))
+        const index = overIndex >= 0 ? overIndex : columns[target].length
+        void saveDrop(() => placeInTimeline(activeBook.id, target, index))
+      }
+      return
+    }
     const zone = zoneOf(columns, id)
     if (!over || !zone) {
       setPending(null)
@@ -150,13 +218,21 @@ export function TimelinePage() {
   // Out: a promise resolved when saved. Effects: database, only if the
   // book actually changed list or place; shows an error if the save fails.
   async function persist(id: string, zone: TimelineZone, final: TimelineColumns) {
+    const index = final[zone].indexOf(id)
+    if (saved[zone].indexOf(id) === index) {
+      setPending(null)
+      return
+    }
+    await saveDrop(() => placeInTimeline(id, zone, index))
+  }
+
+  // saveDrop
+  // In: the save to run. Out: a promise resolved when done. Effects:
+  // database; if the save fails, goes back to the saved order and shows
+  // an error.
+  async function saveDrop(save: () => Promise<Book>) {
     try {
-      const index = final[zone].indexOf(id)
-      if (saved[zone].indexOf(id) !== index) {
-        await placeInTimeline(id, zone, index)
-      } else {
-        setPending(null)
-      }
+      await save()
     } catch (error) {
       console.error('Could not save the timeline', error)
       setPending(null)
@@ -192,6 +268,9 @@ export function TimelinePage() {
   // In: the id of a list or a book. Out: its French name for the
   // announcements. Effects: none.
   function describeTarget(id: UniqueIdentifier): string {
+    if (id === BAND_ID) {
+      return 'la frise'
+    }
     if (id === 'queue') {
       return 'la liste À lire'
     }
@@ -210,12 +289,13 @@ export function TimelinePage() {
       {saveFailed && <ErrorText role="alert">La modification a échoué. Réessayer.</ErrorText>}
       <DndContext
         sensors={sensors}
-        collisionDetection={closestCorners}
+        collisionDetection={bandFirst}
         onDragStart={handleDragStart}
         onDragOver={handleDragOver}
         onDragEnd={handleDragEnd}
         onDragCancel={() => {
           setActiveId(null)
+          setOverBand(false)
           setPending(null)
         }}
         accessibility={{
@@ -226,6 +306,7 @@ export function TimelinePage() {
           },
         }}
       >
+        <ReadingBand ref={band} books={loadedBooks} today={today} dropDay={dropDay} onOpen={(b) => setOpenBookId(b.id)} />
         <Section>
           <SectionTitle>À lire</SectionTitle>
           <TimelineList zone="queue" ids={columns.queue} empty="Glisser ici un livre voulu pour prévoir de le lire.">
@@ -249,7 +330,8 @@ export function TimelinePage() {
           </TimelineList>
         </Section>
         <DragOverlay>
-          {activeBook && (
+          {activeBook && (overBand || movedOnBand !== undefined) && <DraggedBook book={activeBook} />}
+          {activeBook && !overBand && movedOnBand === undefined && (
             <DraggedTimelineRow
               book={activeBook}
               place={columns.queue.includes(activeBook.id) ? columns.queue.indexOf(activeBook.id) + 1 : undefined}
@@ -263,6 +345,20 @@ export function TimelinePage() {
       )}
     </Page>
   )
+}
+
+/**
+ * Gives the start of a book dropped on the timeline.
+ * In: the book, true if it was already on the timeline, and the days
+ * under the pointer. Out: the day under the pointer for a book coming from
+ * a list; for a book already there, its start moved by as many days as
+ * the pointer. Effects: none.
+ */
+function plannedStart(book: Book, onBand: boolean, { grabbedDay, day }: DragPointer): string {
+  if (!onBand || book.startDate === undefined) {
+    return day
+  }
+  return numberToDay(dayToNumber(book.startDate) + dayToNumber(day) - dayToNumber(grabbedDay))
 }
 
 // TimelineList
@@ -298,7 +394,6 @@ const Page = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.lg};
-  max-width: ${({ theme }) => theme.layout.contentMaxWidth};
 
   /* The title's own margin is replaced by the gap above. */
   & h1 {
@@ -307,6 +402,7 @@ const Page = styled.div`
 `
 
 const Section = styled.section`
+  max-width: ${({ theme }) => theme.layout.contentMaxWidth};
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.sm};

@@ -1,5 +1,6 @@
 // Logic of the reading timeline page (project file, screen 6): the
-// ordered list of books to read (« a_lire ») above the ordered list of
+// ordered list of books to read (« a_lire ») that have no planned date yet
+// (the others are on the horizontal timeline), above the ordered list of
 // wanted books (« voulu »), and the moves between them while dragging.
 // Pure functions: no dependency on React or on the database.
 
@@ -12,6 +13,18 @@ export type TimelineZone = 'queue' | 'wanted'
 export const ZONE_STATUS: Readonly<Record<TimelineZone, BookStatus>> = {
   queue: 'a_lire',
   wanted: 'voulu',
+}
+
+/**
+ * Finds the list a book belongs to.
+ * In: its status and start date. Out: 'queue' for « a_lire » without a
+ * planned start, 'wanted' for « voulu », undefined otherwise. Effects: none.
+ */
+export function zoneOfBook(book: Pick<Book, 'status' | 'startDate'>): TimelineZone | undefined {
+  if (book.status === 'a_lire') {
+    return book.startDate === undefined ? 'queue' : undefined
+  }
+  return book.status === 'voulu' ? 'wanted' : undefined
 }
 
 /** Book ids shown in each list, in display order. */
@@ -50,18 +63,18 @@ export function compareWantedOrder(a: Book, b: Book): number {
 
 /**
  * Sorts the books of one list in display order.
- * In: any books and the list. Out: the books of that list's status, in
+ * In: any books and the list. Out: the books of that list, in
  * order. Effects: none.
  */
 export function zoneBooks(books: readonly Book[], zone: TimelineZone): Book[] {
   return books
-    .filter((b) => b.status === ZONE_STATUS[zone])
+    .filter((b) => zoneOfBook(b) === zone)
     .sort(zone === 'queue' ? compareQueueOrder : compareWantedOrder)
 }
 
 /**
  * Builds the two lists of the timeline page.
- * In: any books. Out: the ids of the « a_lire » books and of the
+ * In: any books. Out: the ids of the « a_lire » books without a date and of the
  * « voulu » books, each in display order. Other books are left out.
  * Effects: none.
  */

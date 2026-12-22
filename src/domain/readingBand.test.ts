@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest'
+import { createBook } from './book'
+import { bandMonths, bandSpan, monthLabel, placeOnRows, spanLabel, type BandSpan } from './readingBand'
+import { dayToNumber, numberToDay } from './readingDates'
+import type { Book } from './types'
+
+const TODAY = '2026-12-22'
+
+/** Builds a book. In: its title and other fields. Out: the book. Effects: none. */
+function book(title: string, fields: Partial<Book> = {}): Book {
+  return { ...createBook({ title, authors: [] }, title, `${TODAY}T10:00:00.000Z`), ...fields }
+}
+
+/** Gives a book's days as text. In: the book. Out: [start, end] or undefined. Effects: none. */
+function days(b: Book): [string, string] | undefined {
+  const span = bandSpan(b, TODAY)
+  return span && [numberToDay(span.start), numberToDay(span.end)]
+}
+
+describe('bandSpan', () => {
+  it('leaves out wanted books and books without a date', () => {
+    expect(days(book('A'))).toBeUndefined()
+    expect(days(book('A', { status: 'a_lire', endDate: TODAY }))).toBeUndefined()
+    expect(days(book('A', { status: 'lu' }))).toBeUndefined()
+  })
+
+  it('makes a book being read last until today or its planned end', () => {
+    expect(days(book('A', { status: 'en_cours' }))).toEqual([TODAY, TODAY])
+    expect(days(book('A', { status: 'en_cours', startDate: '2026-12-01', endDate: '2026-12-10' }))).toEqual(['2026-12-01', TODAY])
+    expect(days(book('A', { status: 'en_cours', startDate: '2026-12-01', endDate: '2027-01-10' }))).toEqual(['2026-12-01', '2027-01-10'])
+  })
+
+  it('shows a read book with a single date on that day', () => {
+    expect(days(book('A', { status: 'lu', endDate: '2026-05-04' }))).toEqual(['2026-05-04', '2026-05-04'])
+  })
+})
+
+describe('bandMonths', () => {
+  it('goes from one month before to five after, across years', () => {
+    const months = bandMonths([], TODAY)
+    expect(months.map((m) => numberToDay(m.start))).toEqual([
+      '2026-11-01', '2026-12-01', '2027-01-01', '2027-02-01', '2027-03-01', '2027-04-01', '2027-05-01',
+    ])
+    expect(months[3]?.length).toBe(28)
+  })
+
+  it('reaches every book', () => {
+    const span = bandSpan(book('A', { status: 'lu', startDate: '2026-03-31', endDate: '2026-04-02' }), TODAY)
+    expect(numberToDay(bandMonths(span ? [span] : [], TODAY)[0]?.start ?? 0)).toBe('2026-02-01')
+  })
+})
+
+describe('placeOnRows', () => {
+  const span = (title: string, start: number, end: number): BandSpan => ({ book: book(title), start, end })
+
+  it('puts overlapping books on different rows and reuses a free row', () => {
+    const placed = placeOnRows([span('C', 21, 30), span('A', 0, 20), span('B', 10, 40)], 5)
+    expect(placed.map((p) => [p.book.title, p.row])).toEqual([['A', 0], ['B', 1], ['C', 0]])
+  })
+
+  it('leaves room for the title of a short reading', () => {
+    expect(placeOnRows([span('A', 0, 0), span('B', 4, 4), span('C', 5, 5)], 5).map((p) => p.row)).toEqual([0, 1, 0])
+  })
+})
+
+describe('labels', () => {
+  it('writes months and dates in French', () => {
+    expect(monthLabel(dayToNumber(TODAY))).toBe('décembre 2026')
+    const label = (fields: Partial<Book>) => {
+      const span = bandSpan(book('A', fields), TODAY)
+      return span && spanLabel(span)
+    }
+    expect(label({ status: 'a_lire', startDate: '2027-01-05', endDate: '2027-01-12' })).toBe('5 janv. – 12 janv.')
+    expect(label({ status: 'a_lire', startDate: '2027-01-05' })).toBe('Dès le 5 janv.')
+    expect(label({ status: 'en_cours', startDate: '2026-12-02' })).toBe('Depuis le 2 déc.')
+    expect(label({ status: 'en_cours' })).toBe('En cours')
+    expect(label({ status: 'lu', endDate: '2026-05-04' })).toBe('4 mai')
+  })
+})

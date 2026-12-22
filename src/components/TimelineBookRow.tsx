@@ -56,6 +56,15 @@ export function DraggedTimelineRow({ book, place }: { book: Book; place?: number
   )
 }
 
+// DraggedBook
+// Inputs: book, the book being dragged on the horizontal timeline.
+// Output: its cover alone, following the pointer, so that the days under
+// it stay visible.
+// Effects: none.
+export function DraggedBook({ book }: { book: Book }) {
+  return <BookCover url={book.coverUrl} title={book.title} size="thumb" />
+}
+
 // TimelineRowContent
 // Inputs: the row options; handleRef and handleProps, given by dnd-kit to
 // turn the grip into the drag handle (absent on the dragged copy).

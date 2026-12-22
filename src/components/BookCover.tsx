@@ -2,7 +2,7 @@ import styled from 'styled-components'
 import { stablePick } from '../domain/variety'
 import type { AppTheme } from '../theme/theme'
 
-type CoverSize = 'thumb' | 'preview' | 'modal' | 'fill'
+type CoverSize = 'band' | 'thumb' | 'preview' | 'modal' | 'fill'
 
 /**
  * Gives the width of a cover size.
@@ -11,6 +11,8 @@ type CoverSize = 'thumb' | 'preview' | 'modal' | 'fill'
  */
 function coverWidth(theme: AppTheme, size: CoverSize): string {
   switch (size) {
+    case 'band':
+      return theme.layout.coverBandWidth
     case 'thumb':
       return theme.layout.coverThumbWidth
     case 'preview':
@@ -24,7 +26,7 @@ function coverWidth(theme: AppTheme, size: CoverSize): string {
 
 // BookCover
 // Inputs: url, the cover address (may be missing); title, used as the
-// image's alternative text; size, 'thumb' (search results), 'preview'
+// image's alternative text; size, 'band' (horizontal timeline), 'thumb' (search results), 'preview'
 // (form), 'modal' (book preview) or 'fill' (book grid, full width).
 // Output: the cover seen as a book lying flat (shaded spine on the left,
 // shadow), always with the same proportions (cropped if needed). Without
@@ -37,7 +39,7 @@ export function BookCover({ url, title, size }: { url?: string; title: string; s
     return (
       <CoverFrame $size={size} role="img" aria-label={`Pas de couverture pour ${title}`}>
         <Fake $title={title} $size={size}>
-          {size !== 'thumb' && title}
+          {size !== 'thumb' && size !== 'band' && title}
         </Fake>
       </CoverFrame>
     )
@@ -67,7 +69,7 @@ export const CoverFrame = styled.span<{ $size: CoverSize }>`
     position: absolute;
     inset: 0 auto 0 0;
     width: ${({ theme, $size }) =>
-      $size === 'thumb' ? theme.layout.coverThumbSpineWidth : theme.layout.coverSpineWidth};
+      $size === 'thumb' || $size === 'band' ? theme.layout.coverThumbSpineWidth : theme.layout.coverSpineWidth};
     border-radius: ${({ theme }) => theme.radii.cover};
     background: ${({ theme }) => theme.coverSpine};
   }

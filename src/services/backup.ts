@@ -2,6 +2,7 @@
 // before an import, and the download. The database itself is read and
 // replaced by db/library.ts.
 
+import { isDay } from '../domain/readingDates'
 import { isValidRating } from '../domain/rating'
 import { isBookStatus } from '../domain/status'
 import {
@@ -160,6 +161,8 @@ function isBook(value: unknown): value is Book {
     isOptional(value.description, isString) &&
     isOptional(value.queuePosition, isPosition) &&
     isOptional(value.wantedPosition, isPosition) &&
+    isOptional(value.startDate, isDay) &&
+    isOptional(value.endDate, isDay) &&
     isOptional(value.rating, (r): r is number => isNumber(r) && isValidRating(r))
   )
 }

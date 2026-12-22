@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { addQuote } from '../domain/readingSheet'
-import { addBook, deleteBook, DuplicateBookError, editReadingSheet, getBook, listBooks, placeInTimeline, setBookTag, updateBook } from './books'
+import { addBook, deleteBook, DuplicateBookError, editReadingSheet, getBook, listBooks, placeInTimeline, planReading, setBookTag, updateBook } from './books'
+import { dayOf } from '../domain/readingDates'
 import { db, openDatabase } from './database'
 
 beforeEach(async () => {
@@ -364,5 +365,65 @@ describe('placeInTimeline', () => {
       ['A', 0],
       ['C', 1],
     ])
+  })
+})
+
+describe('reading dates', () => {
+  const today = () => dayOf(new Date())
+
+  it('dates a book when it starts and when it is finished', async () => {
+    const { id } = await addBook({ title: 'A', authors: [], status: 'a_lire' })
+    expect((await updateBook(id, { status: 'en_cours' })).startDate).toBe(today())
+    expect(await updateBook(id, { status: 'lu' })).toMatchObject({ startDate: today(), endDate: today() })
+  })
+
+  it('starts a book added as en_cours, but leaves one added as lu without a date', async () => {
+    expect((await addBook({ title: 'A', authors: [], status: 'en_cours' })).startDate).toBe(today())
+    expect((await addBook({ title: 'B', authors: [], status: 'lu' })).endDate).toBeUndefined()
+  })
+
+  it('keeps the dates given with the new status', async () => {
+    const { id } = await addBook({ title: 'A', authors: [] })
+    expect((await updateBook(id, { status: 'lu', endDate: '2025-05-04' })).endDate).toBe('2025-05-04')
+  })
+
+  it('refuses an impossible day and an end before the start', async () => {
+    const { id } = await addBook({ title: 'A', authors: [], status: 'lu' })
+    await expect(updateBook(id, { endDate: '2026-02-30' })).rejects.toThrow('Invalid reading date')
+    await updateBook(id, { startDate: '2026-02-10' })
+    await expect(updateBook(id, { endDate: '2026-02-09' })).rejects.toThrow('ends before')
+    expect((await getBook(id))?.endDate).toBeUndefined()
+  })
+
+  it('takes a planned book out of its list and puts it back without its dates', async () => {
+    const a = await addBook({ title: 'A', authors: [], status: 'a_lire' })
+    await addBook({ title: 'B', authors: [], status: 'a_lire' })
+    expect(await planReading(a.id, '2027-01-05')).toMatchObject({ status: 'a_lire', startDate: '2027-01-05' })
+    expect((await getBook(a.id))?.queuePosition).toBeUndefined()
+    expect((await queue()).find(([title]) => title === 'B')).toEqual(['B', 0])
+    const back = await placeInTimeline(a.id, 'queue', 0)
+    expect(back.startDate).toBeUndefined()
+    expect(await queue()).toEqual([['A', 0], ['B', 1]])
+  })
+
+  it('plans a wanted book, moves its plan and sends it back to the wanted list', async () => {
+    const { id } = await addBook({ title: 'A', authors: [] })
+    await planReading(id, '2027-01-05')
+    await updateBook(id, { endDate: '2027-01-08' })
+    expect(await planReading(id, '2027-02-01')).toMatchObject({ startDate: '2027-02-01', endDate: '2027-02-04' })
+    const back = await placeInTimeline(id, 'wanted', 0)
+    expect(back).toMatchObject({ status: 'voulu', wantedPosition: 0 })
+    expect(back.endDate).toBeUndefined()
+  })
+
+  it('puts a book back in the list when its planned start is erased', async () => {
+    const { id } = await addBook({ title: 'A', authors: [], status: 'a_lire' })
+    await planReading(id, '2027-01-05')
+    expect((await updateBook(id, { startDate: undefined })).queuePosition).toBe(0)
+  })
+
+  it('refuses to plan a book already started', async () => {
+    const { id } = await addBook({ title: 'A', authors: [], status: 'en_cours' })
+    await expect(planReading(id, '2027-01-05')).rejects.toThrow('cannot be planned')
   })
 })

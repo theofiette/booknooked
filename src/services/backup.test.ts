@@ -10,6 +10,8 @@ const book: Book = {
   pageCount: 528,
   status: 'lu',
   rating: 4.5,
+  startDate: '2026-12-01',
+  endDate: '2026-12-20',
   favorite: true,
   tagIds: ['t1', 't2'],
   sheet: {
@@ -100,6 +102,7 @@ describe('parseBackup', () => {
   it.each<[string, object]>([
     ['an unknown status', { status: 'perdu' }],
     ['an impossible rating', { rating: 7 }],
+    ['a reading date that does not exist', { endDate: '2026-02-30' }],
     ['a missing title', { title: undefined }],
     ['a negative position', { queuePosition: -1 }],
     ['authors that are not texts', { authors: [3] }],

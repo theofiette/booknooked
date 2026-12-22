@@ -49,8 +49,12 @@ export interface Book {
   publishedDate?: string
   description?: string // publisher's summary (Google Books)
   status: BookStatus
-  queuePosition?: number // order in the timeline, only when status = 'a_lire'
+  queuePosition?: number // order in the timeline, only when status = 'a_lire' without startDate
   wantedPosition?: number // order in the wanted list, only when status = 'voulu'
+  // Reading dates, 'YYYY-MM-DD'. Planned or real depending on the status
+  // (see domain/readingDates.ts); absent = not known, or not planned.
+  startDate?: string
+  endDate?: string
   rating?: number // 0.5 to 5 by steps of 0.5; absent = not rated
   favorite: boolean
   tagIds: string[]

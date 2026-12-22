@@ -131,6 +131,7 @@ export const theme = {
   line: {
     soft: fade(ink.main, 0.22),
     strong: ink.main,
+    today: ink.marginRed, // current day on the timeline
   },
   rating: {
     full: ink.main,
@@ -142,6 +143,14 @@ export const theme = {
     sage: washed.sage,
     mustard: washed.mustard,
     slate: washed.slate,
+  },
+  // Strips of paper of the horizontal timeline, by book status.
+  bandTint: {
+    voulu: 'transparent',
+    a_lire: fade(cream.window, 0.6),
+    en_cours: washed.mustard,
+    lu: washed.sage,
+    dnf: washed.slate,
   },
   // Fake covers, for books without an image.
   coverTints: [washed.burgundy, washed.sage, washed.slate, washed.mustard],
@@ -277,6 +286,7 @@ export const theme = {
     coverSpineWidth: '10px',
     coverThumbWidth: '48px', // cover in the search results
     coverThumbSpineWidth: '4px',
+    coverBandWidth: '36px', // cover on the horizontal timeline
     coverPreviewWidth: '96px', // cover preview in the add-a-book form
     coverModalWidth: '180px', // cover in the book preview and on its page
     coverTextPadding: '14px 12px 14px 20px', // title on a fake cover
@@ -293,6 +303,15 @@ export const theme = {
     dropZoneMinHeight: '80px', // empty timeline list, still a drop target
     dropZoneBorderWidth: '2px', // dashed outline of a timeline list
     queueNumberWidth: '2ch', // place number of a book in the timeline
+    // Horizontal timeline. Numbers are pixels, used in computations.
+    bandDayWidth: 10,
+    bandBookMinWidth: 210, // room for a cover and the start of a title
+    bandRowHeight: 74, // a book and the gap below it
+    bandBookHeight: '64px',
+    bandMinRows: 3,
+    bandHeaderHeight: '56px',
+    bandTicks: [5, 10, 15, 20, 25], // days written under each month
+    bandMarkWidth: '2px', // line of today and of the drop day
     focusWidth: '2px',
     focusOffset: '2px',
     iconStroke: 1.5, // thin line of the icons

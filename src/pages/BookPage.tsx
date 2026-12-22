@@ -11,6 +11,7 @@ import { Icon } from '../components/Icon'
 import { IconButton } from '../components/IconButton'
 import { Notebook } from '../components/Notebook'
 import { PageTitle } from '../components/PageTitle'
+import { ReadingDateFields } from '../components/ReadingDateFields'
 import { ReadingSheetEditor } from '../components/ReadingSheetEditor'
 import { StarRating } from '../components/StarRating'
 import { deleteBook, DuplicateBookError, updateBook } from '../db/books'
@@ -27,7 +28,7 @@ import { capsLabel, serifTitle } from '../theme/mixins'
 // BookPage
 // Inputs: the book id, read from the address (#/livres/:id).
 // Output: the book page: « Retour aux livres »; in a column on the left,
-// the cover, title and authors, status, then favorite and half-star rating for a book read
+// the cover, title and authors, status, reading dates (planned or real), then favorite and half-star rating for a book read
 // (« lu ») only; the book's information (pages, language, publication
 // date, publisher's summary when there is one), which only becomes
 // editable after a click on the pencil; on the right, its reading sheet
@@ -210,6 +211,7 @@ function BookDetails({
                 ))}
               </Select>
             </Field>
+            <ReadingDateFields book={book} onSave={(changes) => void save(changes)} />
             {canRateAndFavorite(book.status) && (
               <>
                 <div>
