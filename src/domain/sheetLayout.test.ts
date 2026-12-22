@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyReadingSheet } from './book'
-import { forgetPiece, keepOnPage, nextFastener, resizePlace, setLook, setPlaces, stickerKey, topLevel } from './sheetLayout'
+import { forgetPiece, keepOnPage, nextFastener, removePlace, resizePlace, setLook, setPlaces, stickerKey, topLevel } from './sheetLayout'
 import type { PiecePlace } from './types'
 
 const place: PiecePlace = { x: 0.2, y: 50, width: 0.5, height: 100, level: 1 }
@@ -42,6 +42,13 @@ describe('layout of a sheet', () => {
   it('changes the color and the fastener separately', () => {
     const sheet = setLook(setLook(emptyReadingSheet(), 'review', { color: 'pink' }), 'review', { fastener: 'pin' })
     expect(sheet.looks).toEqual({ review: { color: 'pink', fastener: 'pin' } })
+  })
+
+  it('takes a piece off the page and keeps its look', () => {
+    const sheet = setLook(setPlaces(emptyReadingSheet(), { a: place, b: place }), 'a', { color: 'pink' })
+    expect(removePlace(sheet, 'a')).toMatchObject({ places: { b: place }, looks: { a: { color: 'pink' } } })
+    expect(removePlace(sheet, 'a').places).not.toHaveProperty('a')
+    expect(removePlace(emptyReadingSheet(), 'a')).toEqual(emptyReadingSheet())
   })
 
   it('forgets a piece', () => {

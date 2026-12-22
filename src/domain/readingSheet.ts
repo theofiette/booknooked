@@ -1,20 +1,12 @@
-// Reading sheet of a book: overall opinion, the reader's own summary,
-// quotes, custom sections and pictures. Where they are on the page is in
+// Reading sheet of a book: overall opinion, quotes, custom sections and pictures. Where they are on the page is in
 // domain/sheetLayout.ts. Pure functions: every change returns a new sheet.
 
 import { forgetPiece } from './sheetLayout'
-import type { CustomSection, Quote, ReadingSheet } from './types'
-
-/** The sections every sheet has; they cannot be deleted. */
-export type BuiltInSection = 'review' | 'summary' | 'quotes'
-
-/** Built-in sections in their default order. */
-export const BUILT_IN_SECTIONS: readonly BuiltInSection[] = ['review', 'summary', 'quotes']
+import { BUILT_IN_SECTIONS, type BuiltInSection, type CustomSection, type Quote, type ReadingSheet } from './types'
 
 /** French title of each built-in section. */
 export const BUILT_IN_SECTION_TITLES: Readonly<Record<BuiltInSection, string>> = {
   review: 'Avis',
-  summary: 'Résumé',
   quotes: 'Citations',
 }
 
@@ -25,8 +17,8 @@ export type SheetSection =
 
 /**
  * Tells whether a key names a built-in section.
- * In: any key of sectionOrder. Out: true for 'review', 'summary' or
- * 'quotes'. Effects: none.
+ * In: any key of sectionOrder. Out: true for 'review' or 'quotes'.
+ * Effects: none.
  */
 export function isBuiltInSection(key: string): key is BuiltInSection {
   return (BUILT_IN_SECTIONS as readonly string[]).includes(key)
@@ -36,16 +28,17 @@ export function isBuiltInSection(key: string): key is BuiltInSection {
  * Gives the complete, clean order of a sheet's sections.
  * In: a sheet; its sectionOrder may be missing (books saved before step 5)
  * or out of date. Out: every section key exactly once: the saved order
- * first (unknown keys and repeats dropped), then the missing built-in
- * sections in their default order, then the missing custom sections in
- * creation order. Effects: none.
+ * first (unknown keys, deleted sections and repeats dropped), then the
+ * missing built-in sections in their default order, then the missing
+ * custom sections in creation order. Effects: none.
  */
 export function sectionOrder(sheet: ReadingSheet): string[] {
-  const valid = new Set<string>([...BUILT_IN_SECTIONS, ...sheet.customSections.map((s) => s.id)])
+  const builtIn = BUILT_IN_SECTIONS.filter((key) => !sheet.removedSections?.includes(key))
+  const valid = new Set<string>([...builtIn, ...sheet.customSections.map((s) => s.id)])
   const order: string[] = []
   for (const key of [
     ...(sheet.sectionOrder ?? []),
-    ...BUILT_IN_SECTIONS,
+    ...builtIn,
     ...sheet.customSections.map((s) => s.id),
   ]) {
     if (valid.has(key) && !order.includes(key)) {
@@ -159,6 +152,33 @@ export function removeCustomSection(sheet: ReadingSheet, id: string): ReadingShe
     ...forgetPiece(sheet, id),
     customSections: sheet.customSections.filter((s) => s.id !== id),
     sectionOrder: sectionOrder(sheet).filter((key) => key !== id),
+  }
+}
+
+/**
+ * Removes a built-in section and what it holds (the confirmation is asked
+ * by the interface).
+ * In: a sheet and the section. Out: a new sheet without it, its texts, its
+ * place nor its look. Effects: none.
+ */
+export function removeBuiltInSection(sheet: ReadingSheet, key: BuiltInSection): ReadingSheet {
+  return {
+    ...forgetPiece(sheet, key),
+    ...(key === 'review' ? { review: '' } : { quotes: [] }),
+    sectionOrder: sectionOrder(sheet).filter((k) => k !== key),
+    removedSections: [...(sheet.removedSections ?? []).filter((k) => k !== key), key],
+  }
+}
+
+/**
+ * Puts back a built-in section deleted earlier, empty and last in the order.
+ * In: a sheet and the section. Out: a new sheet. Effects: none.
+ */
+export function restoreBuiltInSection(sheet: ReadingSheet, key: BuiltInSection): ReadingSheet {
+  return {
+    ...sheet,
+    sectionOrder: [...sectionOrder(sheet).filter((k) => k !== key), key],
+    removedSections: (sheet.removedSections ?? []).filter((k) => k !== key),
   }
 }
 

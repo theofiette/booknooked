@@ -20,8 +20,9 @@ const book: Book = {
     customSections: [{ id: 's1', title: 'Personnages', content: 'Ophélie' }],
     images: [{ id: 'i1', caption: 'Pemberley' }],
     places: { review: { x: 0.1, y: 20, width: 0.5, height: 80, level: 2 }, 'tag:t1': { x: 0, y: 0, level: 3 } },
-    looks: { review: { color: 'pink', fastener: 'pin' }, i1: {} },
+    looks: { review: { color: 'pink', paper: 'grid', fastener: 'pin' }, i1: {} },
     sectionOrder: ['s1', 'review'],
+    removedSections: ['quotes'],
   },
   createdAt: '2026-12-21T10:00:00.000Z',
   updatedAt: '2026-12-22T10:00:00.000Z',
@@ -113,6 +114,8 @@ describe('parseBackup', () => {
     ['a missing reading sheet', { sheet: null }],
     ['a place that is not a number', { sheet: { ...book.sheet, places: { review: { x: 'left', y: 0, level: 1 } } } }],
     ['an unknown fastener', { sheet: { ...book.sheet, looks: { review: { fastener: 'glue' } } } }],
+    ['an unknown paper', { sheet: { ...book.sheet, looks: { review: { paper: 'silk' } } } }],
+    ['an unknown deleted section', { sheet: { ...book.sheet, removedSections: ['tags'] } }],
     ['an invalid quote', { sheet: { ...book.sheet, quotes: ['text'] } }],
   ])('refuses the whole file for one book with %s', (_name, change) => {
     const books = [book, { ...book, id: 'b2', ...change }]

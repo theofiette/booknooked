@@ -49,28 +49,42 @@ export type Fastener = 'tape' | 'ribbon' | 'pin'
 /** Every fastener, in the order of the clicks. */
 export const FASTENERS: readonly Fastener[] = ['tape', 'ribbon', 'pin']
 
+/** Papers glued in the notebook: plain, ruled with a red margin, squared
+ * and torn, or kraft ticket. */
+export type PaperKind = 'tint' | 'ruled' | 'grid' | 'kraft'
+
+/** Every paper, in the order offered to the user. */
+export const PAPER_KINDS: readonly PaperKind[] = ['tint', 'ruled', 'grid', 'kraft']
+
 /** Look of a paper chosen by the user; absent = the usual look. */
 export interface PieceLook {
   color?: string // key of theme.paper.colors
+  paper?: PaperKind
   fastener?: Fastener // absent = tape
 }
 
+/** The sections every new sheet starts with. */
+export type BuiltInSection = 'review' | 'quotes'
+
+/** Built-in sections in their default order. */
+export const BUILT_IN_SECTIONS: readonly BuiltInSection[] = ['review', 'quotes']
+
 /** The reading sheet, stored inside its book. */
 export interface ReadingSheet {
-  summary: string // summary written by the user
+  summary: string // no longer shown; kept so that old texts and backups stay readable
   review: string // overall opinion
   quotes: Quote[]
   customSections: CustomSection[]
   images?: SheetImage[] // absent = none
-  // Free layout. The keys are 'review', 'summary', 'quotes', a custom
+  // Free layout. The keys are 'review', 'quotes', a custom
   // section id, an image id, or 'tag:' and a tag id (see
   // domain/sheetLayout.ts). A piece without a place is laid out by the page.
   places?: Record<string, PiecePlace>
   looks?: Record<string, PieceLook>
-  // Order of the papers not placed yet: 'review', 'summary', 'quotes'
-  // and custom section ids. Optional: absent on books saved before step 5,
+  // Order of the papers not placed yet: 'review', 'quotes' and custom section ids. Optional: absent on books saved before step 5,
   // where the default order applies (see domain/readingSheet.ts).
   sectionOrder?: string[]
+  removedSections?: BuiltInSection[] // built-in sections deleted by the user
 }
 
 export interface Book {

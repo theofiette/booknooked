@@ -1,33 +1,26 @@
 import type { ReactNode } from 'react'
 import styled, { css, keyframes, useTheme } from 'styled-components'
+import type { PaperKind } from '../domain/types'
 import { pickAt } from '../domain/variety'
-import { capsLabel, serifTitle } from '../theme/mixins'
+import { capsLabel } from '../theme/mixins'
 import type { AppTheme } from '../theme/theme'
-
-/** Papers glued in the notebook: squared and torn, ruled with a red
- * margin, kraft ticket, or plain pastel. */
-export type PaperKind = 'grid' | 'ruled' | 'kraft' | 'tint'
 
 // Notebook
 // Inputs: children, the papers; read, true when the book is « lu »: the
-// « LU » stamp is on the title card; justRead, true when it has just been
+// « LU » stamp is in the top right corner; justRead, true when it has just been
 // finished: the stamp is then put down with a short movement.
-// Output: a ring-bound page with small dots, opened by the title card
-// « Fiche de lecture » with its double rule.
+// Output: a ring-bound page with small dots.
 // Effects: none.
 export function Notebook({ read, justRead, children }: { read: boolean; justRead: boolean; children: ReactNode }) {
   return (
-    <Binding>
+    <Binding aria-label="Fiche de lecture">
       <Rings aria-hidden="true" />
       <Page>
-        <TitleCard>
-          <SheetTitle>Fiche de lecture</SheetTitle>
-          {read && (
-            <Stamp $animated={justRead} aria-hidden="true">
-              LU
-            </Stamp>
-          )}
-        </TitleCard>
+        {read && (
+          <Stamp $animated={justRead} aria-hidden="true">
+            LU
+          </Stamp>
+        )}
         {children}
       </Page>
     </Binding>
@@ -36,7 +29,8 @@ export function Notebook({ read, justRead, children }: { read: boolean; justRead
 
 // NotebookPaper
 // Inputs: kind, the paper; color, the key of the color chosen by the user,
-// if any; tint, the rank of the usual pastel (kind 'tint'); children, its
+// if any; tint, the rank of the usual pastel of the user's own sections
+// (plain paper), absent for the other ones; children, its
 // content.
 // Output: a piece of paper that fills its place on the page, with the
 // print and edges of its kind.
@@ -44,7 +38,7 @@ export function Notebook({ read, justRead, children }: { read: boolean; justRead
 export function NotebookPaper({
   kind,
   color,
-  tint = 0,
+  tint,
   children,
 }: {
   kind: PaperKind
@@ -63,14 +57,14 @@ export function NotebookPaper({
 /**
  * Finds the color of a paper.
  * In: the theme, the kind of paper, the color key chosen by the user (may
- * be missing or unknown) and the rank of the usual pastel. Out: a CSS
+ * be missing or unknown) and the rank of the usual pastel, if any. Out: a CSS
  * color. Effects: none.
  */
-function paperColor(theme: AppTheme, kind: PaperKind, key: string | undefined, tint: number): string {
+function paperColor(theme: AppTheme, kind: PaperKind, key: string | undefined, tint: number | undefined): string {
   if (key !== undefined && Object.hasOwn(theme.paper.colors, key)) {
     return theme.paper.colors[key as keyof AppTheme['paper']['colors']]
   }
-  return kind === 'tint' ? pickAt(theme.paper.tints, tint) : theme.paper.colorOf[kind]
+  return kind === 'tint' && tint !== undefined ? pickAt(theme.paper.tints, tint) : theme.paper.colorOf[kind]
 }
 
 const Binding = styled.section`
@@ -90,6 +84,7 @@ const Rings = styled.div`
 `
 
 const Page = styled.div`
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -98,26 +93,7 @@ const Page = styled.div`
   background: ${({ theme }) => theme.paper.page};
 `
 
-const TitleCard = styled.div`
-  position: relative;
-  z-index: 1;
-  margin-bottom: ${({ theme }) => theme.spacing.lg};
-  padding: ${({ theme }) => theme.layout.sheetTitlePadding};
-  border: ${({ theme }) => theme.layout.doubleRuleWidth} solid ${({ theme }) => theme.line.strong};
-  outline: ${({ theme }) => theme.layout.doubleRuleWidth} solid ${({ theme }) => theme.line.strong};
-  outline-offset: ${({ theme }) => theme.layout.doubleRuleGap};
-  background: ${({ theme }) => theme.paper.card};
-  transform: ${({ theme }) => theme.transforms.sheetTitle};
-`
-
-const SheetTitle = styled.h2`
-  ${serifTitle}
-  margin: 0;
-  font-size: ${({ theme }) => theme.fontSizes.sectionTitle};
-  letter-spacing: ${({ theme }) => theme.letterSpacing.sheetTitle};
-  text-transform: uppercase;
-`
-
+// Over the page, and not in the way of the pointer.
 const Stamp = styled.span<{ $animated: boolean }>`
   position: absolute;
   top: ${({ theme }) => theme.layout.stampTop};
@@ -128,9 +104,10 @@ const Stamp = styled.span<{ $animated: boolean }>`
   color: ${({ theme }) => theme.text.error};
   font-size: ${({ theme }) => theme.fontSizes.bookTitle};
   font-weight: ${({ theme }) => theme.fontWeights.bold};
-  letter-spacing: ${({ theme }) => theme.letterSpacing.sheetTitle};
+  letter-spacing: ${({ theme }) => theme.letterSpacing.stamp};
   line-height: ${({ theme }) => theme.lineHeights.title};
   mix-blend-mode: multiply;
+  pointer-events: none;
   transform: ${({ theme }) => theme.transforms.stamp};
   ${({ theme, $animated }) =>
     $animated &&

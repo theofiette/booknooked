@@ -17,10 +17,11 @@ import {
 } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router'
 import styled from 'styled-components'
+import { bookPath } from '../app/routes'
 import { serifTitle } from '../theme/mixins'
 import { AddBookHeader } from '../components/AddBookHeader'
-import { BookPreviewModal } from '../components/BookPreviewModal'
 import { BAND_ID, bookOfBandId, ReadingBand, type ReadingBandHandle } from '../components/ReadingBand'
 import { DraggedBook, DraggedTimelineRow, SortableTimelineRow } from '../components/TimelineBookRow'
 import { placeInTimeline, planReading, updateBook } from '../db/books'
@@ -28,7 +29,6 @@ import { dayOf, dayToNumber, numberToDay } from '../domain/readingDates'
 import { moveBook, moveId, timelineColumns, zoneOf, type TimelineColumns, type TimelineZone } from '../domain/timeline'
 import type { Book } from '../domain/types'
 import { useBooks } from '../hooks/useBooks'
-import { useTagCategories, useTags } from '../hooks/useTags'
 
 /** Columns shown while a drag runs or its save is pending, with the
  * books they were computed from: once the database sends new books,
@@ -42,7 +42,7 @@ interface PendingColumns {
 // In: the dnd-kit positions during a drag. Out: the target under the
 // dragged book: the horizontal timeline when the pointer is over it, or
 // else the closest list or book. With the keyboard there is no pointer:
-// only the lists can be reached (dates are typed in the book preview).
+// only the lists can be reached (dates are typed in the book page).
 // Effects: none.
 const bandFirst: CollisionDetection = (args) => {
   const onBand = pointerWithin(args).filter((c) => c.id === BAND_ID)
@@ -68,16 +68,15 @@ interface DragPointer {
 // start, from « Voulus » into « TBR » and back. A planned book is
 // dragged along the timeline to change its dates, or down into a list to
 // erase them. « Commencer » sets a book to « en_cours », starting today.
-// A click on a title opens the book preview, where dates can be typed.
-// Effects: database (live reads; saves each drop and « Commencer »).
+// A click on a title opens the book page, where dates can be typed.
+// Effects: database (live reads; saves each drop and « Commencer »);
+// navigation to the book page.
 export function TimelinePage() {
   const books = useBooks()
-  const tags = useTags()
-  const categories = useTagCategories()
+  const navigate = useNavigate()
   const [overBand, setOverBand] = useState(false)
   const [pending, setPending] = useState<PendingColumns | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
-  const [openBookId, setOpenBookId] = useState<string | null>(null)
   const [saveFailed, setSaveFailed] = useState(false)
   const [today] = useState(() => dayOf(new Date()))
   const band = useRef<ReadingBandHandle>(null)
@@ -103,7 +102,7 @@ export function TimelinePage() {
     return () => window.removeEventListener('pointermove', follow)
   }, [dragging])
 
-  if (!books || !tags || !categories) {
+  if (!books) {
     return (
       <Page>
         <AddBookHeader title="Chronologie" />
@@ -119,7 +118,12 @@ export function TimelinePage() {
   const movedOnBand = activeId ? bookOfBandId(activeId) : undefined
   const activeBook = activeId ? byId.get(movedOnBand ?? activeId) : undefined
   const dropDay = activeBook && overBand && pointer ? plannedStart(activeBook, movedOnBand !== undefined, pointer) : undefined
-  const openBook = openBookId ? byId.get(openBookId) : undefined
+
+  // openBook
+  // In: a book. Out: nothing. Effects: navigation to its page.
+  function openBook(book: Book) {
+    void navigate(bookPath(book.id))
+  }
 
   // titleOf
   // In: a dnd-kit id. Out: the title of that book, or the id itself.
@@ -306,7 +310,7 @@ export function TimelinePage() {
           },
         }}
       >
-        <ReadingBand ref={band} books={loadedBooks} today={today} dropDay={dropDay} onOpen={(b) => setOpenBookId(b.id)} />
+        <ReadingBand ref={band} books={loadedBooks} today={today} dropDay={dropDay} onOpen={(b) => openBook(b)} />
         <Section>
           <SectionTitle>TBR</SectionTitle>
           <TimelineList zone="queue" ids={columns.queue} empty="Glisser ici un livre voulu pour prévoir de le lire.">
@@ -315,7 +319,7 @@ export function TimelinePage() {
                 key={book.id}
                 book={book}
                 place={index + 1}
-                onOpen={(b) => setOpenBookId(b.id)}
+                onOpen={(b) => openBook(b)}
                 onStart={(b) => void start(b)}
               />
             ))}
@@ -325,7 +329,7 @@ export function TimelinePage() {
           <SectionTitle>Voulus</SectionTitle>
           <TimelineList zone="wanted" ids={columns.wanted} empty="Aucun livre voulu pour l’instant.">
             {rowsOf(columns.wanted).map((book) => (
-              <SortableTimelineRow key={book.id} book={book} onOpen={(b) => setOpenBookId(b.id)} />
+              <SortableTimelineRow key={book.id} book={book} onOpen={(b) => openBook(b)} />
             ))}
           </TimelineList>
         </Section>
@@ -339,10 +343,6 @@ export function TimelinePage() {
           )}
         </DragOverlay>
       </DndContext>
-
-      {openBook && (
-        <BookPreviewModal book={openBook} tags={tags} categories={categories} onClose={() => setOpenBookId(null)} />
-      )}
     </Page>
   )
 }

@@ -195,7 +195,6 @@ export const theme = {
   paper: {
     page: `radial-gradient(rgba(90, 120, 140, 0.22) 1px, transparent 1.2px) 0 0 / 18px 18px, ${cream.page}`,
     rings: `radial-gradient(circle, ${ink.main} 3.5px, transparent 4px) 5px 14px / 16px 28px repeat-y, ${cream.rings}`,
-    card: cream.paper,
     // What is printed on each paper, over its color (CSS `background-image`).
     prints: {
       grid: `linear-gradient(${penLine} 1px, transparent 1px), linear-gradient(90deg, ${penLine} 1px, transparent 1px)`,
@@ -203,10 +202,17 @@ export const theme = {
       kraft: kraftPrint,
     },
     gridSize: '16px 16px',
+    // The same prints, smaller, on the buttons that choose a paper.
+    samples: {
+      grid: `linear-gradient(${penLine} 1px, transparent 1px), linear-gradient(90deg, ${penLine} 1px, transparent 1px)`,
+      ruled: `repeating-linear-gradient(0deg, transparent 0 7px, ${penLineStrong} 7px 8px)`,
+      kraft: kraftPrint,
+    },
+    sampleGridSize: '8px 8px',
     // Color of each paper before the user chooses one.
-    colorOf: { grid: cream.grid, ruled: cream.ruled, kraft: cream.kraft },
+    colorOf: { tint: cream.ruled, grid: cream.grid, ruled: cream.ruled, kraft: cream.kraft },
     // Colors offered for a paper. Data stores only the keys.
-    colors: { cream: cream.paper, kraft: cream.kraft, ...tagColors },
+    colors: { white: '#fffdf8', cream: cream.paper, kraft: cream.kraft, ...tagColors },
     kraft: `${kraftPrint}, ${cream.kraft}`,
     muted: '#4a3f30', // muted text, readable on every paper color
     photo: '#fffdf8', // border of a picture
@@ -271,7 +277,7 @@ export const theme = {
   },
   letterSpacing: {
     label: '2px',
-    sheetTitle: '4px',
+    stamp: '4px',
   },
   spacing: {
     xs: '4px',
@@ -313,7 +319,6 @@ export const theme = {
     stampStart: 'rotate(-14deg) scale(1.7)',
     tapes: ['rotate(-3deg)', 'rotate(4deg)', 'rotate(-5deg)'],
     // Fixed tilts of the papers and of the tags.
-    sheetTitle: 'rotate(-0.6deg)',
     papers: ['rotate(0.8deg)', 'rotate(-1deg)', 'rotate(1.2deg)', 'rotate(-1.4deg)', 'rotate(0.6deg)'],
     tags: ['rotate(-2deg)', 'rotate(-1.5deg)', 'rotate(-0.5deg)', 'rotate(1deg)', 'rotate(1.5deg)', 'rotate(2deg)'],
   },
@@ -339,7 +344,7 @@ export const theme = {
     coverModalWidth: '180px', // cover in the book preview and on its page
     coverTextPadding: '14px 12px 14px 20px', // title on a fake cover
     bookGridColumnMin: '140px', // narrowest column of the book grid
-    modalMaxWidth: '640px', // book preview
+    modalMaxWidth: '640px', // confirmations
     gridTitleLines: 2, // lines of a title in the book grid before it is cut
     coverAspectRatio: '2 / 3', // every cover, real or fake
     controlHeight: '42px', // text fields and menus
@@ -377,6 +382,7 @@ export const theme = {
     focusOffset: '2px',
     iconStroke: 1.5, // thin line of the icons
     // Notebook: a dense collage, where each paper overlaps the previous one.
+    stickerRowMinHeight: '36px', // tags not glued on the page
     pieceMinWidth: 150, // narrowest paper or picture, in pixels
     cornerSize: '20px', // resize corner of a paper
     dragScrollEdge: 60, // edge that scrolls the page during a drag, in pixels
@@ -387,9 +393,6 @@ export const theme = {
     paperPadding: '18px 20px 24px',
     ruledPadding: '18px 20px 24px 42px',
     kraftPadding: '20px 28px',
-    sheetTitlePadding: '10px 16px',
-    doubleRuleWidth: '1.5px',
-    doubleRuleGap: '3px',
     tapeWidth: '74px',
     tapeHeight: '20px',
     ribbonHeight: '16px',
@@ -397,8 +400,8 @@ export const theme = {
     tapeTop: '-10px',
     tapeLefts: ['40%', '12px', '68%'],
     stampBorderWidth: '3px',
-    stampRight: '6px',
-    stampTop: '-10px',
+    stampRight: '20px',
+    stampTop: '14px',
     stampPadding: '4px 14px',
     tagPadding: '6px 14px',
     tagLabelPadding: '6px 14px 6px 22px',

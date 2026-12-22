@@ -1,30 +1,28 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import styled from 'styled-components'
+import { bookPath } from '../app/routes'
 import { Bookcase } from '../components/Bookcase'
-import { BookPreviewModal } from '../components/BookPreviewModal'
 import { Icon } from '../components/Icon'
 import { IconButton } from '../components/IconButton'
 import { PageTitle } from '../components/PageTitle'
 import { yearShelves } from '../domain/home'
 import { useBooks } from '../hooks/useBooks'
-import { useTagCategories, useTags } from '../hooks/useTags'
 
 // HomePage
 // Inputs: none.
 // Output: the home page (#/), the first one shown: the user's library for
 // one year, as a bookcase holding the books finished that year. It opens
 // on the current year; the arrows go through the years with books. A click
-// on a book opens its preview.
-// Effects: database (live reads; the preview saves its own changes).
+// on a book opens its page.
+// Effects: database (live reads); navigation to the book page.
 export function HomePage() {
   const books = useBooks()
-  const tags = useTags()
-  const categories = useTagCategories()
+  const navigate = useNavigate()
   const [currentYear] = useState(() => new Date().getFullYear())
   const [chosenYear, setChosenYear] = useState(currentYear)
-  const [openBookId, setOpenBookId] = useState<string | null>(null)
 
-  if (!books || !tags || !categories) {
+  if (!books) {
     return <Muted role="status">Chargement…</Muted>
   }
 
@@ -35,7 +33,6 @@ export function HomePage() {
   const shelf = shelves[index]
   const before = shelves[index - 1]
   const after = shelves[index + 1]
-  const openBook = books.find((b) => b.id === openBookId)
 
   return (
     <Page>
@@ -67,14 +64,10 @@ export function HomePage() {
           key={shelf.year}
           books={shelf.books}
           label={`Livres lus en ${shelf.year}`}
-          onOpen={(book) => setOpenBookId(book.id)}
+          onOpen={(book) => void navigate(bookPath(book.id))}
         />
       )}
       {shelf?.books.length === 0 && <Muted>Aucun livre terminé en {shelf.year} pour l’instant.</Muted>}
-
-      {openBook && (
-        <BookPreviewModal book={openBook} tags={tags} categories={categories} onClose={() => setOpenBookId(null)} />
-      )}
     </Page>
   )
 }

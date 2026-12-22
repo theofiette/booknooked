@@ -7,17 +7,18 @@ import {
   addQuote,
   BUILT_IN_SECTION_TITLES,
   orderedSections,
+  removeBuiltInSection,
   removeCustomSection,
   removeQuote,
+  restoreBuiltInSection,
   setImageCaption,
   updateCustomSection,
   updateQuote,
-  type BuiltInSection,
   type SheetSection,
 } from '../domain/readingSheet'
 import { setLook, stickerKey } from '../domain/sheetLayout'
 import { tagAppearance } from '../domain/tagAppearance'
-import type { Book, ReadingSheet, Tag, TagCategory } from '../domain/types'
+import type { Book, BuiltInSection, PaperKind, ReadingSheet, Tag, TagCategory } from '../domain/types'
 import { useImages } from '../hooks/useImages'
 import { preparePicture, UnreadablePictureError } from '../services/pictures'
 import { AutoSaveTextArea } from './AutoSaveTextArea'
@@ -30,14 +31,14 @@ import { TextArea } from './Field'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
 import { NameForm } from './NameForm'
-import { NotebookPaper, PaperHeading, type PaperKind } from './Notebook'
+import { NotebookPaper, PaperHeading } from './Notebook'
+import { PaperChoice } from './PaperChoice'
 import { SheetBoard, type BoardPiece } from './SheetBoard'
 import { TagChip } from './TagChip'
 
-/** Paper of each built-in section; the user's own ones are pastel. */
+/** Usual paper of each built-in section; the user's own ones are plain and pastel. */
 const SECTION_PAPERS: Readonly<Record<BuiltInSection, PaperKind>> = {
   review: 'ruled',
-  summary: 'grid',
   quotes: 'kraft',
 }
 
@@ -56,9 +57,10 @@ type OpenPanel = 'section' | 'tags' | null
 // called with a French message when a save fails.
 // Output: buttons that add a section, a picture or tags, then the page of
 // the notebook (see SheetBoard), where everything is moved freely:
-// - the papers: « Avis », « Résumé », « Citations » and the user's own
-//   sections, which she can rename and delete. Texts save by themselves;
-//   the color of each paper can be chosen;
+// - the papers: « Avis », « Citations » and the user's own sections, which
+//   she can rename. All can be deleted; « + Section » also puts back
+//   « Avis » and « Citations ». Texts save by themselves; the paper and
+//   its color can be chosen;
 // - the pictures, with an optional caption;
 // - the book's tags, as stickers.
 // A click on what holds a paper or a picture (tape, ribbon, pin) changes
@@ -80,7 +82,7 @@ export function ReadingSheetEditor({
   const fileInput = useRef<HTMLInputElement>(null)
   const [panel, setPanel] = useState<OpenPanel>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
-  const [coloring, setColoring] = useState<string | null>(null)
+  const [choosing, setChoosing] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   // Last piece added: the page scrolls to it.
   const [added, setAdded] = useState<string | null>(null)
@@ -181,12 +183,11 @@ export function ReadingSheetEditor({
         />
       )
     }
-    const field = section.key
     return (
       <AutoSaveTextArea
-        label={BUILT_IN_SECTION_TITLES[field]}
-        value={sheet[field]}
-        onSave={(text) => edit((s) => ({ ...s, [field]: text }))}
+        label={BUILT_IN_SECTION_TITLES.review}
+        value={sheet.review}
+        onSave={(text) => edit((s) => ({ ...s, review: text }))}
       />
     )
   }
@@ -195,17 +196,19 @@ export function ReadingSheetEditor({
     const key = section.kind === 'builtIn' ? section.key : section.section.id
     const title = section.kind === 'builtIn' ? BUILT_IN_SECTION_TITLES[section.key] : section.section.title
     const color = sheet.looks?.[key]?.color
+    const usual: PaperKind = section.kind === 'builtIn' ? SECTION_PAPERS[section.key] : 'tint'
+    const paper = sheet.looks?.[key]?.paper ?? usual
     return {
       key,
       kind: 'paper',
       label: title,
-      render: (moveButton) => (
+      content: (
         <>
           {renderFastening(key, position)}
           <NotebookPaper
-            kind={section.kind === 'builtIn' ? SECTION_PAPERS[section.key] : 'tint'}
+            kind={paper}
             color={color}
-            tint={customIds.indexOf(key)}
+            tint={section.kind === 'custom' ? customIds.indexOf(key) : undefined}
           >
             {renaming === key ? (
               <NameForm
@@ -223,52 +226,51 @@ export function ReadingSheetEditor({
               <Heading>
                 <PaperHeading>{title}</PaperHeading>
                 <PieceButtons>
-                  {moveButton}
                   <IconButton
                     type="button"
-                    aria-label={`Changer la couleur du papier ${title}`}
-                    title="Couleur du papier"
-                    aria-expanded={coloring === key}
-                    onClick={() => setColoring(coloring === key ? null : key)}
+                    aria-label={`Changer le papier de ${title}`}
+                    title="Papier"
+                    aria-expanded={choosing === key}
+                    onClick={() => setChoosing(choosing === key ? null : key)}
                   >
                     <Icon name="color" />
                   </IconButton>
                   {section.kind === 'custom' && (
-                    <>
-                      <IconButton
-                        type="button"
-                        aria-label={`Renommer la section ${title}`}
-                        title="Renommer"
-                        onClick={() => setRenaming(key)}
-                      >
-                        <Icon name="edit" />
-                      </IconButton>
-                      <IconButton
-                        type="button"
-                        aria-label={`Supprimer la section ${title}`}
-                        title="Supprimer"
-                        onClick={() =>
-                          ask(`Supprimer la section « ${title} » et son texte ?`, () =>
-                            edit((s) => removeCustomSection(s, key)),
-                          )
-                        }
-                      >
-                        <Icon name="remove" />
-                      </IconButton>
-                    </>
+                    <IconButton
+                      type="button"
+                      aria-label={`Renommer la section ${title}`}
+                      title="Renommer"
+                      onClick={() => setRenaming(key)}
+                    >
+                      <Icon name="edit" />
+                    </IconButton>
                   )}
+                  <IconButton
+                    type="button"
+                    aria-label={`Supprimer la section ${title}`}
+                    title="Supprimer"
+                    onClick={() =>
+                      ask(`Supprimer la section « ${title} » et son texte ?`, () =>
+                        edit((s) =>
+                          section.kind === 'builtIn' ? removeBuiltInSection(s, section.key) : removeCustomSection(s, key),
+                        ),
+                      )
+                    }
+                  >
+                    <Icon name="remove" />
+                  </IconButton>
                 </PieceButtons>
               </Heading>
             )}
-            {coloring === key && (
-              <ColorSwatches
-                colors={theme.paper.colors}
-                chosen={color}
-                onChoose={(chosen) => {
-                  setColoring(null)
-                  edit((s) => setLook(s, key, { color: chosen }))
-                }}
-              />
+            {choosing === key && (
+              <Choices>
+                <PaperChoice chosen={paper} onChoose={(kind) => edit((s) => setLook(s, key, { paper: kind }))} />
+                <ColorSwatches
+                  colors={theme.paper.colors}
+                  chosen={color}
+                  onChoose={(chosen) => edit((s) => setLook(s, key, { color: chosen }))}
+                />
+              </Choices>
             )}
             {renderText(section)}
           </NotebookPaper>
@@ -283,7 +285,7 @@ export function ReadingSheetEditor({
       key: image.id,
       kind: 'picture',
       label,
-      render: (moveButton) => (
+      content: (
         <>
           {renderFastening(image.id, index)}
           <Photo>
@@ -302,7 +304,6 @@ export function ReadingSheetEditor({
                 }}
               />
               <PieceButtons>
-                {moveButton}
                 <IconButton
                   type="button"
                   aria-label={`Supprimer ${label}`}
@@ -334,11 +335,10 @@ export function ReadingSheetEditor({
         key: stickerKey(tag.id),
         kind: 'sticker',
         label: `le tag ${tag.name}`,
-        render: (moveButton) => (
+        content: (
           <Sticker>
             <TagChip name={tag.name} appearance={tagAppearance(tag, categories)} />
             <StickerButtons>
-              {moveButton}
               <IconButton
                 type="button"
                 aria-label={`Retirer le tag ${tag.name} de ce livre`}
@@ -400,6 +400,21 @@ export function ReadingSheetEditor({
             }}
             onCancel={() => setPanel(null)}
           />
+          <RemovedSections>
+            {sheet.removedSections?.map((key) => (
+              <TextButton
+                key={key}
+                type="button"
+                onClick={() => {
+                  setPanel(null)
+                  setAdded(key)
+                  edit((s) => restoreBuiltInSection(s, key))
+                }}
+              >
+                Remettre « {BUILT_IN_SECTION_TITLES[key]} »
+              </TextButton>
+            ))}
+          </RemovedSections>
         </PanelSpace>
       )}
       {panel === 'tags' && (
@@ -510,7 +525,21 @@ const Toolbar = styled.div`
 `
 
 const PanelSpace = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing.sm};
   margin-bottom: ${({ theme }) => theme.spacing.lg};
+`
+
+const RemovedSections = styled.div`
+  display: flex;
+  gap: ${({ theme }) => theme.spacing.md};
+`
+
+const Choices = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing.sm};
 `
 
 const Photo = styled.div`
@@ -555,8 +584,9 @@ const PieceButtons = styled.span`
   opacity: 0;
   pointer-events: none;
 
-  section:hover > * &,
-  section:focus-within > * & {
+  [data-piece]:hover > * &,
+  [data-piece]:focus-visible > * &,
+  [data-piece]:has(:focus-visible) > * & {
     opacity: 1;
     pointer-events: auto;
   }
