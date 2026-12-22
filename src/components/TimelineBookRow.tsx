@@ -10,7 +10,7 @@ import { Icon } from './Icon'
 /** What a timeline row shows besides the book itself. */
 interface RowOptions {
   place?: number // 1-based place in the timeline; absent for a wanted book
-  onOpen: (book: Book) => void // click on the title: open the preview
+  onOpen: (book: Book) => void // click on the title: open the book page
   onStart?: (book: Book) => void // « Commencer »; absent for a wanted book
 }
 
@@ -69,7 +69,7 @@ export function DraggedBook({ book }: { book: Book }) {
 // Inputs: the row options; handleRef and handleProps, given by dnd-kit to
 // turn the grip into the drag handle (absent on the dragged copy).
 // Output: the grip, the place number, the cover, the title (a button that
-// opens the preview), the authors and, in the timeline, « Commencer ».
+// opens the book page), the authors and, in the timeline, « Commencer ».
 // Effects: none besides calling the callbacks.
 function TimelineRowContent({
   book,

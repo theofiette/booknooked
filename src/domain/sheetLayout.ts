@@ -71,8 +71,21 @@ export function setPlaces(sheet: ReadingSheet, places: Readonly<Record<string, P
 }
 
 /**
+ * Takes a piece off the page, without deleting it.
+ * In: the sheet and the piece key. Out: a new sheet where it has no place;
+ * its look stays. Effects: none.
+ */
+export function removePlace(sheet: ReadingSheet, key: string): ReadingSheet {
+  if (!sheet.places) {
+    return sheet
+  }
+  return { ...sheet, places: Object.fromEntries(Object.entries(sheet.places).filter(([k]) => k !== key)) }
+}
+
+/**
  * Changes the look of a piece.
- * In: the sheet, the piece key and what changes (its color or fastener).
+ * In: the sheet, the piece key and what changes (its color,
+ * paper or fastener).
  * Out: a new sheet. Effects: none.
  */
 export function setLook(sheet: ReadingSheet, key: string, look: PieceLook): ReadingSheet {
@@ -84,10 +97,7 @@ export function setLook(sheet: ReadingSheet, key: string, look: PieceLook): Read
  * In: the sheet and the piece key. Out: a new sheet. Effects: none.
  */
 export function forgetPiece(sheet: ReadingSheet, key: string): ReadingSheet {
-  const copy = { ...sheet }
-  if (sheet.places) {
-    copy.places = Object.fromEntries(Object.entries(sheet.places).filter(([k]) => k !== key))
-  }
+  const copy = { ...removePlace(sheet, key) }
   if (sheet.looks) {
     copy.looks = Object.fromEntries(Object.entries(sheet.looks).filter(([k]) => k !== key))
   }

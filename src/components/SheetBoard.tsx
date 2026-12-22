@@ -1,19 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import styled, { css, useTheme } from 'styled-components'
-import { keepOnPage, resizePlace, setPlaces, topLevel } from '../domain/sheetLayout'
+import { keepOnPage, removePlace, resizePlace, setPlaces, topLevel } from '../domain/sheetLayout'
 import type { PiecePlace, ReadingSheet } from '../domain/types'
 import { pickAt, stableIndex } from '../domain/variety'
-import { Icon } from './Icon'
-import { IconButton } from './IconButton'
 
 /** Something glued on the page. */
 export interface BoardPiece {
   key: string // see domain/sheetLayout.ts
   kind: 'paper' | 'picture' | 'sticker'
-  label: string // its French name, for the move and resize buttons
-  // Its content. In: the button that moves the piece with the keyboard, to
-  // put next to its title. Out: the elements. Effects: none.
-  render: (moveButton: ReactNode) => ReactNode
+  label: string // its French name, for screen readers and the resize button
+  content: ReactNode
 }
 
 /** Places shown before the database answers. */
@@ -32,6 +28,7 @@ interface Gesture {
   grabY: number // or to its bottom right corner (resize)
   width: number // of the piece, in pixels
   places: Record<string, PiecePlace> | null // null until it really moves
+  offPage: boolean // a sticker held above the page: dropped there, it goes back to the row
 }
 
 type Places = Readonly<Record<string, PiecePlace>>
@@ -49,9 +46,10 @@ const KEY_STEP = 10
 // or resized.
 // Output: the free page of the notebook. A piece is dragged by any part
 // that is not a text or a button, and resized by its bottom right corner;
-// the arrow keys do the same on the ✥ button and on the corner. Papers not
+// the arrow keys do the same on the piece itself and on the corner. Papers not
 // placed yet follow each other down the page; stickers not placed yet wait
-// in a row above it. The piece last touched is on top.
+// in a row above it, and go back there when they are dropped above the
+// page. The piece last touched is on top.
 // Effects: listens to the pointer during a drag, and scrolls to follow it;
 // calls onSave.
 export function SheetBoard({
@@ -71,7 +69,7 @@ export function SheetBoard({
   const [draft, setDraft] = useState<Draft | null>(null)
   const [gesture, setGesture] = useState<Gesture | null>(null)
   // The sticker moved with the keyboard: leaving the waiting row recreates
-  // its elements, so its button must take the focus again.
+  // its elements, so it must take the focus again.
   const refocus = useRef<string | null>(null)
 
   const saved: Places = sheet.places ?? {}
@@ -134,6 +132,20 @@ export function SheetBoard({
     onSave((current) => setPlaces(current, changed))
   }
 
+  // isSticker
+  // In: a piece key. Out: true for a tag sticker. Effects: none.
+  function isSticker(key: string): boolean {
+    return pieces.some((p) => p.key === key && p.kind === 'sticker')
+  }
+
+  // unstick
+  // In: the key of a sticker. Out: nothing. Effects: puts it back in the
+  // waiting row at once, and saves.
+  function unstick(key: string) {
+    setDraft({ sheet, places: Object.fromEntries(Object.entries(places).filter(([k]) => k !== key)) })
+    onSave((current) => removePlace(current, key))
+  }
+
   // startGesture
   // In: the press, the piece and what it does. Out: nothing.
   // Effects: starts following the pointer.
@@ -159,6 +171,7 @@ export function SheetBoard({
       grabY: event.clientY - top - (corner ? height : 0),
       width,
       places: null,
+      offPage: false,
     })
   }
 
@@ -178,7 +191,11 @@ export function SheetBoard({
       const x = event.clientX - page.left - gesture.grabX
       const y = event.clientY - page.top - gesture.grabY
       if (gesture.action === 'move') {
-        setGesture({ ...gesture, places: moved(gesture.key, x, y, gesture.width, from) })
+        const next = moved(gesture.key, x, y, gesture.width, from)
+        const place = next[gesture.key]
+        const offPage = isSticker(gesture.key) && event.clientY < page.top
+        // Above the page, the sticker still follows the pointer.
+        setGesture({ ...gesture, offPage, places: offPage && place ? { ...next, [gesture.key]: { ...place, y } } : next })
       } else {
         const place = from[gesture.key]
         const left = (place?.x ?? 0) * page.width
@@ -187,7 +204,9 @@ export function SheetBoard({
       scrollNear(board.current, event.clientY, theme.layout.dragScrollEdge)
     }
     const drop = () => {
-      if (gesture.places) {
+      if (gesture.places && gesture.offPage) {
+        unstick(gesture.key)
+      } else if (gesture.places) {
         save(gesture.places)
       }
       setGesture(null)
@@ -204,8 +223,9 @@ export function SheetBoard({
   })
 
   // handleKey
-  // In: the key press, the piece and what its button does. Out: nothing.
-  // Effects: on an arrow, moves or resizes the piece by a step and saves.
+  // In: the key press, the piece and what the arrows do. Out: nothing.
+  // Effects: on an arrow, moves or resizes the piece by a step and saves;
+  // a sticker moved up from the top of the page goes back to the row.
   function handleKey(event: KeyboardEvent, piece: BoardPiece, action: Gesture['action']) {
     const steps: Partial<Record<string, readonly [number, number]>> = {
       ArrowLeft: [-KEY_STEP, 0],
@@ -227,6 +247,13 @@ export function SheetBoard({
     }
     const pageWidth = board.current?.clientWidth ?? 1
     const place = from[piece.key]
+    if (piece.kind === 'sticker' && step[1] < 0 && (!place || place.y === 0)) {
+      if (place) {
+        refocus.current = piece.key
+        unstick(piece.key)
+      }
+      return
+    }
     if (!place) {
       refocus.current = piece.key
     }
@@ -235,7 +262,7 @@ export function SheetBoard({
 
   useEffect(() => {
     if (refocus.current) {
-      elements.current.get(refocus.current)?.querySelector<HTMLElement>('[data-move]')?.focus()
+      elements.current.get(refocus.current)?.focus()
       refocus.current = null
     }
   }, [places])
@@ -268,17 +295,6 @@ export function SheetBoard({
           gridRow: rank + 2, // the first row holds every placed piece
           width: piece.kind === 'sticker' ? undefined : pickAt(theme.layout.paperWidths, rank),
         }
-    const moveButton = (
-      <IconButton
-        type="button"
-        data-move
-        aria-label={`Déplacer ${piece.label} (flèches du clavier)`}
-        title="Déplacer"
-        onKeyDown={(e) => handleKey(e, piece, 'move')}
-      >
-        <Icon name="move" />
-      </IconButton>
-    )
     return (
       <Piece
         key={piece.key}
@@ -290,19 +306,26 @@ export function SheetBoard({
           }
         }}
         aria-label={piece.label}
+        data-piece
+        tabIndex={0}
         style={style}
         $placed={place !== undefined}
         $right={rank % 2 === 1}
         $sticker={piece.kind === 'sticker'}
         $tilt={piece.kind === 'paper' ? rank : stableIndex(piece.key, theme.transforms.papers.length)}
         $dragged={gesture?.key === piece.key && gesture.places !== null}
+        onKeyDown={(e) => {
+          if (e.target === e.currentTarget) {
+            handleKey(e, piece, 'move')
+          }
+        }}
         onPointerDown={(e) => {
           if (!isControl(e.target)) {
             startGesture(e, piece.key, 'move')
           }
         }}
       >
-        {piece.render(moveButton)}
+        {piece.content}
         {piece.kind !== 'sticker' && (
           <Corner
             type="button"
@@ -321,7 +344,10 @@ export function SheetBoard({
 
   return (
     <>
-      {waiting.length > 0 && <WaitingRow>{waiting.map((piece) => renderPiece(piece, 0))}</WaitingRow>}
+      {/* Kept while every sticker is on the page: it is where they come back. */}
+      {waiting.length + glued.length > 0 && (
+        <WaitingRow $over={gesture?.offPage === true}>{waiting.map((piece) => renderPiece(piece, 0))}</WaitingRow>
+      )}
       <Board ref={board}>
         {papers.map(renderPiece)}
         {glued.map((piece) => renderPiece(piece, 0))}
@@ -332,15 +358,11 @@ export function SheetBoard({
 
 /**
  * Tells whether a press is meant for a control rather than for the paper.
- * In: the element pressed. Out: true for a text field, a button, a link…,
- * except the button that moves the piece. Effects: none.
+ * In: the element pressed. Out: true for a text field, a button, a link….
+ * Effects: none.
  */
 function isControl(target: EventTarget): boolean {
-  if (!(target instanceof Element)) {
-    return false
-  }
-  const control = target.closest('textarea, input, button, a, select')
-  return control !== null && !control.hasAttribute('data-move')
+  return target instanceof Element && target.closest('textarea, input, button, a, select') !== null
 }
 
 /**
@@ -372,11 +394,14 @@ const Board = styled.div`
   align-items: start;
 `
 
-const WaitingRow = styled.div`
+const WaitingRow = styled.div<{ $over: boolean }>`
   display: flex;
   flex-wrap: wrap;
   gap: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
+  min-height: ${({ theme }) => theme.layout.stickerRowMinHeight};
   margin-bottom: ${({ theme }) => theme.spacing.lg};
+  border-radius: ${({ theme }) => theme.radii.control};
+  background: ${({ theme, $over }) => ($over ? theme.surface.dropZone : 'none')};
 `
 
 const Corner = styled.button`
@@ -429,7 +454,8 @@ const Piece = styled.section<{
   }
 
   /* The paper being written on comes to the front. */
-  &:focus-within {
+  &:focus-visible,
+  &:has(:focus-visible) {
     z-index: ${({ theme }) => theme.layout.frontLevel} !important;
   }
 `

@@ -27,7 +27,7 @@ function coverWidth(theme: AppTheme, size: CoverSize): string {
 // BookCover
 // Inputs: url, the cover address (may be missing); title, used as the
 // image's alternative text; size, 'band' (horizontal timeline), 'thumb' (search results), 'preview'
-// (form), 'modal' (book preview) or 'fill' (book grid, full width).
+// (form), 'modal' (book page) or 'fill' (book grid, full width).
 // Output: the cover seen as a book lying flat (shaded spine on the left,
 // shadow), always with the same proportions (cropped if needed). Without
 // an address: a washed color, always the same for a given title, with the

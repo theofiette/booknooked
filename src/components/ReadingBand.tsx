@@ -163,7 +163,7 @@ export function ReadingBand({
 // Output: a strip of paper as long as the reading, with the cover, title
 // and dates of the book. Only a planned book (« TBR ») can be dragged:
 // moving a real date by accident would falsify the past. With the
-// keyboard, the dates are changed in the book preview.
+// keyboard, the dates are changed in the book page.
 // Effects: none besides calling onOpen.
 function BandBook({ span, firstDay, onOpen }: { span: PlacedSpan; firstDay: number; onOpen: (book: Book) => void }) {
   const theme = useTheme()

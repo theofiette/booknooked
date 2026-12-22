@@ -6,13 +6,17 @@ import { isDay } from '../domain/readingDates'
 import { isValidRating } from '../domain/rating'
 import { isBookStatus } from '../domain/status'
 import {
+  BUILT_IN_SECTIONS,
   FASTENERS,
+  PAPER_KINDS,
   SCHEMA_VERSION,
   TAG_SHAPES,
   type BackupFile,
   type Book,
+  type BuiltInSection,
   type CustomSection,
   type Fastener,
+  type PaperKind,
   type PieceLook,
   type PiecePlace,
   type Quote,
@@ -196,7 +200,8 @@ function isReadingSheet(value: unknown): value is ReadingSheet {
     isOptional(value.images, (images): images is SheetImage[] => isListOf(images, isSheetImage)) &&
     isOptional(value.places, (places): places is Record<string, PiecePlace> => isRecordOf(places, isPiecePlace)) &&
     isOptional(value.looks, (looks): looks is Record<string, PieceLook> => isRecordOf(looks, isPieceLook)) &&
-    isOptional(value.sectionOrder, (order): order is string[] => isListOf(order, isString))
+    isOptional(value.sectionOrder, (order): order is string[] => isListOf(order, isString)) &&
+    isOptional(value.removedSections, (keys): keys is BuiltInSection[] => isListOf(keys, isBuiltIn))
   )
 }
 
@@ -232,8 +237,14 @@ function isPieceLook(value: unknown): value is PieceLook {
   return (
     isRecord(value) &&
     isOptional(value.color, isString) &&
+    isOptional(value.paper, (p): p is PaperKind => PAPER_KINDS.some((known) => known === p)) &&
     isOptional(value.fastener, (f): f is Fastener => FASTENERS.some((known) => known === f))
   )
+}
+
+/** Checks a built-in section. In: any value. Out: true if known. Effects: none. */
+function isBuiltIn(value: unknown): value is BuiltInSection {
+  return BUILT_IN_SECTIONS.some((key) => key === value)
 }
 
 /** Checks a stored picture. In: any value. Out: true if valid. Effects: none. */
