@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { createBook } from './book'
-import { moveBook, moveId, newestFirst, timelineColumns, zoneOf } from './timeline'
+import { moveBook, moveId, positionUpdates, timelineColumns, zoneOf } from './timeline'
 import type { Book, BookStatus } from './types'
 
-function book(id: string, status: BookStatus, createdAt: string, queuePosition?: number): Book {
+function book(id: string, status: BookStatus, createdAt: string, position?: number): Book {
   const b = createBook({ title: id, authors: [], status }, id, createdAt)
-  return queuePosition === undefined ? b : { ...b, queuePosition }
+  if (position === undefined) {
+    return b
+  }
+  return status === 'voulu' ? { ...b, wantedPosition: position } : { ...b, queuePosition: position }
 }
 
 const library = [
@@ -29,12 +32,6 @@ describe('timelineColumns', () => {
 
   it('gives two empty lists for an empty library', () => {
     expect(timelineColumns([])).toEqual({ queue: [], wanted: [] })
-  })
-})
-
-describe('newestFirst', () => {
-  it('lists wanted and queued books, most recent first', () => {
-    expect(newestFirst(library)).toEqual(['w-new', 'q0', 'q1', 'w-old'])
   })
 })
 
@@ -69,23 +66,48 @@ describe('moveId', () => {
   })
 })
 
+describe('timelineColumns with wanted positions', () => {
+  it('orders wanted books by position, those without one after, newest first', () => {
+    const books = [
+      book('old', 'voulu', '2026-01-01'),
+      book('second', 'voulu', '2026-01-02', 1),
+      book('new', 'voulu', '2026-01-03'),
+      book('first', 'voulu', '2026-01-04', 0),
+    ]
+    expect(timelineColumns(books).wanted).toEqual(['first', 'second', 'new', 'old'])
+  })
+})
+
 describe('moveBook', () => {
   const columns = timelineColumns(library)
-  const order = newestFirst(library)
 
   it('brings a wanted book into the queue at the index', () => {
-    expect(moveBook(columns, 'w-old', 'queue', 1, order)).toEqual({ queue: ['q0', 'w-old', 'q1'], wanted: ['w-new'] })
+    expect(moveBook(columns, 'w-old', 'queue', 1)).toEqual({ queue: ['q0', 'w-old', 'q1'], wanted: ['w-new'] })
   })
 
   it('reorders the queue', () => {
-    expect(moveBook(columns, 'q0', 'queue', 1, order)).toEqual({ queue: ['q1', 'q0'], wanted: ['w-new', 'w-old'] })
+    expect(moveBook(columns, 'q0', 'queue', 1)).toEqual({ queue: ['q1', 'q0'], wanted: ['w-new', 'w-old'] })
   })
 
-  it('sends a queued book back to its own place among the wanted books', () => {
-    expect(moveBook(columns, 'q1', 'wanted', 0, order)).toEqual({ queue: ['q0'], wanted: ['w-new', 'q1', 'w-old'] })
+  it('sends a queued book to the wanted list at the index', () => {
+    expect(moveBook(columns, 'q1', 'wanted', 1)).toEqual({ queue: ['q0'], wanted: ['w-new', 'q1', 'w-old'] })
   })
 
-  it('keeps the wanted order fixed whatever the drop index', () => {
-    expect(moveBook(columns, 'w-old', 'wanted', 0, order)).toEqual(columns)
+  it('reorders the wanted list', () => {
+    expect(moveBook(columns, 'w-old', 'wanted', 0)).toEqual({ queue: ['q0', 'q1'], wanted: ['w-old', 'w-new'] })
+  })
+})
+
+describe('positionUpdates', () => {
+  it('gives only the positions that change', () => {
+    const saved: Record<string, number | undefined> = { a: 0, b: 2, c: undefined }
+    expect(positionUpdates(['a', 'b', 'c'], (id) => saved[id])).toEqual([
+      { id: 'b', position: 1 },
+      { id: 'c', position: 2 },
+    ])
+  })
+
+  it('changes nothing when positions are already 0, 1, 2', () => {
+    expect(positionUpdates(['a', 'b', 'c'], (id) => ['a', 'b', 'c'].indexOf(id))).toEqual([])
   })
 })

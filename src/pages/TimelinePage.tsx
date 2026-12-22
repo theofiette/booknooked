@@ -19,8 +19,8 @@ import styled from 'styled-components'
 import { BookPreviewModal } from '../components/BookPreviewModal'
 import { PageTitle } from '../components/PageTitle'
 import { DraggedTimelineRow, SortableTimelineRow } from '../components/TimelineBookRow'
-import { placeInQueue, updateBook } from '../db/books'
-import { moveBook, moveId, newestFirst, timelineColumns, zoneOf, type TimelineColumns, type TimelineZone } from '../domain/timeline'
+import { placeInTimeline, updateBook } from '../db/books'
+import { moveBook, moveId, timelineColumns, zoneOf, type TimelineColumns, type TimelineZone } from '../domain/timeline'
 import type { Book } from '../domain/types'
 import { useBooks } from '../hooks/useBooks'
 import { useTagCategories, useTags } from '../hooks/useTags'
@@ -36,10 +36,11 @@ interface PendingColumns {
 // TimelinePage
 // Inputs: none.
 // Output: the reading timeline page (#/chronologie): « À lire », the
-// books to read in planned order, then « Voulus », the wanted books
-// (most recent first). A book is dragged by its grip: inside « À lire »
-// to change the order, from « Voulus » into « À lire » to plan it (it
-// becomes « a_lire » at that place), and back to « Voulus » to unplan it.
+// books to read in planned order, then « Voulus », the wanted books in
+// the order chosen by the user. A book is dragged by its grip: inside a
+// list to change its order, from « Voulus » into « À lire » to plan it
+// (it becomes « a_lire » at that place), and back to « Voulus » to
+// unplan it (it becomes « voulu » at that place).
 // « Commencer » sets a planned book to « en_cours », which removes it.
 // A click on a title opens the book preview.
 // Effects: database (live reads; saves each drop and « Commencer »).
@@ -117,7 +118,7 @@ export function TimelinePage() {
       const below = dragged !== null && dragged.top > over.rect.top + over.rect.height / 2
       index = overIndex + (below ? 1 : 0)
     }
-    setPending({ books: loadedBooks, columns: moveBook(columns, id, to, index, newestFirst(loadedBooks)) })
+    setPending({ books: loadedBooks, columns: moveBook(columns, id, to, index) })
   }
 
   // handleDragEnd
@@ -133,10 +134,10 @@ export function TimelinePage() {
       return
     }
     let final = columns
-    if (zone === 'queue' && zoneOfTarget(columns, over.id) === 'queue') {
-      const overIndex = columns.queue.indexOf(String(over.id))
-      const target = overIndex >= 0 ? overIndex : columns.queue.length - 1
-      final = { ...columns, queue: moveId(columns.queue, id, target) }
+    if (zoneOfTarget(columns, over.id) === zone) {
+      const overIndex = columns[zone].indexOf(String(over.id))
+      const target = overIndex >= 0 ? overIndex : columns[zone].length - 1
+      final = { ...columns, [zone]: moveId(columns[zone], id, target) }
     }
     setPending({ books: loadedBooks, columns: final })
     void persist(id, zone, final)
@@ -148,15 +149,9 @@ export function TimelinePage() {
   // book actually changed list or place; shows an error if the save fails.
   async function persist(id: string, zone: TimelineZone, final: TimelineColumns) {
     try {
-      if (zone === 'queue') {
-        const index = final.queue.indexOf(id)
-        if (saved.queue.indexOf(id) !== index) {
-          await placeInQueue(id, index)
-        } else {
-          setPending(null)
-        }
-      } else if (saved.queue.includes(id)) {
-        await updateBook(id, { status: 'voulu' })
+      const index = final[zone].indexOf(id)
+      if (saved[zone].indexOf(id) !== index) {
+        await placeInTimeline(id, zone, index)
       } else {
         setPending(null)
       }

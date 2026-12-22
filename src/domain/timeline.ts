@@ -1,50 +1,75 @@
 // Logic of the reading timeline page (project file, screen 6): the
-// ordered list of books to read (« a_lire ») above the wanted books
-// (« voulu »), and the moves between them while dragging.
+// ordered list of books to read (« a_lire ») above the ordered list of
+// wanted books (« voulu »), and the moves between them while dragging.
 // Pure functions: no dependency on React or on the database.
 
-import { compareQueueOrder } from './queue'
-import type { Book } from './types'
+import type { Book, BookStatus } from './types'
 
 /** The two lists of the timeline page. */
 export type TimelineZone = 'queue' | 'wanted'
 
+/** Status of the books of each list. */
+export const ZONE_STATUS: Readonly<Record<TimelineZone, BookStatus>> = {
+  queue: 'a_lire',
+  wanted: 'voulu',
+}
+
 /** Book ids shown in each list, in display order. */
 export interface TimelineColumns {
   queue: string[] // books to read, in planned reading order
-  wanted: string[] // wanted books, most recently added first
+  wanted: string[] // wanted books, in the order chosen by the user
+}
+
+/**
+ * Orders two queued books by position, then by creation date.
+ * In: two books. Out: a negative, zero or positive number. Effects: none.
+ */
+export function compareQueueOrder(a: Book, b: Book): number {
+  const pa = a.queuePosition ?? Number.POSITIVE_INFINITY
+  const pb = b.queuePosition ?? Number.POSITIVE_INFINITY
+  if (pa !== pb) {
+    return pa < pb ? -1 : 1
+  }
+  return a.createdAt.localeCompare(b.createdAt)
+}
+
+/**
+ * Orders two wanted books: by wantedPosition, books without one after
+ * (books saved before the wanted list could be ordered), most recently
+ * added first.
+ * In: two books. Out: a negative, zero or positive number. Effects: none.
+ */
+export function compareWantedOrder(a: Book, b: Book): number {
+  const pa = a.wantedPosition ?? Number.POSITIVE_INFINITY
+  const pb = b.wantedPosition ?? Number.POSITIVE_INFINITY
+  if (pa !== pb) {
+    return pa < pb ? -1 : 1
+  }
+  return b.createdAt.localeCompare(a.createdAt)
+}
+
+/**
+ * Sorts the books of one list in display order.
+ * In: any books and the list. Out: the books of that list's status, in
+ * order. Effects: none.
+ */
+export function zoneBooks(books: readonly Book[], zone: TimelineZone): Book[] {
+  return books
+    .filter((b) => b.status === ZONE_STATUS[zone])
+    .sort(zone === 'queue' ? compareQueueOrder : compareWantedOrder)
 }
 
 /**
  * Builds the two lists of the timeline page.
- * In: any books. Out: the ids of the « a_lire » books, by timeline
- * position (books without one last, oldest first), and the ids of the
- * « voulu » books, most recently added first. Other books are left out.
+ * In: any books. Out: the ids of the « a_lire » books and of the
+ * « voulu » books, each in display order. Other books are left out.
  * Effects: none.
  */
 export function timelineColumns(books: readonly Book[]): TimelineColumns {
-  const queue = books
-    .filter((b) => b.status === 'a_lire')
-    .sort(compareQueueOrder)
-    .map((b) => b.id)
-  const wanted = books
-    .filter((b) => b.status === 'voulu')
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .map((b) => b.id)
-  return { queue, wanted }
-}
-
-/**
- * Lists the timeline books from the most recently added to the oldest:
- * the fixed order of the wanted list, used by moveBook.
- * In: any books. Out: the ids of the « voulu » and « a_lire » books,
- * most recent first. Effects: none.
- */
-export function newestFirst(books: readonly Book[]): string[] {
-  return books
-    .filter((b) => b.status === 'voulu' || b.status === 'a_lire')
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .map((b) => b.id)
+  return {
+    queue: zoneBooks(books, 'queue').map((b) => b.id),
+    wanted: zoneBooks(books, 'wanted').map((b) => b.id),
+  }
 }
 
 /**
@@ -78,23 +103,37 @@ export function moveId(ids: readonly string[], id: string, toIndex: number): str
  * Moves a book to a list, at a given index.
  * In: the columns, the book id, the target list and the index in it.
  * Out: new columns where the book is only in the target list, at that
- * index. Within the wanted list the order is fixed (most recent first),
- * so a book dropped there goes back to its own place, given by
- * wantedOrder (see newestFirst). Effects: none.
+ * index. Effects: none.
  */
-export function moveBook(
-  columns: TimelineColumns,
-  id: string,
-  to: TimelineZone,
-  toIndex: number,
-  wantedOrder: readonly string[],
-): TimelineColumns {
+export function moveBook(columns: TimelineColumns, id: string, to: TimelineZone, toIndex: number): TimelineColumns {
   if (to === 'queue') {
     return { queue: moveId(columns.queue, id, toIndex), wanted: columns.wanted.filter((x) => x !== id) }
   }
-  const wanted = new Set([...columns.wanted, id])
-  return {
-    queue: columns.queue.filter((x) => x !== id),
-    wanted: wantedOrder.filter((x) => wanted.has(x)).concat([...wanted].filter((x) => !wantedOrder.includes(x))),
-  }
+  return { queue: columns.queue.filter((x) => x !== id), wanted: moveId(columns.wanted, id, toIndex) }
+}
+
+/** New position of one book in a list. */
+export interface PositionUpdate {
+  id: string
+  position: number
+}
+
+/**
+ * Gives the positions to save so that a list follows a given order, with
+ * continuous positions (0, 1, 2…).
+ * In: the ids in their new order, and a function giving the saved
+ * position of a book (undefined if it has none). Out: only the books
+ * whose position must change, with their new position. Effects: none.
+ */
+export function positionUpdates(
+  ids: readonly string[],
+  savedPosition: (id: string) => number | undefined,
+): PositionUpdate[] {
+  const updates: PositionUpdate[] = []
+  ids.forEach((id, position) => {
+    if (savedPosition(id) !== position) {
+      updates.push({ id, position })
+    }
+  })
+  return updates
 }
