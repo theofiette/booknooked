@@ -5,7 +5,7 @@ import { BOOK_LIST_TABS, type BookListTab } from '../domain/bookList'
 // Inputs: current, the selected tab; counts, the number of books in each
 // tab; onChange, called with the tab the user picks.
 // Output: the row of status tabs (Tous, En cours, Lus, DNF, Voulus,
-// À lire), each with its number of books.
+// TBR), each with its number of books.
 // Effects: none besides calling onChange.
 export function StatusTabs({
   current,

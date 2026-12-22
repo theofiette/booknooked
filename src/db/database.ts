@@ -14,18 +14,23 @@ export class BookNookedDatabase extends Dexie {
   /**
    * Declares the schema and the first-launch seeding.
    * In: the database name. Out: a database object, not opened yet.
-   * Effects: on the very first open (database just created), writes the
+   * Effects: upgrades an older database when it opens; on the very first open (database just created), writes the
    * starting tag categories and tags.
    */
   constructor(name = 'booknooked') {
     super(name)
-    // Schema version 1. Indexes from the project file; `favorite` is not
-    // indexed because IndexedDB cannot index booleans.
+    // Schema version 1. Indexes from the project file.
     this.version(1).stores({
       books: 'id, status, *tagIds, *authors, language, rating, createdAt, googleBooksId',
       tagCategories: 'id, order',
       tags: 'id, categoryId, name',
     })
+    // Version 2: favorites no longer exist, their hearts are erased.
+    this.version(2).upgrade((tx) =>
+      tx.table('books').toCollection().modify((book: { favorite?: unknown }) => {
+        delete book.favorite
+      }),
+    )
     // "populate" runs once, inside the transaction that creates the database.
     this.on('populate', (tx) => seedTags(tx.table('tagCategories'), tx.table('tags')))
   }

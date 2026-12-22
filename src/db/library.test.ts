@@ -16,7 +16,7 @@ async function fillLibrary() {
   const free = await addTag({ name: 'Coup de cœur', color: 'mint', shape: 'star' })
   const [first] = await listTags()
   const read = await addBook({ title: 'Lu', authors: ['A'], tagIds: [free.id, first!.id] })
-  await updateBook(read.id, { status: 'lu', rating: 3.5, favorite: true })
+  await updateBook(read.id, { status: 'lu', rating: 3.5 })
   await editReadingSheet(read.id, (sheet) => ({
     ...sheet,
     review: 'Très bien',

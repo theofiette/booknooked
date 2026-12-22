@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto'
+import { Dexie } from 'dexie'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BookNookedDatabase, db, openDatabase } from './database'
 
@@ -41,5 +42,17 @@ describe('first launch', () => {
     expect(await reopened.tagCategories.count()).toBe(2)
     reopened.close()
     await db.open()
+  })
+})
+
+describe('upgrade from version 1', () => {
+  it('erases the hearts and keeps the rest of the books', async () => {
+    const old = new Dexie('upgrade-test')
+    old.version(1).stores({ books: 'id, status', tagCategories: 'id, order', tags: 'id, categoryId, name' })
+    await old.table('books').add({ id: 'b', title: 'A', status: 'lu', rating: 4, favorite: true })
+    old.close()
+    const upgraded = new BookNookedDatabase('upgrade-test')
+    expect(await upgraded.books.toArray()).toEqual([{ id: 'b', title: 'A', status: 'lu', rating: 4 }])
+    await upgraded.delete()
   })
 })

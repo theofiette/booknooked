@@ -161,7 +161,7 @@ export function ReadingBand({
 // Inputs: span, the book, its days and its row; firstDay, the first day
 // drawn; onOpen, called on a click.
 // Output: a strip of paper as long as the reading, with the cover, title
-// and dates of the book. Only a planned book (« à lire ») can be dragged:
+// and dates of the book. Only a planned book (« TBR ») can be dragged:
 // moving a real date by accident would falsify the past. With the
 // keyboard, the dates are changed in the book preview.
 // Effects: none besides calling onOpen.

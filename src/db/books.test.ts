@@ -88,7 +88,7 @@ describe('updateBook', () => {
   it('changes fields, keeps createdAt and refreshes updatedAt', async () => {
     const book = await addBook({ title: 'A', authors: ['X'] })
     await new Promise((resolve) => setTimeout(resolve, 2))
-    const updated = await updateBook(book.id, { title: 'B', favorite: true, rating: 4.5 })
+    const updated = await updateBook(book.id, { title: 'B', rating: 4.5 })
     expect(updated.title).toBe('B')
     expect(updated.createdAt).toBe(book.createdAt)
     expect(updated.updatedAt > book.updatedAt).toBe(true)

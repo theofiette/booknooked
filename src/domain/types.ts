@@ -56,7 +56,6 @@ export interface Book {
   startDate?: string
   endDate?: string
   rating?: number // 0.5 to 5 by steps of 0.5; absent = not rated
-  favorite: boolean
   tagIds: string[]
   sheet: ReadingSheet
   createdAt: string // ISO 8601

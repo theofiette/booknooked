@@ -89,7 +89,7 @@ export function parseBackup(text: string): BackupFile {
     app: 'booknooked',
     schemaVersion: SCHEMA_VERSION,
     exportedAt: value.exportedAt,
-    books: checkTable(value.books, 'books', isBook),
+    books: checkTable(value.books, 'books', isBook).map(withoutFavorite),
     tagCategories: checkTable(value.tagCategories, 'tagCategories', isTagCategory),
     tags: checkTable(value.tags, 'tags', isTag),
   }
@@ -148,7 +148,6 @@ function isBook(value: unknown): value is Book {
     isListOf(value.authors, isString) &&
     isString(value.status) &&
     isBookStatus(value.status) &&
-    typeof value.favorite === 'boolean' &&
     isListOf(value.tagIds, isString) &&
     isReadingSheet(value.sheet) &&
     isDate(value.createdAt) &&
@@ -165,6 +164,16 @@ function isBook(value: unknown): value is Book {
     isOptional(value.endDate, isDay) &&
     isOptional(value.rating, (r): r is number => isNumber(r) && isValidRating(r))
   )
+}
+
+/**
+ * Removes the heart of the files saved before favorites were dropped.
+ * In: a book. Out: the same book without it. Effects: none.
+ */
+function withoutFavorite(book: Book): Book {
+  const copy: Book & { favorite?: unknown } = { ...book }
+  delete copy.favorite
+  return copy
 }
 
 /** Checks a reading sheet. In: any value. Out: true if valid. Effects: none. */

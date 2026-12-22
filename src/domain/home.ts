@@ -1,27 +1,74 @@
-// Logic of the home page (project file, screen 1): the books being read
-// and the favorites. Pure functions: no dependency on React or on the
-// database.
+// Logic of the home page (project file, screen 1): the user's library,
+// one bookcase per year, holding the books finished that year.
+// Pure functions: no dependency on React or on the database.
 
-import { sortBooks } from './bookList'
-import { isEffectiveFavorite } from './status'
 import type { Book } from './types'
 
-/** The two sections of the home page, each in display order. */
-export interface HomeSections {
-  reading: Book[] // status « en_cours »
-  favorites: Book[] // status « lu », with a heart
+/** The books finished during one year. */
+export interface YearShelf {
+  year: number
+  books: Book[] // in reading order: first finished, first on the shelf
 }
 
 /**
- * Picks the books of each home page section.
- * In: every book. Out: the books being read, and the favorites that count
- * (a heart only counts while the book is « lu »), both most recently
- * added first. Effects: none.
+ * Sorts the books read by year.
+ * In: every book, and the current year. Out: one entry per year, oldest
+ * first, only for years with a book, plus the current year even if it is
+ * still empty. Only the books read (« lu ») with an end date count: an
+ * abandoned book or one without a date is in no bookcase. Effects: none.
  */
-export function homeSections(books: readonly Book[]): HomeSections {
-  const sorted = sortBooks(books, 'createdAt')
+export function yearShelves(books: readonly Book[], currentYear: number): YearShelf[] {
+  const byYear = new Map<number, Book[]>([[currentYear, []]])
+  for (const book of books) {
+    if (book.status === 'lu' && book.endDate !== undefined) {
+      const year = Number(book.endDate.slice(0, 4))
+      byYear.set(year, [...(byYear.get(year) ?? []), book])
+    }
+  }
+  return [...byYear]
+    .sort(([a], [b]) => a - b)
+    .map(([year, read]) => ({ year, books: read.sort(compareEnd) }))
+}
+
+/**
+ * Orders two read books: by end date, then by title.
+ * In: two books. Out: a negative, zero or positive number. Effects: none.
+ */
+function compareEnd(a: Book, b: Book): number {
+  return (a.endDate ?? '').localeCompare(b.endDate ?? '') || a.title.localeCompare(b.title, 'fr')
+}
+
+/**
+ * Gives the thickness of a book's spine from its number of pages.
+ * In: the number of pages (may be unknown), the thinnest and thickest
+ * spines allowed. Out: a thickness between the two; 600 pages or more give
+ * the thickest, an unknown number gives the middle. Effects: none.
+ */
+export function spineWidth(pageCount: number | undefined, min: number, max: number): number {
+  const share = pageCount === undefined ? 0.5 : Math.max(0, Math.min((pageCount - 100) / 500, 1))
+  return Math.round(min + share * (max - min))
+}
+
+/** Text written on a spine. */
+export interface SpineText {
+  title: string
+  author?: string // absent when there is no room for it
+  small: boolean // true for a long title, smaller and on several lines
+}
+
+/**
+ * Chooses what fits on a spine.
+ * In: the title, the first author, the characters that fit on one line and
+ * the longest title that fits on several. Out: the title, cut with « … »
+ * if it is too long, and the author's last name only if both fit on one
+ * line. Effects: none.
+ */
+export function spineText(title: string, author: string | undefined, lineChars: number, maxChars: number): SpineText {
+  const lastName = author?.trim().split(/\s+/).at(-1)
+  const fits = lastName !== undefined && lastName !== '' && title.length + 1 + lastName.length <= lineChars
   return {
-    reading: sorted.filter((b) => b.status === 'en_cours'),
-    favorites: sorted.filter(isEffectiveFavorite),
+    title: title.length > maxChars ? `${title.slice(0, maxChars - 1).trimEnd()}…` : title,
+    ...(fits ? { author: lastName } : {}),
+    small: title.length > lineChars,
   }
 }

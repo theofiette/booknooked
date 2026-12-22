@@ -26,7 +26,7 @@ import { useTagCategories, useTags } from '../hooks/useTags'
 // tabs with their counts, filters (tags, author) and sort, then the grid of matching books. A click on a book
 // opens its preview over the page.
 // Effects: database (live reads of books and tags; the preview saves
-// status and favorite); navigation (address updates, book page, add page).
+// its own changes); navigation (address updates, book page, add page).
 export function BookListPage() {
   const books = useBooks()
   const tags = useTags()

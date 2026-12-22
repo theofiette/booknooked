@@ -3,7 +3,7 @@ import { iconPaths, type IconName } from '../theme/icons'
 
 // Icon
 // Inputs: name, one of the icons of src/theme/icons.ts; filled, true to
-// paint its inside (favorite heart, rating star).
+// paint its inside (rating star).
 // Output: a thin-line icon, in the color and size of the text around it.
 // Hidden from screen readers: the button or text next to it names it.
 // Effects: none.

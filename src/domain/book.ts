@@ -12,7 +12,6 @@ export interface NewBookInput {
   description?: string
   status?: BookStatus // defaults to 'voulu'
   rating?: number
-  favorite?: boolean
   tagIds?: string[]
 }
 
@@ -35,8 +34,8 @@ export function emptyReadingSheet(): ReadingSheet {
 /**
  * Builds a complete Book from the user's input.
  * In: the input, the new id and the current ISO time.
- * Out: a Book with defaults (status 'voulu', not favorite, no tags, empty
- * sheet) and no queuePosition nor wantedPosition (the database sets them).
+ * Out: a Book with defaults (status 'voulu', no tags, empty sheet)
+ * and no queuePosition nor wantedPosition (the database sets them).
  * Effects: none.
  */
 export function createBook(input: NewBookInput, id: string, now: string): Book {
@@ -52,7 +51,6 @@ export function createBook(input: NewBookInput, id: string, now: string): Book {
     description: input.description,
     status: input.status ?? DEFAULT_STATUS,
     rating: input.rating,
-    favorite: input.favorite ?? false,
     tagIds: [...new Set(input.tagIds ?? [])],
     sheet: emptyReadingSheet(),
     createdAt: now,

@@ -103,6 +103,9 @@ function ticketMask(radius: number): string {
   return `${half('left', '0')}, ${half('right', '100%')}`
 }
 
+/** Height of a shelf of the home page and of its board, in pixels. */
+const shelf = { height: 212, board: 12 } as const
+
 export const theme = {
   surface: {
     plaid: tartans.forest, // background of the whole app
@@ -165,6 +168,24 @@ export const theme = {
     periwinkle: washed.slate,
     butter: washed.mustard,
   },
+  // Spines of the books on the home page, with a readable text color.
+  spines: [
+    { background: tartan.burgundy, text: cream.paper },
+    { background: tartan.forest, text: tartan.cream },
+    { background: tartan.midnight, text: tartan.cream },
+    { background: '#5a3c4e', text: cream.paper },
+    { background: '#4e6a5e', text: '#ffffff' },
+    { background: washed.burgundy, text: ink.main },
+    { background: washed.sage, text: ink.main },
+    { background: washed.slate, text: ink.main },
+    { background: washed.mustard, text: ink.main },
+    { background: cream.paper, text: ink.main },
+  ],
+  // Soft light on the rounded middle of a spine.
+  spineShade: 'linear-gradient(90deg, rgba(0, 0, 0, 0.16), rgba(255, 255, 255, 0.12) 45%, rgba(0, 0, 0, 0.1))',
+  // Boards of the bookcase, one at the bottom of each shelf, and the shade
+  // they throw on the shelf below.
+  shelfBoards: `repeating-linear-gradient(180deg, ${fade(ink.main, 0.32)} 0, ${fade(ink.main, 0.16)} 12px, ${fade(ink.main, 0.16)} ${shelf.height - shelf.board}px, ${cream.rings} ${shelf.height - shelf.board}px, ${cream.rings} ${shelf.height}px)`,
   // Papers of the notebook: the value of a CSS `background`.
   paper: {
     page: `radial-gradient(rgba(90, 120, 140, 0.22) 1px, transparent 1.2px) 0 0 / 18px 18px, ${cream.page}`,
@@ -193,6 +214,7 @@ export const theme = {
     window: '0 24px 60px rgba(0, 0, 0, 0.38)',
     tab: '3px 4px 10px rgba(0, 0, 0, 0.25)',
     segment: '0 1px 3px rgba(0, 0, 0, 0.15)',
+    spine: '1px 0 2px rgba(0, 0, 0, 0.3)',
     notebook: '0 2px 0 rgba(0, 0, 0, 0.06), 0 10px 24px rgba(0, 0, 0, 0.14)',
     cover: '1px 2px 0 rgba(0, 0, 0, 0.15), 4px 8px 16px rgba(0, 0, 0, 0.22)',
     coverLifted: '1px 2px 0 rgba(0, 0, 0, 0.15), 8px 18px 26px rgba(0, 0, 0, 0.28)',
@@ -245,6 +267,7 @@ export const theme = {
     notebook: '10px',
     tab: '0 14px 14px 0',
     cover: '2px 6px 6px 2px',
+    spine: '2px',
     pill: '999px',
   },
   blur: {
@@ -262,6 +285,8 @@ export const theme = {
   },
   transforms: {
     coverLifted: 'translateY(-8px) rotate(-1.5deg)',
+    // The spine is upside down (its text reads upwards): down is up.
+    spineLifted: 'translateY(8px)',
     stamp: 'rotate(-8deg)',
     stampStart: 'rotate(-14deg) scale(1.7)',
     tapes: ['rotate(-3deg)', 'rotate(4deg)', 'rotate(-5deg)'],
@@ -312,6 +337,19 @@ export const theme = {
     bandHeaderHeight: '56px',
     bandTicks: [5, 10, 15, 20, 25], // days written under each month
     bandMarkWidth: '2px', // line of today and of the drop day
+    // Bookcase of the home page. Numbers are pixels, used in computations.
+    shelfHeight: shelf.height,
+    shelfBoardHeight: shelf.board,
+    minShelves: 3,
+    casePadding: '12px 12px 0',
+    spineMinWidth: 30,
+    spineMaxWidth: 58,
+    spineTitleChars: 18, // longest title and author on one line
+    spineTitleMax: 46, // longest title on several lines, then cut
+    spineHeights: ['158px', '166px', '174px', '182px'],
+    spinePadding: '18px 0',
+    spineLinesHeight: '4px',
+    spineLinesInset: '8px',
     focusWidth: '2px',
     focusOffset: '2px',
     iconStroke: 1.5, // thin line of the icons

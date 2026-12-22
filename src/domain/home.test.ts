@@ -1,49 +1,59 @@
 import { describe, expect, it } from 'vitest'
 import { createBook } from './book'
-import { homeSections } from './home'
+import { spineText, spineWidth, yearShelves } from './home'
 import type { Book, BookStatus } from './types'
 
-function book(id: string, status: BookStatus, createdAt: string, favorite = false): Book {
-  return createBook({ title: id, authors: [], status, favorite }, id, createdAt)
+/** Builds a book. In: its title, status and end. Out: the book. Effects: none. */
+function book(title: string, status: BookStatus, endDate?: string): Book {
+  const made = createBook({ title, authors: [], status }, title, '2026-01-01T10:00:00.000Z')
+  return endDate === undefined ? made : { ...made, endDate }
 }
 
-const ids = (books: readonly Book[]) => books.map((b) => b.id)
+/** Sums up the shelves as [year, titles]. */
+const summary = (books: Book[]) => yearShelves(books, 2026).map((s) => [s.year, s.books.map((b) => b.title)])
 
-describe('homeSections', () => {
-  it('gives two empty sections for an empty library', () => {
-    expect(homeSections([])).toEqual({ reading: [], favorites: [] })
+describe('yearShelves', () => {
+  it('always has the current year, even empty', () => {
+    expect(summary([])).toEqual([[2026, []]])
   })
 
-  it('puts only the books being read in « reading », most recently added first', () => {
+  it('puts each read book in the year it was finished, in reading order', () => {
     const books = [
-      book('old', 'en_cours', '2026-01-01'),
-      book('wanted', 'voulu', '2026-01-02'),
-      book('queued', 'a_lire', '2026-01-03'),
-      book('new', 'en_cours', '2026-01-04'),
-      book('read', 'lu', '2026-01-05'),
-      book('dropped', 'dnf', '2026-01-06'),
+      book('C', 'lu', '2026-03-01'),
+      book('A', 'lu', '2024-12-31'),
+      book('B', 'lu', '2026-01-01'),
+      book('Au', 'lu', '2026-01-01'),
     ]
-    expect(ids(homeSections(books).reading)).toEqual(['new', 'old'])
+    expect(summary(books)).toEqual([
+      [2024, ['A']],
+      [2026, ['Au', 'B', 'C']],
+    ])
   })
 
-  it('puts only the read books with a heart in « favorites », most recently added first', () => {
-    const books = [
-      book('old', 'lu', '2026-01-01', true),
-      book('no-heart', 'lu', '2026-01-02'),
-      book('new', 'lu', '2026-01-03', true),
-    ]
-    expect(ids(homeSections(books).favorites)).toEqual(['new', 'old'])
+  it('leaves out books without a date, unfinished or abandoned', () => {
+    const books = [book('A', 'lu'), book('B', 'en_cours', '2026-12-30'), book('C', 'dnf', '2026-02-01')]
+    expect(summary(books)).toEqual([[2026, []]])
+  })
+})
+
+describe('spineWidth', () => {
+  it('follows the number of pages, within the limits', () => {
+    expect(spineWidth(50, 30, 60)).toBe(30)
+    expect(spineWidth(350, 30, 60)).toBe(45)
+    expect(spineWidth(2000, 30, 60)).toBe(60)
+    expect(spineWidth(undefined, 30, 60)).toBe(45)
+  })
+})
+
+describe('spineText', () => {
+  it('adds the last name of the author when there is room', () => {
+    expect(spineText('Dracula', 'Bram Stoker', 20, 40)).toEqual({ title: 'Dracula', author: 'Stoker', small: false })
+    expect(spineText('La Dame blanche', 'Wilkie Collins', 20, 40)).toEqual({ title: 'La Dame blanche', small: false })
+    expect(spineText('Dracula', undefined, 20, 40)).toEqual({ title: 'Dracula', small: false })
   })
 
-  it('ignores the saved heart of a book that is no longer « lu »', () => {
-    const { reading, favorites } = homeSections([book('again', 'en_cours', '2026-01-01', true)])
-    expect(ids(reading)).toEqual(['again'])
-    expect(favorites).toEqual([])
-  })
-
-  it('does not change the given array', () => {
-    const books = [book('a', 'lu', '2026-01-01', true), book('b', 'lu', '2026-01-02', true)]
-    homeSections(books)
-    expect(ids(books)).toEqual(['a', 'b'])
+  it('writes a long title smaller, and cuts a very long one', () => {
+    expect(spineText('Alice au pays des merveilles', 'Lewis Carroll', 20, 40).small).toBe(true)
+    expect(spineText('A'.repeat(50), undefined, 20, 40).title).toBe(`${'A'.repeat(39)}…`)
   })
 })

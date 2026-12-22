@@ -5,13 +5,12 @@ import { bookPath } from '../app/routes'
 import { updateBook } from '../db/books'
 import type { BookChanges } from '../domain/book'
 import { formatRating } from '../domain/bookList'
-import { canRateAndFavorite, isBookStatus, STATUS_LABELS } from '../domain/status'
+import { canRate, isBookStatus, STATUS_LABELS } from '../domain/status'
 import { tagAppearance } from '../domain/tagAppearance'
 import { BOOK_STATUSES, type Book, type Tag, type TagCategory } from '../domain/types'
 import { BookCover } from './BookCover'
 import { Button, ButtonLink, TextButton } from './Button'
 import { Field, Select } from './Field'
-import { Icon } from './Icon'
 import { ReadingDateFields } from './ReadingDateFields'
 import { TagChip } from './TagChip'
 
@@ -21,9 +20,9 @@ import { TagChip } from './TagChip'
 // when the user closes the preview (« Fermer », Échap, or a click outside).
 // Output: a modal window over the current page (no address of its own)
 // with the cover, title, authors, status, rating, tags and publisher's
-// summary (rating and favorite only for a book read, « lu »); the status,
-// the reading dates and the favorite can be changed here. « Commencer »
-// (à lire) and « Terminer » (en cours) date the reading today, and « Ouvrir
+// summary (rating only for a book read, « lu »); the status and the reading
+// dates can be changed here. « Commencer »
+// (TBR) and « Terminer » (en cours) date the reading today, and « Ouvrir
 // la fiche » leads to the book page.
 // Effects: database (saves each change); navigation to the
 // book page.
@@ -107,15 +106,8 @@ export function BookPreviewModal({
               </Select>
             </Field>
             <ReadingDateFields book={book} onSave={(changes) => void save(changes)} />
-            {canRateAndFavorite(book.status) && (
-              <>
-                <Muted>{book.rating === undefined ? 'Pas encore noté' : `Note : ${formatRating(book.rating)} / 5`}</Muted>
-                <div>
-                  <TextButton type="button" aria-pressed={book.favorite} onClick={() => void save({ favorite: !book.favorite })}>
-                    <Icon name="heart" filled={book.favorite} /> {book.favorite ? 'Dans les favoris' : 'Ajouter aux favoris'}
-                  </TextButton>
-                </div>
-              </>
+            {canRate(book.status) && (
+              <Muted>{book.rating === undefined ? 'Pas encore noté' : `Note : ${formatRating(book.rating)} / 5`}</Muted>
             )}
           </Info>
         </Top>

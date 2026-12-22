@@ -16,7 +16,7 @@ export const BOOK_LIST_TABS: readonly { tab: BookListTab; label: string }[] = [
   { tab: 'lu', label: 'Lus' },
   { tab: 'dnf', label: 'DNF' },
   { tab: 'voulu', label: 'Voulus' },
-  { tab: 'a_lire', label: 'À lire' },
+  { tab: 'a_lire', label: 'TBR' },
 ]
 
 /** Sort orders offered to the user (directions: see sortBooks). */

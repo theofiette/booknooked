@@ -12,7 +12,6 @@ const book: Book = {
   rating: 4.5,
   startDate: '2026-12-01',
   endDate: '2026-12-20',
-  favorite: true,
   tagIds: ['t1', 't2'],
   sheet: {
     summary: 'Résumé',
@@ -111,6 +110,13 @@ describe('parseBackup', () => {
   ])('refuses the whole file for one book with %s', (_name, change) => {
     const books = [book, { ...book, id: 'b2', ...change }]
     expect(() => parse({ ...validBackup(), books })).toThrow(InvalidBackupError)
+  })
+})
+
+describe('older backups', () => {
+  it('drops the hearts, which no longer exist', () => {
+    const books = [{ ...book, favorite: true }]
+    expect(parse({ ...validBackup(), books }).books).toEqual([book])
   })
 })
 
