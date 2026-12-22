@@ -109,8 +109,7 @@ export function BookFiltersPanel({
 // Inputs: group, a category (or « Tags libres ») and its tags; categories,
 // to color the tags; chosen, the ids of the tags in the filter; onToggle,
 // called with the tag the user clicks.
-// Output: the group's name, with how many of its tags are chosen; its tags
-// only show once the user clicks the name. A group that already has
+// Output: the group's name; its tags only show once the user clicks the name. A group that already has
 // chosen tags starts unfolded.
 // Effects: none besides calling onToggle.
 function TagGroupFilter({
@@ -124,14 +123,10 @@ function TagGroupFilter({
   chosen: readonly string[]
   onToggle: (id: string) => void
 }) {
-  const count = group.tags.filter((t) => chosen.includes(t.id)).length
-  const [open, setOpen] = useState(count > 0)
+  const [open, setOpen] = useState(() => group.tags.some((t) => chosen.includes(t.id)))
   return (
     <Group open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>
-        {group.title}
-        {count > 0 && ` (${count})`}
-      </summary>
+      <summary>{group.title}</summary>
       <Chips>
         {group.tags.map((tag) => (
           <TagChip

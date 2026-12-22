@@ -17,8 +17,8 @@ import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrate
 import { useState, type ReactNode } from 'react'
 import styled from 'styled-components'
 import { serifTitle } from '../theme/mixins'
+import { AddBookHeader } from '../components/AddBookHeader'
 import { BookPreviewModal } from '../components/BookPreviewModal'
-import { PageTitle } from '../components/PageTitle'
 import { DraggedTimelineRow, SortableTimelineRow } from '../components/TimelineBookRow'
 import { placeInTimeline, updateBook } from '../db/books'
 import { moveBook, moveId, timelineColumns, zoneOf, type TimelineColumns, type TimelineZone } from '../domain/timeline'
@@ -36,7 +36,8 @@ interface PendingColumns {
 
 // TimelinePage
 // Inputs: none.
-// Output: the reading timeline page (#/chronologie): « À lire », the
+// Output: the reading timeline page (#/chronologie), with its « + Ajouter
+// un livre » button: « À lire », the
 // books to read in planned order, then « Voulus », the wanted books in
 // the order chosen by the user. A book is dragged by its grip: inside a
 // list to change its order, from « Voulus » into « À lire » to plan it
@@ -62,7 +63,7 @@ export function TimelinePage() {
   if (!books || !tags || !categories) {
     return (
       <Page>
-        <PageTitle>Chronologie</PageTitle>
+        <AddBookHeader title="Chronologie" />
         <Muted role="status">Chargement…</Muted>
       </Page>
     )
@@ -205,7 +206,7 @@ export function TimelinePage() {
 
   return (
     <Page>
-      <PageTitle>Chronologie</PageTitle>
+      <AddBookHeader title="Chronologie" />
       {saveFailed && <ErrorText role="alert">La modification a échoué. Réessayer.</ErrorText>}
       <DndContext
         sensors={sensors}

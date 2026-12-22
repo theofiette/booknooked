@@ -149,7 +149,6 @@ export function BookTagsEditor({
     const editedTag = groupTags.find((t) => editing?.kind === 'tag' && editing.id === t.id)
     const editingCategory = category !== undefined && editing?.kind === 'category' && editing.id === category.id
     const groupKey = categoryId ?? 'free'
-    const count = groupTags.filter((t) => book.tagIds.includes(t.id)).length
     return (
       <Group
         key={groupKey}
@@ -167,10 +166,7 @@ export function BookTagsEditor({
           })
         }}
       >
-        <summary>
-          {title}
-          {count > 0 && ` (${count})`}
-        </summary>
+        <summary>{title}</summary>
         <GroupBody>
           {editMode && category && !editingCategory && (
             <div>

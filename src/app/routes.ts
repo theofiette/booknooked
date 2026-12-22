@@ -24,9 +24,8 @@ export interface NavItem {
 // Main sidebar links, in display order.
 export const mainNav: readonly NavItem[] = [
   { path: paths.home, label: 'Accueil', tint: 'burgundy' },
-  { path: paths.books, label: 'Mes livres', tint: 'slate' },
+  { path: paths.books, label: 'Mes livres', tint: 'mustard' },
   { path: paths.timeline, label: 'Chronologie', tint: 'sage' },
-  { path: paths.addBook, label: '+ Ajouter', tint: 'mustard' },
 ]
 
 // Link shown apart, at the bottom of the sidebar.

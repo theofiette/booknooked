@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import styled from 'styled-components'
-import { paths } from '../app/routes'
+import { AddBookHeader } from '../components/AddBookHeader'
 import { BookFiltersPanel } from '../components/BookFiltersPanel'
 import { BookGrid } from '../components/BookGrid'
 import { BookPreviewModal } from '../components/BookPreviewModal'
-import { ButtonLink, TextButton } from '../components/Button'
-import { PageTitle } from '../components/PageTitle'
+import { TextButton } from '../components/Button'
 import { StatusTabs } from '../components/StatusTabs'
 import {
   emptyFilters,
@@ -52,12 +51,7 @@ export function BookListPage() {
     setState(change)
   }
 
-  const header = (
-    <Header>
-      <PageTitle>Mes livres</PageTitle>
-      <ButtonLink to={paths.addBook}>+ Ajouter un livre</ButtonLink>
-    </Header>
-  )
+  const header = <AddBookHeader title="Mes livres" />
 
   if (!books || !tags || !categories) {
     return (
@@ -131,13 +125,6 @@ const Page = styled.div`
   & h1 {
     margin-bottom: 0;
   }
-`
-
-const Header = styled.header`
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: ${({ theme }) => theme.spacing.md};
 `
 
 const Message = styled.p`
