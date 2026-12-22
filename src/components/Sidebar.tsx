@@ -49,7 +49,7 @@ const Nav = styled.nav`
   width: ${({ theme }) => theme.layout.navWidth};
   height: 100%;
   overflow-y: auto;
-  padding: ${({ theme }) => `${theme.layout.windowMargin} 0`};
+  padding: ${({ theme }) => `${theme.layout.windowMargin} 0 calc(${theme.layout.windowMargin} + ${theme.layout.navBottom})`};
 `
 
 const Brand = styled(NavLink)`
@@ -98,6 +98,8 @@ const Tab = styled(NavLink)<{ $tint: TabTint; $small: boolean }>`
   }
 `
 
+// Pushes « Réglages » down, but keeps it above the rounded corner of the
+// window: the tab must come out of a straight edge.
 const Spacer = styled.div`
   flex: 1;
 `

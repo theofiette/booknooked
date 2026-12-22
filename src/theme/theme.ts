@@ -323,6 +323,7 @@ export const theme = {
     windowPadding: '40px 48px',
     navWidth: '232px',
     navTop: '14px', // plaid above the name of the app
+    navBottom: '28px', // window below the last tab: more than its rounded corner
     tabWidth: '170px',
     tabActiveWidth: '186px',
     tabSmallWidth: '144px',
