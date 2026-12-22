@@ -204,16 +204,18 @@ export async function editReadingSheet(
 /**
  * Deletes a book (the confirmation is asked by the interface).
  * In: the book id. Out: a promise resolved when done; nothing happens if
- * the book does not exist. Effects: database; renumbers the timeline or
+ * the book does not exist. Effects: database; also deletes its pictures,
+ * and renumbers the timeline or
  * the wanted list if the book was in it.
  */
 export async function deleteBook(id: string): Promise<void> {
-  await db.transaction('rw', db.books, async () => {
+  await db.transaction('rw', db.books, db.images, async () => {
     const book = await db.books.get(id)
     if (!book) {
       return
     }
     await db.books.delete(id)
+    await db.images.where('bookId').equals(id).delete()
     await compactList(zoneOfBook(book))
   })
 }

@@ -18,7 +18,10 @@ const book: Book = {
     review: 'Avis « génial » 💛',
     quotes: [{ id: 'q1', text: 'Une citation' }],
     customSections: [{ id: 's1', title: 'Personnages', content: 'Ophélie' }],
-    sectionOrder: ['tags', 's1', 'review'],
+    images: [{ id: 'i1', caption: 'Pemberley' }],
+    places: { review: { x: 0.1, y: 20, width: 0.5, height: 80, level: 2 }, 'tag:t1': { x: 0, y: 0, level: 3 } },
+    looks: { review: { color: 'pink', fastener: 'pin' }, i1: {} },
+    sectionOrder: ['s1', 'review'],
   },
   createdAt: '2026-12-21T10:00:00.000Z',
   updatedAt: '2026-12-22T10:00:00.000Z',
@@ -34,6 +37,7 @@ function validBackup(): BackupFile {
         { id: 't1', name: 'Fantasy', categoryId: 'c1' },
         { id: 't2', name: 'Coup de cœur', color: 'mint', shape: 'star' },
       ],
+      images: [{ id: 'i1', bookId: 'b1', dataUrl: 'data:image/jpeg;base64,AAAA' }],
     },
     new Date('2026-12-22T12:00:00Z'),
   )
@@ -43,7 +47,7 @@ function validBackup(): BackupFile {
 const parse = (value: unknown) => parseBackup(JSON.stringify(value))
 
 describe('buildBackup', () => {
-  it('writes the app, the schema version, the date and the three tables only', () => {
+  it('writes the app, the schema version, the date and the four tables only', () => {
     const backup = validBackup()
     expect(backup).toMatchObject({
       app: 'booknooked',
@@ -53,7 +57,7 @@ describe('buildBackup', () => {
     expect(Object.keys(backup).sort()).toEqual([
       'app',
       'books',
-      'exportedAt',
+      'exportedAt', 'images',
       'schemaVersion',
       'tagCategories',
       'tags',
@@ -93,6 +97,7 @@ describe('parseBackup', () => {
     ['a missing table', { tags: undefined }],
     ['an unknown shape', { tags: [{ id: 't1', name: 'X', color: 'pink', shape: 'heart' }] }],
     ['a category without a name', { tagCategories: [{ id: 'c1', color: 'pink', shape: 'star', order: 0 }] }],
+    ['a picture that is a web address', { images: [{ id: 'i1', bookId: 'b1', dataUrl: 'https://example.com/a.jpg' }] }],
     ['two books with the same id', { books: [book, book] }],
   ])('refuses %s', (_name, change) => {
     expect(() => parse({ ...validBackup(), ...change })).toThrow(InvalidBackupError)
@@ -106,6 +111,8 @@ describe('parseBackup', () => {
     ['a negative position', { queuePosition: -1 }],
     ['authors that are not texts', { authors: [3] }],
     ['a missing reading sheet', { sheet: null }],
+    ['a place that is not a number', { sheet: { ...book.sheet, places: { review: { x: 'left', y: 0, level: 1 } } } }],
+    ['an unknown fastener', { sheet: { ...book.sheet, looks: { review: { fastener: 'glue' } } } }],
     ['an invalid quote', { sheet: { ...book.sheet, quotes: ['text'] } }],
   ])('refuses the whole file for one book with %s', (_name, change) => {
     const books = [book, { ...book, id: 'b2', ...change }]
@@ -114,6 +121,10 @@ describe('parseBackup', () => {
 })
 
 describe('older backups', () => {
+  it('reads a file saved before pictures existed', () => {
+    expect(parse({ ...validBackup(), images: undefined }).images).toEqual([])
+  })
+
   it('drops the hearts, which no longer exist', () => {
     const books = [{ ...book, favorite: true }]
     expect(parse({ ...validBackup(), books }).books).toEqual([book])

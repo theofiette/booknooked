@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest'
+import { emptyReadingSheet } from './book'
+import { forgetPiece, keepOnPage, nextFastener, resizePlace, setLook, setPlaces, stickerKey, topLevel } from './sheetLayout'
+import type { PiecePlace } from './types'
+
+const place: PiecePlace = { x: 0.2, y: 50, width: 0.5, height: 100, level: 1 }
+
+describe('keepOnPage', () => {
+  it('brings a piece back inside the edges', () => {
+    expect(keepOnPage({ ...place, x: 0.8, y: -20 }, 0.5)).toMatchObject({ x: 0.5, y: 0 })
+    expect(keepOnPage({ ...place, x: -0.1 }, 0.5).x).toBe(0)
+  })
+
+  it('leaves a piece already on the page, and lets it go down freely', () => {
+    expect(keepOnPage({ ...place, y: 5000 }, 0.5)).toEqual({ ...place, y: 5000 })
+  })
+})
+
+describe('resizePlace', () => {
+  const page = { width: 600, minPieceWidth: 150 }
+
+  it('follows the wanted size', () => {
+    expect(resizePlace(place, 360, 240.4, page)).toEqual({ ...place, width: 0.6, height: 240 })
+  })
+
+  it('stays between the minimum width and the right edge', () => {
+    expect(resizePlace(place, 10, 100, page).width).toBe(0.25)
+    expect(resizePlace(place, 900, 100, page).width).toBe(0.8)
+    expect(resizePlace({ ...place, x: 0.9 }, 10, 100, page).width).toBeCloseTo(0.1)
+  })
+})
+
+describe('layout of a sheet', () => {
+  it('saves places without touching the others', () => {
+    const sheet = setPlaces(setPlaces(emptyReadingSheet(), { review: place }), { [stickerKey('t')]: { ...place, level: 4 } })
+    expect(sheet.places).toEqual({ review: place, 'tag:t': { ...place, level: 4 } })
+    expect(topLevel(sheet.places ?? {}, 'review')).toBe(5)
+    expect(topLevel(sheet.places ?? {}, 'tag:t')).toBe(4)
+    expect(topLevel({}, 'review')).toBe(1)
+  })
+
+  it('changes the color and the fastener separately', () => {
+    const sheet = setLook(setLook(emptyReadingSheet(), 'review', { color: 'pink' }), 'review', { fastener: 'pin' })
+    expect(sheet.looks).toEqual({ review: { color: 'pink', fastener: 'pin' } })
+  })
+
+  it('forgets a piece', () => {
+    const sheet = setLook(setPlaces(emptyReadingSheet(), { a: place, b: place }), 'a', { color: 'pink' })
+    expect(forgetPiece(sheet, 'a')).toMatchObject({ places: { b: place }, looks: {} })
+    expect(forgetPiece(emptyReadingSheet(), 'a')).toEqual(emptyReadingSheet())
+  })
+})
+
+describe('nextFastener', () => {
+  it('goes round: tape, ribbon, pin, tape', () => {
+    expect(nextFastener('tape')).toBe('ribbon')
+    expect(nextFastener('ribbon')).toBe('pin')
+    expect(nextFastener('pin')).toBe('tape')
+  })
+})

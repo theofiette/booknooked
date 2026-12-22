@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { buildBackup, parseBackup } from '../services/backup'
 import { addBook, editReadingSheet, updateBook } from './books'
 import { db, openDatabase } from './database'
+import { addImage } from './images'
 import { readLibrary, replaceLibrary } from './library'
 import { addTag, listTags } from './tags'
 
@@ -17,6 +18,7 @@ async function fillLibrary() {
   const [first] = await listTags()
   const read = await addBook({ title: 'Lu', authors: ['A'], tagIds: [free.id, first!.id] })
   await updateBook(read.id, { status: 'lu', rating: 3.5 })
+  await addImage(read.id, 'data:image/jpeg;base64,AAAA')
   await editReadingSheet(read.id, (sheet) => ({
     ...sheet,
     review: 'Très bien',
@@ -34,8 +36,8 @@ describe('readLibrary and replaceLibrary', () => {
     expect(before.tags).toHaveLength(31)
     const file = JSON.stringify(buildBackup(before, new Date()))
 
-    await Promise.all([db.books.clear(), db.tagCategories.clear(), db.tags.clear()])
-    expect(await readLibrary()).toEqual({ books: [], tagCategories: [], tags: [] })
+    await Promise.all([db.books.clear(), db.tagCategories.clear(), db.tags.clear(), db.images.clear()])
+    expect(await readLibrary()).toEqual({ books: [], tagCategories: [], tags: [], images: [] })
 
     await replaceLibrary(parseBackup(file))
     expect(await readLibrary()).toEqual(before)

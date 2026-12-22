@@ -1,15 +1,16 @@
 import { Dexie, type EntityTable } from 'dexie'
-import type { Book, Tag, TagCategory } from '../domain/types'
+import type { Book, StoredImage, Tag, TagCategory } from '../domain/types'
 import { seedTags } from './seed'
 
 /**
- * The local IndexedDB database "booknooked" (Dexie), with its three tables.
+ * The local IndexedDB database "booknooked" (Dexie), with its four tables.
  * Only db/ talks to it: components and pages go through hooks and db/.
  */
 export class BookNookedDatabase extends Dexie {
   books!: EntityTable<Book, 'id'>
   tagCategories!: EntityTable<TagCategory, 'id'>
   tags!: EntityTable<Tag, 'id'>
+  images!: EntityTable<StoredImage, 'id'>
 
   /**
    * Declares the schema and the first-launch seeding.
@@ -25,8 +26,9 @@ export class BookNookedDatabase extends Dexie {
       tagCategories: 'id, order',
       tags: 'id, categoryId, name',
     })
-    // Version 2: favorites no longer exist, their hearts are erased.
-    this.version(2).upgrade((tx) =>
+    // Version 2: pictures of the reading sheets. Favorites no longer
+    // exist, their hearts are erased.
+    this.version(2).stores({ images: 'id, bookId' }).upgrade((tx) =>
       tx.table('books').toCollection().modify((book: { favorite?: unknown }) => {
         delete book.favorite
       }),

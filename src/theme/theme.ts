@@ -69,6 +69,20 @@ function tartanBackground(base: string, band: string): string {
   return `${stripes('90deg')}, ${stripes('0deg')}, ${weave}, ${base}`
 }
 
+const kraftPrint = 'repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.035) 0 2px, transparent 2px 5px)'
+
+/** Colors of the tags, also offered for the papers. */
+const tagColors = {
+  pink: pastel.pink,
+  mint: pastel.mint,
+  sky: pastel.blue,
+  lemon: pastel.yellow,
+  coral: washed.burgundy,
+  sage: washed.sage,
+  periwinkle: washed.slate,
+  butter: washed.mustard,
+} as const
+
 const penLine = 'rgba(90, 120, 140, 0.16)' // blue lines of the papers
 const penLineStrong = 'rgba(90, 120, 140, 0.25)'
 
@@ -158,16 +172,7 @@ export const theme = {
   // Fake covers, for books without an image.
   coverTints: [washed.burgundy, washed.sage, washed.slate, washed.mustard],
   // Palette of the tags. Data stores only the keys (e.g. 'pink').
-  tagPalette: {
-    pink: pastel.pink,
-    mint: pastel.mint,
-    sky: pastel.blue,
-    lemon: pastel.yellow,
-    coral: washed.burgundy,
-    sage: washed.sage,
-    periwinkle: washed.slate,
-    butter: washed.mustard,
-  },
+  tagPalette: tagColors,
   // Spines of the books on the home page, with a readable text color.
   spines: [
     { background: tartan.burgundy, text: cream.paper },
@@ -186,15 +191,28 @@ export const theme = {
   // Boards of the bookcase, one at the bottom of each shelf, and the shade
   // they throw on the shelf below.
   shelfBoards: `repeating-linear-gradient(180deg, ${fade(ink.main, 0.32)} 0, ${fade(ink.main, 0.16)} 12px, ${fade(ink.main, 0.16)} ${shelf.height - shelf.board}px, ${cream.rings} ${shelf.height - shelf.board}px, ${cream.rings} ${shelf.height}px)`,
-  // Papers of the notebook: the value of a CSS `background`.
+  // Papers of the notebook.
   paper: {
     page: `radial-gradient(rgba(90, 120, 140, 0.22) 1px, transparent 1.2px) 0 0 / 18px 18px, ${cream.page}`,
     rings: `radial-gradient(circle, ${ink.main} 3.5px, transparent 4px) 5px 14px / 16px 28px repeat-y, ${cream.rings}`,
     card: cream.paper,
-    grid: `linear-gradient(${penLine} 1px, transparent 1px) 0 0 / 16px 16px, linear-gradient(90deg, ${penLine} 1px, transparent 1px) 0 0 / 16px 16px, ${cream.grid}`,
-    ruled: `linear-gradient(90deg, transparent 30px, ${fade(ink.marginRed, 0.45)} 30px 31px, transparent 31px), repeating-linear-gradient(0deg, transparent 0 23px, ${penLineStrong} 23px 24px), ${cream.ruled}`,
-    kraft: `repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.035) 0 2px, transparent 2px 5px), ${cream.kraft}`,
-    kraftMuted: '#4a3f30', // muted text on kraft
+    // What is printed on each paper, over its color (CSS `background-image`).
+    prints: {
+      grid: `linear-gradient(${penLine} 1px, transparent 1px), linear-gradient(90deg, ${penLine} 1px, transparent 1px)`,
+      ruled: `linear-gradient(90deg, transparent 30px, ${fade(ink.marginRed, 0.45)} 30px 31px, transparent 31px), repeating-linear-gradient(0deg, transparent 0 23px, ${penLineStrong} 23px 24px)`,
+      kraft: kraftPrint,
+    },
+    gridSize: '16px 16px',
+    // Color of each paper before the user chooses one.
+    colorOf: { grid: cream.grid, ruled: cream.ruled, kraft: cream.kraft },
+    // Colors offered for a paper. Data stores only the keys.
+    colors: { cream: cream.paper, kraft: cream.kraft, ...tagColors },
+    kraft: `${kraftPrint}, ${cream.kraft}`,
+    muted: '#4a3f30', // muted text, readable on every paper color
+    photo: '#fffdf8', // border of a picture
+    corner: `linear-gradient(135deg, transparent 50%, ${fade(ink.main, 0.35)} 50%)`, // resize corner
+    ribbon: `linear-gradient(180deg, ${fade(cream.paper, 0.5)} 1px, transparent 1px 100%), linear-gradient(0deg, ${fade(cream.paper, 0.5)} 1px, transparent 1px 100%), ${tartan.burgundy}`,
+    pin: `radial-gradient(circle at 38% 34%, ${washed.burgundy} 0 18%, ${ink.marginRed} 22%)`,
     tape: 'rgba(232, 222, 190, 0.8)',
     // Papers of the user's own sections, one after the other.
     tints: [pastel.pink, pastel.mint, pastel.blue, pastel.yellow],
@@ -202,6 +220,8 @@ export const theme = {
   // Edges of the papers: clip-path or mask.
   edges: {
     tornBottom: tornBottom(),
+    // Swallow-tailed ends.
+    ribbon: 'polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%)',
     ticket: ticketMask(9),
     tagTicket: ticketMask(5),
     tagTorn:
@@ -220,6 +240,8 @@ export const theme = {
     coverLifted: '1px 2px 0 rgba(0, 0, 0, 0.15), 8px 18px 26px rgba(0, 0, 0, 0.28)',
     // Used as `filter`, so the shadow follows the torn and notched edges.
     paper: 'drop-shadow(0 1px 0 rgba(0, 0, 0, 0.06)) drop-shadow(0 4px 5px rgba(0, 0, 0, 0.12))',
+    paperLifted: 'drop-shadow(0 2px 0 rgba(0, 0, 0, 0.06)) drop-shadow(0 12px 12px rgba(0, 0, 0, 0.22))',
+    pin: '1px 3px 3px rgba(0, 0, 0, 0.35)',
     tape: '0 1px 2px rgba(0, 0, 0, 0.1)',
   },
   fonts: {
@@ -344,7 +366,7 @@ export const theme = {
     casePadding: '12px 12px 0',
     spineMinWidth: 30,
     spineMaxWidth: 58,
-    spineTitleChars: 18, // longest title and author on one line
+    spineTitleChars: 17, // longest title and author on one line
     spineTitleMax: 46, // longest title on several lines, then cut
     spineHeights: ['158px', '166px', '174px', '182px'],
     spinePadding: '18px 0',
@@ -354,9 +376,13 @@ export const theme = {
     focusOffset: '2px',
     iconStroke: 1.5, // thin line of the icons
     // Notebook: a dense collage, where each paper overlaps the previous one.
+    pieceMinWidth: 150, // narrowest paper or picture, in pixels
+    cornerSize: '20px', // resize corner of a paper
+    dragScrollEdge: 60, // edge that scrolls the page during a drag, in pixels
+    frontLevel: 100000, // above every piece of the page
+    photoPadding: '10px 10px 6px',
     pagePadding: '30px 26px 40px',
     paperWidths: ['96%', '92%', '88%', '94%', '90%'],
-    paperOverlap: '-10px',
     paperPadding: '18px 20px 24px',
     ruledPadding: '18px 20px 24px 42px',
     kraftPadding: '20px 28px',
@@ -365,6 +391,8 @@ export const theme = {
     doubleRuleGap: '3px',
     tapeWidth: '74px',
     tapeHeight: '20px',
+    ribbonHeight: '16px',
+    pinSize: '16px',
     tapeTop: '-10px',
     tapeLefts: ['40%', '12px', '68%'],
     stampBorderWidth: '3px',

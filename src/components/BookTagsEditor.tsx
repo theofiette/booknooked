@@ -23,7 +23,6 @@ import { TextButton } from './Button'
 import { ColorShapePicker } from './ColorShapePicker'
 import { ConfirmDialog, type ConfirmChoice } from './ConfirmDialog'
 import { Icon } from './Icon'
-import { IconButton } from './IconButton'
 import { NameForm } from './NameForm'
 import { TagChip } from './TagChip'
 
@@ -40,9 +39,8 @@ interface PendingConfirm {
 // Inputs: book, the book shown (kept up to date by the page's live query);
 // tags and categories, every tag and category; onError, called with a
 // French message when a save fails.
-// Output: the book's tags (each with a × to take it off the book) and
-// « + Ajouter des tags », which opens a panel listing every category, then
-// the free tags, each folded until the user clicks its name: a click on a
+// Output: the panel that chooses the book's tags, listing every category,
+// then the free tags, each folded until the user clicks its name: a click on a
 // tag puts it on the book or takes it off. The « Modifier les tags » mode
 // creates tags (in a category or free) and categories, renames them,
 // changes their color and shape, and deletes them after a confirmation.
@@ -59,7 +57,6 @@ export function BookTagsEditor({
   onError: (message: string) => void
 }) {
   const theme = useTheme()
-  const [open, setOpen] = useState(false)
   const [editMode, setEditMode] = useState(false)
   const [editing, setEditing] = useState<Editing>(null)
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null)
@@ -68,9 +65,6 @@ export function BookTagsEditor({
 
   const sortedCategories = [...categories].sort((a, b) => a.order - b.order)
   const knownCategories = new Set(categories.map((c) => c.id))
-  const bookTags = book.tagIds
-    .map((id) => tags.find((t) => t.id === id))
-    .filter((t): t is Tag => t !== undefined)
 
   // run
   // In: a database action. Out: nothing.
@@ -252,41 +246,6 @@ export function BookTagsEditor({
 
   return (
     <Wrapper>
-      {bookTags.length === 0 ? (
-        <Muted>Aucun tag pour l’instant.</Muted>
-      ) : (
-        <Chips>
-          {bookTags.map((tag) => (
-            <ChipWithRemove key={tag.id}>
-              <TagChip name={tag.name} appearance={tagAppearance(tag, categories)} />
-              <IconButton
-                type="button"
-                aria-label={`Retirer le tag ${tag.name} de ce livre`}
-                title="Retirer de ce livre"
-                onClick={() => void run(() => setBookTag(book.id, tag.id, false))}
-              >
-                <Icon name="remove" />
-              </IconButton>
-            </ChipWithRemove>
-          ))}
-        </Chips>
-      )}
-
-      <div>
-        <TextButton
-          type="button"
-          aria-expanded={open}
-          onClick={() => {
-            setOpen(!open)
-            setEditMode(false)
-            setEditing(null)
-          }}
-        >
-          {open ? 'Fermer la liste des tags' : '+ Ajouter des tags'}
-        </TextButton>
-      </div>
-
-      {open && (
         <Panel>
           <PanelTop>
             <Muted>
@@ -334,7 +293,6 @@ export function BookTagsEditor({
             </NewCategory>
           )}
         </Panel>
-      )}
 
       {confirm && (
         <ConfirmDialog message={confirm.message} choices={confirm.choices} onCancel={() => setConfirm(null)} />
@@ -460,11 +418,6 @@ const Chips = styled.div`
   gap: ${({ theme }) => theme.spacing.sm};
 `
 
-const ChipWithRemove = styled.span`
-  display: inline-flex;
-  align-items: center;
-`
-
 const Muted = styled.p`
   margin: 0;
   color: ${({ theme }) => theme.text.muted};
@@ -476,6 +429,7 @@ const Panel = styled.div`
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.lg};
   padding: ${({ theme }) => theme.spacing.md};
+  background: ${({ theme }) => theme.surface.windowSolid};
   border: 1px solid ${({ theme }) => theme.line.soft};
   border-radius: ${({ theme }) => theme.radii.control};
 `

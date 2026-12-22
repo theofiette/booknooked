@@ -1,21 +1,21 @@
 // Reading sheet of a book: overall opinion, the reader's own summary,
-// quotes, the book's tags, and custom sections, in an order
-// the user chooses. Pure functions: every change returns a new sheet.
+// quotes, custom sections and pictures. Where they are on the page is in
+// domain/sheetLayout.ts. Pure functions: every change returns a new sheet.
 
+import { forgetPiece } from './sheetLayout'
 import type { CustomSection, Quote, ReadingSheet } from './types'
 
-/** The sections every sheet has; they can be moved but not deleted. */
-export type BuiltInSection = 'review' | 'summary' | 'quotes' | 'tags'
+/** The sections every sheet has; they cannot be deleted. */
+export type BuiltInSection = 'review' | 'summary' | 'quotes'
 
 /** Built-in sections in their default order. */
-export const BUILT_IN_SECTIONS: readonly BuiltInSection[] = ['tags', 'review', 'summary', 'quotes']
+export const BUILT_IN_SECTIONS: readonly BuiltInSection[] = ['review', 'summary', 'quotes']
 
 /** French title of each built-in section. */
 export const BUILT_IN_SECTION_TITLES: Readonly<Record<BuiltInSection, string>> = {
   review: 'Avis',
   summary: 'Résumé',
   quotes: 'Citations',
-  tags: 'Tags',
 }
 
 /** A section as displayed: a built-in one, or a custom one. */
@@ -23,13 +23,10 @@ export type SheetSection =
   | { kind: 'builtIn'; key: BuiltInSection }
   | { kind: 'custom'; section: CustomSection }
 
-/** Direction of a move in the section order. */
-export type MoveDirection = 'up' | 'down'
-
 /**
  * Tells whether a key names a built-in section.
- * In: any key of sectionOrder. Out: true for 'review', 'summary', 'quotes'
- * or 'tags'. Effects: none.
+ * In: any key of sectionOrder. Out: true for 'review', 'summary' or
+ * 'quotes'. Effects: none.
  */
 export function isBuiltInSection(key: string): key is BuiltInSection {
   return (BUILT_IN_SECTIONS as readonly string[]).includes(key)
@@ -71,27 +68,6 @@ export function orderedSections(sheet: ReadingSheet): SheetSection[] {
     const section = sheet.customSections.find((s) => s.id === key)
     return section ? [{ kind: 'custom', section }] : []
   })
-}
-
-/**
- * Moves a section one place up or down.
- * In: a sheet, the section key (built-in key or custom section id) and the
- * direction. Out: a new sheet with an updated sectionOrder; unchanged
- * order if the section is already first (up) or last (down), or unknown.
- * Effects: none.
- */
-export function moveSection(sheet: ReadingSheet, key: string, direction: MoveDirection): ReadingSheet {
-  const order = sectionOrder(sheet)
-  const from = order.indexOf(key)
-  const to = direction === 'up' ? from - 1 : from + 1
-  const moved = order[from]
-  const other = order[to]
-  if (moved === undefined || other === undefined) {
-    return { ...sheet, sectionOrder: order }
-  }
-  order[from] = other
-  order[to] = moved
-  return { ...sheet, sectionOrder: order }
 }
 
 /**
@@ -176,12 +152,38 @@ export function updateCustomSection(
 /**
  * Removes a custom section (the confirmation is asked by the interface).
  * In: a sheet and the section id. Out: a new sheet without it, also gone
- * from the order. Effects: none.
+ * from the order and from the page. Effects: none.
  */
 export function removeCustomSection(sheet: ReadingSheet, id: string): ReadingSheet {
   return {
-    ...sheet,
+    ...forgetPiece(sheet, id),
     customSections: sheet.customSections.filter((s) => s.id !== id),
     sectionOrder: sectionOrder(sheet).filter((key) => key !== id),
   }
+}
+
+/**
+ * Adds a picture, without a caption.
+ * In: a sheet and the picture's id. Out: a new sheet. Effects: none.
+ */
+export function addSheetImage(sheet: ReadingSheet, id: string): ReadingSheet {
+  return { ...sheet, images: [...(sheet.images ?? []), { id, caption: '' }] }
+}
+
+/**
+ * Changes the caption of a picture.
+ * In: a sheet, the picture's id and the text. Out: a new sheet.
+ * Effects: none.
+ */
+export function setImageCaption(sheet: ReadingSheet, id: string, caption: string): ReadingSheet {
+  return { ...sheet, images: sheet.images?.map((i) => (i.id === id ? { ...i, caption } : i)) }
+}
+
+/**
+ * Removes a picture.
+ * In: a sheet and the picture's id. Out: a new sheet without it, its place
+ * nor its look. Effects: none.
+ */
+export function removeSheetImage(sheet: ReadingSheet, id: string): ReadingSheet {
+  return { ...forgetPiece(sheet, id), images: sheet.images?.filter((i) => i.id !== id) }
 }

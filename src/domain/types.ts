@@ -26,13 +26,48 @@ export interface CustomSection {
   content: string
 }
 
+/** A picture glued on the reading sheet; the picture itself is in the
+ * images table, under the same id. */
+export interface SheetImage {
+  id: string // UUID
+  caption: string // may be empty
+}
+
+/** Where a piece is glued on the page of the reading sheet. Sizes across
+ * are shares of the page's width (0 to 1), to follow the window. */
+export interface PiecePlace {
+  x: number // left edge, share of the page
+  y: number // top edge, in pixels
+  width?: number // share of the page; absent for a tag sticker
+  height?: number // smallest height, in pixels; a longer text goes past it
+  level: number // the highest is on top
+}
+
+/** What holds a paper on the page. */
+export type Fastener = 'tape' | 'ribbon' | 'pin'
+
+/** Every fastener, in the order of the clicks. */
+export const FASTENERS: readonly Fastener[] = ['tape', 'ribbon', 'pin']
+
+/** Look of a paper chosen by the user; absent = the usual look. */
+export interface PieceLook {
+  color?: string // key of theme.paper.colors
+  fastener?: Fastener // absent = tape
+}
+
 /** The reading sheet, stored inside its book. */
 export interface ReadingSheet {
   summary: string // summary written by the user
   review: string // overall opinion
   quotes: Quote[]
   customSections: CustomSection[]
-  // Display order of the sections: 'review', 'summary', 'quotes', 'tags'
+  images?: SheetImage[] // absent = none
+  // Free layout. The keys are 'review', 'summary', 'quotes', a custom
+  // section id, an image id, or 'tag:' and a tag id (see
+  // domain/sheetLayout.ts). A piece without a place is laid out by the page.
+  places?: Record<string, PiecePlace>
+  looks?: Record<string, PieceLook>
+  // Order of the papers not placed yet: 'review', 'summary', 'quotes'
   // and custom section ids. Optional: absent on books saved before step 5,
   // where the default order applies (see domain/readingSheet.ts).
   sectionOrder?: string[]
@@ -90,6 +125,13 @@ export interface Tag {
   shape?: TagShape // free tags only; others use their category's shape
 }
 
+/** A picture, stored in its own table. */
+export interface StoredImage {
+  id: string // UUID, the same as in the sheet
+  bookId: string
+  dataUrl: string // 'data:image/jpeg;base64,…'
+}
+
 /** Current version of the data model, written in every export. */
 export const SCHEMA_VERSION = 1
 
@@ -100,4 +142,5 @@ export interface BackupFile {
   books: Book[]
   tagCategories: TagCategory[]
   tags: Tag[]
+  images: StoredImage[]
 }

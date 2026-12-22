@@ -6,13 +6,19 @@ import { isDay } from '../domain/readingDates'
 import { isValidRating } from '../domain/rating'
 import { isBookStatus } from '../domain/status'
 import {
+  FASTENERS,
   SCHEMA_VERSION,
   TAG_SHAPES,
   type BackupFile,
   type Book,
   type CustomSection,
+  type Fastener,
+  type PieceLook,
+  type PiecePlace,
   type Quote,
   type ReadingSheet,
+  type SheetImage,
+  type StoredImage,
   type Tag,
   type TagCategory,
   type TagShape,
@@ -33,11 +39,11 @@ export class InvalidBackupError extends Error {
 /**
  * Builds the content of a backup.
  * In: the whole library and the current date. Out: the backup, which
- * holds the three tables and nothing else (never the Google Books key).
+ * holds the four tables and nothing else (never the Google Books key).
  * Effects: none.
  */
 export function buildBackup(
-  data: Pick<BackupFile, 'books' | 'tagCategories' | 'tags'>,
+  data: Pick<BackupFile, 'books' | 'tagCategories' | 'tags' | 'images'>,
   now: Date,
 ): BackupFile {
   return {
@@ -47,6 +53,7 @@ export function buildBackup(
     books: data.books,
     tagCategories: data.tagCategories,
     tags: data.tags,
+    images: data.images,
   }
 }
 
@@ -92,6 +99,8 @@ export function parseBackup(text: string): BackupFile {
     books: checkTable(value.books, 'books', isBook).map(withoutFavorite),
     tagCategories: checkTable(value.tagCategories, 'tagCategories', isTagCategory),
     tags: checkTable(value.tags, 'tags', isTag),
+    // Absent from the files saved before pictures existed.
+    images: value.images === undefined ? [] : checkTable(value.images, 'images', isStoredImage),
   }
 }
 
@@ -184,6 +193,9 @@ function isReadingSheet(value: unknown): value is ReadingSheet {
     isString(value.review) &&
     isListOf(value.quotes, isQuote) &&
     isListOf(value.customSections, isCustomSection) &&
+    isOptional(value.images, (images): images is SheetImage[] => isListOf(images, isSheetImage)) &&
+    isOptional(value.places, (places): places is Record<string, PiecePlace> => isRecordOf(places, isPiecePlace)) &&
+    isOptional(value.looks, (looks): looks is Record<string, PieceLook> => isRecordOf(looks, isPieceLook)) &&
     isOptional(value.sectionOrder, (order): order is string[] => isListOf(order, isString))
   )
 }
@@ -196,6 +208,37 @@ function isQuote(value: unknown): value is Quote {
 /** Checks a custom section. In: any value. Out: true if valid. Effects: none. */
 function isCustomSection(value: unknown): value is CustomSection {
   return isRecord(value) && isId(value.id) && isString(value.title) && isString(value.content)
+}
+
+/** Checks a picture of a sheet. In: any value. Out: true if valid. Effects: none. */
+function isSheetImage(value: unknown): value is SheetImage {
+  return isRecord(value) && isId(value.id) && isString(value.caption)
+}
+
+/** Checks a place on the page. In: any value. Out: true if valid. Effects: none. */
+function isPiecePlace(value: unknown): value is PiecePlace {
+  return (
+    isRecord(value) &&
+    isNumber(value.x) &&
+    isNumber(value.y) &&
+    isNumber(value.level) &&
+    isOptional(value.width, isNumber) &&
+    isOptional(value.height, isNumber)
+  )
+}
+
+/** Checks the look of a paper. In: any value. Out: true if valid. Effects: none. */
+function isPieceLook(value: unknown): value is PieceLook {
+  return (
+    isRecord(value) &&
+    isOptional(value.color, isString) &&
+    isOptional(value.fastener, (f): f is Fastener => FASTENERS.some((known) => known === f))
+  )
+}
+
+/** Checks a stored picture. In: any value. Out: true if valid. Effects: none. */
+function isStoredImage(value: unknown): value is StoredImage {
+  return isRecord(value) && isId(value.id) && isId(value.bookId) && isString(value.dataUrl) && value.dataUrl.startsWith('data:image/')
 }
 
 /** Checks a tag category. In: any value. Out: true if valid. Effects: none. */
@@ -230,6 +273,15 @@ function isShape(value: unknown): value is TagShape {
 /** Checks an object. In: any value. Out: true for a non-array object. Effects: none. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * Checks an object used as a dictionary.
+ * In: any value and the check of one entry. Out: true for an object whose
+ * entries are all valid. Effects: none.
+ */
+function isRecordOf<T>(value: unknown, check: (v: unknown) => v is T): value is Record<string, T> {
+  return isRecord(value) && Object.values(value).every(check)
 }
 
 /** Checks a text. In: any value. Out: true for a string. Effects: none. */

@@ -3,11 +3,13 @@ import { emptyReadingSheet } from './book'
 import {
   addCustomSection,
   addQuote,
-  moveSection,
+  addSheetImage,
   orderedSections,
   removeCustomSection,
   removeQuote,
+  removeSheetImage,
   sectionOrder,
+  setImageCaption,
   updateCustomSection,
   updateQuote,
 } from './readingSheet'
@@ -26,18 +28,18 @@ function sheetWithSections(): ReadingSheet {
 
 describe('sectionOrder', () => {
   it('gives the default order for a sheet without one', () => {
-    expect(sectionOrder(emptyReadingSheet())).toEqual(['tags', 'review', 'summary', 'quotes'])
-    expect(sectionOrder(sheetWithSections())).toEqual(['tags', 'review', 'summary', 'quotes', 'c1', 'c2'])
+    expect(sectionOrder(emptyReadingSheet())).toEqual(['review', 'summary', 'quotes'])
+    expect(sectionOrder(sheetWithSections())).toEqual(['review', 'summary', 'quotes', 'c1', 'c2'])
   })
 
   it('keeps the saved order and appends what is missing', () => {
     const sheet = { ...sheetWithSections(), sectionOrder: ['c2', 'quotes'] }
-    expect(sectionOrder(sheet)).toEqual(['c2', 'quotes', 'tags', 'review', 'summary', 'c1'])
+    expect(sectionOrder(sheet)).toEqual(['c2', 'quotes', 'review', 'summary', 'c1'])
   })
 
-  it('drops unknown keys and repeats', () => {
-    const sheet = { ...sheetWithSections(), sectionOrder: ['gone', 'tags', 'tags', 'c1'] }
-    expect(sectionOrder(sheet)).toEqual(['tags', 'c1', 'review', 'summary', 'quotes', 'c2'])
+  it('drops unknown keys (tags were a section once) and repeats', () => {
+    const sheet = { ...sheetWithSections(), sectionOrder: ['gone', 'tags', 'c1', 'c1'] }
+    expect(sectionOrder(sheet)).toEqual(['c1', 'review', 'summary', 'quotes', 'c2'])
   })
 })
 
@@ -47,33 +49,7 @@ describe('orderedSections', () => {
     const sections = orderedSections(sheet)
     expect(sections[0]).toEqual({ kind: 'custom', section: { id: 'c2', title: 'Playlist', content: '' } })
     expect(sections[1]).toEqual({ kind: 'builtIn', key: 'review' })
-    expect(sections).toHaveLength(6)
-  })
-})
-
-describe('moveSection', () => {
-  it('moves a section up and down', () => {
-    const sheet = sheetWithSections()
-    expect(sectionOrder(moveSection(sheet, 'quotes', 'up'))).toEqual([
-      'tags', 'review', 'quotes', 'summary', 'c1', 'c2',
-    ])
-    expect(sectionOrder(moveSection(sheet, 'c1', 'down'))).toEqual([
-      'tags', 'review', 'summary', 'quotes', 'c2', 'c1',
-    ])
-  })
-
-  it('does nothing past the ends or for an unknown key', () => {
-    const sheet = sheetWithSections()
-    const order = sectionOrder(sheet)
-    expect(sectionOrder(moveSection(sheet, 'tags', 'up'))).toEqual(order)
-    expect(sectionOrder(moveSection(sheet, 'c2', 'down'))).toEqual(order)
-    expect(sectionOrder(moveSection(sheet, 'nope', 'up'))).toEqual(order)
-  })
-
-  it('does not modify the original sheet', () => {
-    const sheet = sheetWithSections()
-    moveSection(sheet, 'tags', 'up')
-    expect(sheet.sectionOrder).toBeUndefined()
+    expect(sections).toHaveLength(5)
   })
 })
 
@@ -127,5 +103,16 @@ describe('custom sections', () => {
     const sheet = removeCustomSection({ ...sheetWithSections(), sectionOrder: ['c1', 'review'] }, 'c1')
     expect(sheet.customSections.map((s) => s.id)).toEqual(['c2'])
     expect(sheet.sectionOrder).not.toContain('c1')
+  })
+})
+
+describe('pictures', () => {
+  it('adds a picture, changes its caption and removes it with its place', () => {
+    let sheet = addSheetImage(addSheetImage(emptyReadingSheet(), 'i1'), 'i2')
+    sheet = setImageCaption(sheet, 'i1', 'Pemberley')
+    expect(sheet.images).toEqual([{ id: 'i1', caption: 'Pemberley' }, { id: 'i2', caption: '' }])
+    sheet = removeSheetImage({ ...sheet, places: { i1: { x: 0, y: 0, level: 1 } } }, 'i1')
+    expect(sheet.images).toEqual([{ id: 'i2', caption: '' }])
+    expect(sheet.places).toEqual({})
   })
 })
