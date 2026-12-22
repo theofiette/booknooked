@@ -18,7 +18,7 @@ export interface NewBookInput {
 
 /** Fields that callers may change on an existing book. */
 export type BookChanges = Partial<
-  Omit<Book, 'id' | 'createdAt' | 'updatedAt' | 'queuePosition'>
+  Omit<Book, 'id' | 'createdAt' | 'updatedAt' | 'queuePosition' | 'wantedPosition'>
 >
 
 /** Status proposed by default when a book is added (validated decision). */
@@ -36,7 +36,8 @@ export function emptyReadingSheet(): ReadingSheet {
  * Builds a complete Book from the user's input.
  * In: the input, the new id and the current ISO time.
  * Out: a Book with defaults (status 'voulu', not favorite, no tags, empty
- * sheet) and no queuePosition (the database sets it). Effects: none.
+ * sheet) and no queuePosition nor wantedPosition (the database sets them).
+ * Effects: none.
  */
 export function createBook(input: NewBookInput, id: string, now: string): Book {
   return removeUndefined({
@@ -63,8 +64,8 @@ export function createBook(input: NewBookInput, id: string, now: string): Book {
  * Applies changes to a book.
  * In: the current book, the changes and the current ISO time.
  * Out: a new Book; a change set to undefined removes that optional field,
- * duplicate tag ids are dropped, updatedAt is refreshed. queuePosition is
- * kept as is (the database handles it). Effects: none.
+ * duplicate tag ids are dropped, updatedAt is refreshed. queuePosition and
+ * wantedPosition are kept as is (the database handles them). Effects: none.
  */
 export function applyBookChanges(book: Book, changes: BookChanges, now: string): Book {
   const merged: Book = { ...book, ...changes, updatedAt: now }

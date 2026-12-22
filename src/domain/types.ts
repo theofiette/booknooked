@@ -50,6 +50,7 @@ export interface Book {
   description?: string // publisher's summary (Google Books)
   status: BookStatus
   queuePosition?: number // order in the timeline, only when status = 'a_lire'
+  wantedPosition?: number // order in the wanted list, only when status = 'voulu'
   rating?: number // 0.5 to 5 by steps of 0.5; absent = not rated
   favorite: boolean
   tagIds: string[]

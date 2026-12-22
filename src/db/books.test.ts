@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { addQuote } from '../domain/readingSheet'
-import { addBook, deleteBook, DuplicateBookError, editReadingSheet, getBook, setBookTag, listBooks, updateBook } from './books'
+import { addBook, deleteBook, DuplicateBookError, editReadingSheet, getBook, listBooks, placeInTimeline, setBookTag, updateBook } from './books'
 import { db, openDatabase } from './database'
 
 beforeEach(async () => {
@@ -15,6 +15,14 @@ async function queue(): Promise<[string, number | undefined][]> {
   return books
     .sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0))
     .map((b) => [b.title, b.queuePosition])
+}
+
+/** Reads the wanted list as [title, position] pairs, in order. */
+async function wanted(): Promise<[string, number | undefined][]> {
+  const books = await db.books.where('status').equals('voulu').toArray()
+  return books
+    .sort((a, b) => (a.wantedPosition ?? 0) - (b.wantedPosition ?? 0))
+    .map((b) => [b.title, b.wantedPosition])
 }
 
 describe('addBook / getBook', () => {
@@ -215,5 +223,146 @@ describe('setBookTag', () => {
     const book = await addBook({ title: 'Fourth Wing', authors: ['Rebecca Yarros'] })
     await Promise.all([setBookTag(book.id, 'a', true), setBookTag(book.id, 'b', true)])
     expect((await getBook(book.id))?.tagIds.sort()).toEqual(['a', 'b'])
+  })
+})
+
+describe('wanted list positions', () => {
+  it('puts each new wanted book at the top', async () => {
+    await addBook({ title: 'A', authors: [] })
+    await addBook({ title: 'B', authors: [] })
+    const c = await addBook({ title: 'C', authors: [] })
+    expect(c.wantedPosition).toBe(0)
+    expect(await wanted()).toEqual([
+      ['C', 0],
+      ['B', 1],
+      ['A', 2],
+    ])
+  })
+
+  it('puts a book set back to voulu at the top, and renumbers when it leaves', async () => {
+    const a = await addBook({ title: 'A', authors: [] })
+    await addBook({ title: 'B', authors: [] })
+    const q = await addBook({ title: 'Q', authors: [], status: 'a_lire' })
+    await updateBook(a.id, { status: 'lu' })
+    expect(await wanted()).toEqual([['B', 0]])
+    expect((await getBook(a.id))?.wantedPosition).toBeUndefined()
+    await updateBook(q.id, { status: 'voulu' })
+    expect(await wanted()).toEqual([
+      ['Q', 0],
+      ['B', 1],
+    ])
+    expect((await getBook(q.id))?.queuePosition).toBeUndefined()
+  })
+
+  it('renumbers the wanted list when a wanted book is deleted', async () => {
+    await addBook({ title: 'A', authors: [] })
+    const b = await addBook({ title: 'B', authors: [] })
+    await addBook({ title: 'C', authors: [] })
+    await deleteBook(b.id)
+    expect(await wanted()).toEqual([
+      ['C', 0],
+      ['A', 1],
+    ])
+  })
+
+  it('keeps the position when other fields change', async () => {
+    const a = await addBook({ title: 'A', authors: [] })
+    await addBook({ title: 'B', authors: [] })
+    await updateBook(a.id, { title: 'A2' })
+    expect(await wanted()).toEqual([
+      ['B', 0],
+      ['A2', 1],
+    ])
+  })
+})
+
+describe('placeInTimeline', () => {
+  it('moves a book inside the timeline and keeps positions continuous', async () => {
+    const a = await addBook({ title: 'A', authors: [], status: 'a_lire' })
+    await addBook({ title: 'B', authors: [], status: 'a_lire' })
+    await addBook({ title: 'C', authors: [], status: 'a_lire' })
+    const moved = await placeInTimeline(a.id, 'queue', 2)
+    expect(moved.queuePosition).toBe(2)
+    expect(await queue()).toEqual([
+      ['B', 0],
+      ['C', 1],
+      ['A', 2],
+    ])
+  })
+
+  it('moves a book inside the wanted list', async () => {
+    const a = await addBook({ title: 'A', authors: [] })
+    await addBook({ title: 'B', authors: [] })
+    await addBook({ title: 'C', authors: [] })
+    await placeInTimeline(a.id, 'wanted', 0)
+    expect(await wanted()).toEqual([
+      ['A', 0],
+      ['C', 1],
+      ['B', 2],
+    ])
+  })
+
+  it('brings a wanted book into the timeline at the index, as a_lire', async () => {
+    await addBook({ title: 'A', authors: [], status: 'a_lire' })
+    await addBook({ title: 'B', authors: [], status: 'a_lire' })
+    await addBook({ title: 'V', authors: [] })
+    const w = await addBook({ title: 'W', authors: [] })
+    const placed = await placeInTimeline(w.id, 'queue', 1)
+    expect(placed.status).toBe('a_lire')
+    expect(placed.wantedPosition).toBeUndefined()
+    expect(await getBook(w.id)).toEqual(placed)
+    expect(await queue()).toEqual([
+      ['A', 0],
+      ['W', 1],
+      ['B', 2],
+    ])
+    expect(await wanted()).toEqual([['V', 0]])
+  })
+
+  it('sends a timeline book back to the wanted list at the index, as voulu', async () => {
+    await addBook({ title: 'A', authors: [], status: 'a_lire' })
+    const b = await addBook({ title: 'B', authors: [], status: 'a_lire' })
+    await addBook({ title: 'V', authors: [] })
+    await addBook({ title: 'W', authors: [] })
+    const placed = await placeInTimeline(b.id, 'wanted', 1)
+    expect(placed.status).toBe('voulu')
+    expect(placed.queuePosition).toBeUndefined()
+    expect(await queue()).toEqual([['A', 0]])
+    expect(await wanted()).toEqual([
+      ['W', 0],
+      ['B', 1],
+      ['V', 2],
+    ])
+  })
+
+  it('puts a book at the end when the index is too large', async () => {
+    await addBook({ title: 'A', authors: [], status: 'a_lire' })
+    const w = await addBook({ title: 'W', authors: [] })
+    await placeInTimeline(w.id, 'queue', 99)
+    expect(await queue()).toEqual([
+      ['A', 0],
+      ['W', 1],
+    ])
+  })
+
+  it('refuses a book that is read, being read or abandoned', async () => {
+    const read = await addBook({ title: 'R', authors: [], status: 'lu' })
+    await expect(placeInTimeline(read.id, 'queue', 0)).rejects.toThrow()
+    expect((await getBook(read.id))?.status).toBe('lu')
+  })
+
+  it('throws for an unknown book', async () => {
+    await expect(placeInTimeline('nope', 'wanted', 0)).rejects.toThrow()
+  })
+
+  it('renumbers the timeline when a book starts', async () => {
+    await addBook({ title: 'A', authors: [], status: 'a_lire' })
+    const b = await addBook({ title: 'B', authors: [], status: 'a_lire' })
+    await addBook({ title: 'C', authors: [], status: 'a_lire' })
+    await updateBook(b.id, { status: 'en_cours' })
+    expect(await queue()).toEqual([
+      ['A', 0],
+      ['C', 1],
+    ])
   })
 })
