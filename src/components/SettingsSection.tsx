@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import styled from 'styled-components'
+import { serifTitle } from '../theme/mixins'
 
 // SettingsSection
 // Inputs: title, the section's heading; children, its content.
@@ -23,8 +24,8 @@ const Section = styled.section`
 
 const Title = styled.h2`
   margin: 0;
+  ${serifTitle}
   font-size: ${({ theme }) => theme.fontSizes.sectionTitle};
-  font-weight: ${({ theme }) => theme.fontWeights.bold};
 `
 
 // SettingsText
@@ -33,7 +34,7 @@ const Title = styled.h2`
 // Effects: none.
 export const SettingsText = styled.p<{ $error?: boolean }>`
   margin: 0;
-  color: ${({ theme, $error }) => ($error ? theme.colors.error : theme.colors.textMuted)};
+  color: ${({ theme, $error }) => ($error ? theme.text.error : theme.text.muted)};
 `
 
 // SettingsActions

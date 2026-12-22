@@ -5,6 +5,27 @@
 import { normalizeForComparison } from './duplicates'
 import type { Tag, TagCategory, TagShape } from './types'
 
+/**
+ * Colors of the neutral look (steps 2 to 9) that left the palette at step
+ * 10, with the closest color that replaces each of them. Saved tags and old
+ * backups may still hold these keys.
+ */
+const REPLACED_COLORS: Readonly<Record<string, string>> = {
+  peach: 'butter',
+  lavender: 'sky',
+  lilac: 'pink',
+  aqua: 'mint',
+}
+
+/**
+ * Gives the palette key to use for a saved color.
+ * In: the key stored in the database. Out: the same key, or its
+ * replacement when it left the palette. Effects: none.
+ */
+export function currentColor(key: string): string {
+  return Object.hasOwn(REPLACED_COLORS, key) ? (REPLACED_COLORS[key] ?? key) : key
+}
+
 /** Shape given to a new category or free tag (the user can change it). */
 export const DEFAULT_NEW_TAG_SHAPE: TagShape = 'circle'
 
@@ -16,10 +37,10 @@ export const DEFAULT_NEW_TAG_SHAPE: TagShape = 'circle'
 export function takenColors(categories: readonly TagCategory[], tags: readonly Tag[]): string[] {
   const known = new Set(categories.map((c) => c.id))
   return [
-    ...categories.map((c) => c.color),
+    ...categories.map((c) => currentColor(c.color)),
     ...tags
       .filter((t) => t.categoryId === undefined || !known.has(t.categoryId))
-      .flatMap((t) => (t.color === undefined ? [] : [t.color])),
+      .flatMap((t) => (t.color === undefined ? [] : [currentColor(t.color)])),
   ]
 }
 

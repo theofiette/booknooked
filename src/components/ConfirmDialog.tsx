@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import styled from 'styled-components'
+import { dialogWindow } from '../theme/mixins'
 import { Button, TextButton } from './Button'
 
 /** One of the choices offered by a confirmation window. */
@@ -64,17 +65,8 @@ export function ConfirmDialog({
 }
 
 const Dialog = styled.dialog`
-  width: 100%;
-  max-width: ${({ theme }) => theme.layout.contentMaxWidth};
-  padding: 0;
-  border: none;
-  border-radius: ${({ theme }) => theme.radii.md};
-  background: ${({ theme }) => theme.colors.background};
-  color: ${({ theme }) => theme.colors.text};
-
-  &::backdrop {
-    background: ${({ theme }) => theme.colors.backdrop};
-  }
+  ${dialogWindow}
+  max-width: ${({ theme }) => theme.layout.modalMaxWidth};
 `
 
 const Content = styled.div`

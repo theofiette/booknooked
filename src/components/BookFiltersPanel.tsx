@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import styled from 'styled-components'
+import { capsLabel } from '../theme/mixins'
 import {
   BOOK_SORTS,
   emptyFilters,
@@ -165,15 +166,14 @@ const TagFilter = styled.div`
 `
 
 const TagFilterTitle = styled.p`
+  ${capsLabel}
   margin: 0;
-  font-size: ${({ theme }) => theme.fontSizes.small};
-  font-weight: ${({ theme }) => theme.fontWeights.bold};
 `
 
 const Group = styled.details`
   & > summary {
     cursor: pointer;
-    color: ${({ theme }) => theme.colors.textMuted};
+    color: ${({ theme }) => theme.text.muted};
     font-size: ${({ theme }) => theme.fontSizes.small};
   }
 
@@ -185,5 +185,6 @@ const Group = styled.details`
 const Chips = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: ${({ theme }) => theme.spacing.xs};
+  gap: ${({ theme }) => theme.spacing.sm};
+  padding: ${({ theme }) => theme.spacing.xs} 0;
 `

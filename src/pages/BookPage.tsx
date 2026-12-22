@@ -1,13 +1,15 @@
 import { useId, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import styled, { useTheme } from 'styled-components'
+import styled from 'styled-components'
 import { paths } from '../app/routes'
 import { BookCover } from '../components/BookCover'
 import { BookForm } from '../components/BookForm'
 import { TextButton } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Field, Select } from '../components/Field'
+import { Icon } from '../components/Icon'
 import { IconButton } from '../components/IconButton'
+import { Notebook } from '../components/Notebook'
 import { PageTitle } from '../components/PageTitle'
 import { ReadingSheetEditor } from '../components/ReadingSheetEditor'
 import { StarRating } from '../components/StarRating'
@@ -20,14 +22,16 @@ import { BOOK_STATUSES, type Book } from '../domain/types'
 import { useBook } from '../hooks/useBook'
 import { useBooks } from '../hooks/useBooks'
 import { useTagCategories, useTags } from '../hooks/useTags'
+import { capsLabel, serifTitle } from '../theme/mixins'
 
 // BookPage
 // Inputs: the book id, read from the address (#/livres/:id).
-// Output: the book page: « ← Retour aux livres », cover, title and
-// authors, status, then favorite and half-star rating for a book read
+// Output: the book page: « Retour aux livres »; in a column on the left,
+// the cover, title and authors, status, then favorite and half-star rating for a book read
 // (« lu ») only; the book's information (pages, language, publication
 // date, publisher's summary when there is one), which only becomes
-// editable after a click on ✎; then its reading sheet (with the tags),
+// editable after a click on the pencil; on the right, its reading sheet
+// (with the tags) in a notebook, stamped « LU » when the book is read;
 // and « Supprimer ce livre ». A message replaces the page when the book does not exist.
 // Effects: database (live read of the book, the library and the tags;
 // every change is saved at once); navigation to the list after a delete.
@@ -45,7 +49,7 @@ export function BookPage() {
       <>
         <PageTitle>Livre introuvable</PageTitle>
         <p>
-          Ce livre n’est pas (ou plus) dans ta bibliothèque. <Link to={paths.books}>Retour à la liste des livres</Link>
+          Ce livre n’est pas (ou plus) dans la bibliothèque. <Link to={paths.books}>Retour aux livres</Link>
         </p>
       </>
     )
@@ -68,12 +72,14 @@ function BookDetails({
   tags: NonNullable<ReturnType<typeof useTags>>
   categories: NonNullable<ReturnType<typeof useTagCategories>>
 }) {
-  const theme = useTheme()
   const navigate = useNavigate()
   const books = useBooks()
   const statusId = useId()
   const titleId = useId()
+  const descriptionId = useId()
   const [form, setForm] = useState<BookFormValues | null>(null)
+  // True once the status has just been set to « lu » here: plays the stamp.
+  const [justRead, setJustRead] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -87,7 +93,7 @@ function BookDetails({
       await updateBook(book.id, changes)
     } catch (failure) {
       console.error('Could not update the book', failure)
-      setError('La modification a échoué. Réessaie.')
+      setError('La modification a échoué. Réessayer.')
     }
   }
 
@@ -106,8 +112,8 @@ function BookDetails({
       }
       setError(
         failure instanceof DuplicateBookError
-          ? 'Un autre livre de ta bibliothèque a déjà ce titre et cet auteur.'
-          : 'La modification a échoué. Réessaie.',
+          ? 'Un autre livre de la bibliothèque a déjà ce titre et cet auteur.'
+          : 'La modification a échoué. Réessayer.',
       )
     } finally {
       setSaving(false)
@@ -124,7 +130,7 @@ function BookDetails({
       void navigate(paths.books)
     } catch (failure) {
       console.error('Could not delete the book', failure)
-      setError('La suppression a échoué. Réessaie.')
+      setError('La suppression a échoué. Réessayer.')
     }
   }
 
@@ -146,7 +152,9 @@ function BookDetails({
   return (
     <Page>
       <div>
-        <Link to={paths.books}>← Retour aux livres</Link>
+        <BackLink to={paths.books}>
+          <Icon name="back" /> Retour aux livres
+        </BackLink>
       </div>
       {form ? (
         <Section aria-label="Modifier les informations">
@@ -164,82 +172,87 @@ function BookDetails({
             }}
           />
         </Section>
-      ) : (
-        <>
-          <Top>
-            <BookCover url={book.coverUrl} title={book.title} size="modal" />
-            <Info>
-              <TitleRow>
-                <Title id={titleId}>{book.title}</Title>
-                <IconButton
-                  type="button"
-                  aria-label="Modifier les informations du livre"
-                  title="Modifier les informations"
-                  onClick={() => setForm(bookFormFromBook(book))}
-                >
-                  {theme.icons.edit}
-                </IconButton>
-              </TitleRow>
-              <Muted>{book.authors.join(', ') || 'Auteur inconnu'}</Muted>
-              <Field label="Statut" htmlFor={statusId}>
-                <Select
-                  id={statusId}
-                  value={book.status}
-                  onChange={(e) => {
-                    if (isBookStatus(e.target.value)) {
-                      void save({ status: e.target.value })
-                    }
-                  }}
-                >
-                  {BOOK_STATUSES.map((status) => (
-                    <option key={status} value={status}>
-                      {STATUS_LABELS[status]}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              {canRateAndFavorite(book.status) && (
-                <>
-                  <StarRating rating={book.rating} onChange={(rating) => void save({ rating })} />
-                  <div>
-                    <TextButton
-                      type="button"
-                      aria-pressed={book.favorite}
-                      onClick={() => void save({ favorite: !book.favorite })}
-                    >
-                      {book.favorite ? '♥ Dans les favoris' : '♡ Ajouter aux favoris'}
-                    </TextButton>
-                  </div>
-                </>
-              )}
-            </Info>
-          </Top>
-
-          {shownDetails.length > 0 && (
-            <Details>
-              {shownDetails.map(([label, value]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </Details>
-          )}
-          {book.description && (
-            <Section aria-label="Résumé de l’éditeur">
-              <SectionTitle>Résumé de l’éditeur</SectionTitle>
-              <Summary>{book.description}</Summary>
-            </Section>
-          )}
-        </>
-      )}
+      ) : null}
 
       {error && <ErrorText role="alert">{error}</ErrorText>}
 
-      <Section aria-label="Fiche de lecture">
-        <SectionTitle>Fiche de lecture</SectionTitle>
-        <ReadingSheetEditor book={book} tags={tags} categories={categories} onError={setError} />
-      </Section>
+      <Columns>
+        {!form && (
+          <Aside>
+            <BookCover url={book.coverUrl} title={book.title} size="modal" />
+            <TitleRow>
+              <Title id={titleId}>{book.title}</Title>
+              <IconButton
+                type="button"
+                aria-label="Modifier les informations du livre"
+                title="Modifier les informations"
+                onClick={() => setForm(bookFormFromBook(book))}
+              >
+                <Icon name="edit" />
+              </IconButton>
+            </TitleRow>
+            <Authors>{book.authors.join(', ') || 'Auteur inconnu'}</Authors>
+            <Field label="Statut" htmlFor={statusId}>
+              <Select
+                id={statusId}
+                value={book.status}
+                onChange={(e) => {
+                  if (isBookStatus(e.target.value)) {
+                    setJustRead(e.target.value === 'lu')
+                    void save({ status: e.target.value })
+                  }
+                }}
+              >
+                {BOOK_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {STATUS_LABELS[status]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            {canRateAndFavorite(book.status) && (
+              <>
+                <div>
+                  <FieldName aria-hidden="true">Note</FieldName>
+                  <StarRating rating={book.rating} onChange={(rating) => void save({ rating })} />
+                </div>
+                <div>
+                  <TextButton
+                    type="button"
+                    aria-pressed={book.favorite}
+                    onClick={() => void save({ favorite: !book.favorite })}
+                  >
+                    <Icon name="heart" filled={book.favorite} />{' '}
+                    {book.favorite ? 'Dans les favoris' : 'Ajouter aux favoris'}
+                  </TextButton>
+                </div>
+              </>
+            )}
+            {shownDetails.length > 0 && (
+              <Details>
+                {shownDetails.map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </Details>
+            )}
+            {book.description && (
+              <section aria-labelledby={descriptionId}>
+                <FieldName as="h2" id={descriptionId}>
+                  Résumé de l’éditeur
+                </FieldName>
+                <Summary>{book.description}</Summary>
+              </section>
+            )}
+          </Aside>
+        )}
+
+        <Notebook read={book.status === 'lu'} justRead={justRead}>
+          <ReadingSheetEditor book={book} tags={tags} categories={categories} onError={setError} />
+        </Notebook>
+      </Columns>
 
       <Danger>
         <TextButton type="button" onClick={() => setConfirmDelete(true)}>
@@ -261,22 +274,27 @@ function BookDetails({
 const Page = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.xl};
-  max-width: ${({ theme }) => theme.layout.contentMaxWidth};
-`
-
-const Top = styled.div`
-  display: flex;
-  align-items: flex-start;
   gap: ${({ theme }) => theme.spacing.lg};
 `
 
-const Info = styled.div`
+const BackLink = styled(Link)`
+  display: inline-flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.xs};
+`
+
+const Columns = styled.div`
   display: flex;
-  min-width: 0;
-  flex: 1;
+  align-items: flex-start;
+  gap: ${({ theme }) => theme.spacing.xl};
+`
+
+const Aside = styled.div`
+  display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.sm};
+  flex-shrink: 0;
+  gap: ${({ theme }) => theme.spacing.md};
+  width: ${({ theme }) => theme.layout.sheetAsideWidth};
 `
 
 const TitleRow = styled.div`
@@ -286,26 +304,30 @@ const TitleRow = styled.div`
 `
 
 const Title = styled.h1`
+  ${serifTitle}
   margin: 0;
+  min-width: 0;
   overflow-wrap: anywhere;
-  font-size: ${({ theme }) => theme.fontSizes.title};
-  font-weight: ${({ theme }) => theme.fontWeights.bold};
+  font-size: ${({ theme }) => theme.fontSizes.bookTitle};
 `
 
-const Muted = styled.p`
+const Authors = styled.p`
   margin: 0;
-  color: ${({ theme }) => theme.colors.textMuted};
+`
+
+const FieldName = styled.p`
+  ${capsLabel}
+  margin: 0 0 ${({ theme }) => theme.spacing.xs};
 `
 
 const Details = styled.dl`
-  display: flex;
-  flex-wrap: wrap;
-  gap: ${({ theme }) => theme.spacing.lg};
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.sm};
   margin: 0;
 
   dt {
-    color: ${({ theme }) => theme.colors.textMuted};
-    font-size: ${({ theme }) => theme.fontSizes.small};
+    ${capsLabel}
   }
 
   dd {
@@ -314,30 +336,23 @@ const Details = styled.dl`
 `
 
 const Section = styled.section`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.md};
-`
-
-const SectionTitle = styled.h2`
-  margin: 0;
-  font-size: ${({ theme }) => theme.fontSizes.sectionTitle};
-  font-weight: ${({ theme }) => theme.fontWeights.bold};
+  max-width: ${({ theme }) => theme.layout.contentMaxWidth};
 `
 
 // The publisher's summary keeps its line breaks.
 const Summary = styled.p`
   margin: 0;
   overflow-wrap: anywhere;
+  font-size: ${({ theme }) => theme.fontSizes.small};
   white-space: pre-line;
 `
 
 const ErrorText = styled.p`
   margin: 0;
-  color: ${({ theme }) => theme.colors.error};
+  color: ${({ theme }) => theme.text.error};
 `
 
 const Danger = styled.div`
-  padding-top: ${({ theme }) => theme.spacing.lg};
-  border-top: 1px solid ${({ theme }) => theme.colors.border};
+  padding-top: ${({ theme }) => theme.spacing.md};
+  border-top: 1px solid ${({ theme }) => theme.line.soft};
 `

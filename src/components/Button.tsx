@@ -8,9 +8,9 @@ import styled, { css } from 'styled-components'
 const mainActionStyle = css`
   padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
   border: none;
-  border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme }) => theme.colors.accent};
-  color: ${({ theme }) => theme.colors.accentText};
+  border-radius: ${({ theme }) => theme.radii.control};
+  background: ${({ theme }) => theme.action.background};
+  color: ${({ theme }) => theme.action.text};
   font: inherit;
   text-decoration: none;
   cursor: pointer;
@@ -31,10 +31,13 @@ export const Button = styled.button`
 // "Saisie manuelle").
 // Effects: none besides calling the given handlers.
 export const TextButton = styled.button`
+  display: inline-flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.xs};
   padding: 0;
   border: none;
   background: none;
-  color: ${({ theme }) => theme.colors.text};
+  color: ${({ theme }) => theme.text.main};
   font: inherit;
   text-decoration: underline;
   cursor: pointer;

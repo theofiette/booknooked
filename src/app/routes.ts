@@ -12,22 +12,26 @@ export const paths = {
 
 export type AppPath = (typeof paths)[keyof typeof paths]
 
+/** Color of a folder tab: a key of theme.tabTint. */
+export type TabTint = 'burgundy' | 'sage' | 'mustard' | 'slate'
+
 export interface NavItem {
   path: AppPath
   label: string
+  tint: TabTint
 }
 
 // Main sidebar links, in display order.
 export const mainNav: readonly NavItem[] = [
-  { path: paths.home, label: 'Accueil' },
-  { path: paths.books, label: 'Liste des livres' },
-  { path: paths.timeline, label: 'Chronologie' },
-  { path: paths.addBook, label: '+ Ajouter un livre' },
+  { path: paths.home, label: 'Accueil', tint: 'burgundy' },
+  { path: paths.books, label: 'Mes livres', tint: 'slate' },
+  { path: paths.timeline, label: 'Chronologie', tint: 'sage' },
+  { path: paths.addBook, label: '+ Ajouter', tint: 'mustard' },
 ]
 
 // Link shown apart, at the bottom of the sidebar.
 export const bottomNav: readonly NavItem[] = [
-  { path: paths.settings, label: 'Réglages' },
+  { path: paths.settings, label: 'Réglages', tint: 'slate' },
 ]
 
 // bookPath

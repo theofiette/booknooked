@@ -42,13 +42,13 @@ const Card = styled(Link)`
   box-sizing: content-box;
   width: ${({ theme }) => theme.layout.coverModalWidth};
   padding: ${({ theme }) => theme.spacing.sm};
-  border-radius: ${({ theme }) => theme.radii.md};
+  border-radius: ${({ theme }) => theme.radii.control};
   color: inherit;
   text-decoration: none;
 
   &:hover,
   &:focus-visible {
-    background: ${({ theme }) => theme.colors.surface};
+    background: ${({ theme }) => theme.surface.hover};
   }
 `
 
@@ -59,5 +59,5 @@ const Title = styled.span`
 
 const Authors = styled.span`
   overflow-wrap: anywhere;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.text.muted};
 `

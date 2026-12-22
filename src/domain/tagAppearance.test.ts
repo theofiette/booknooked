@@ -25,6 +25,13 @@ describe('tagAppearance', () => {
   })
 })
 
+describe('tagAppearance with a color of the old palette', () => {
+  it('uses the color that replaces it', () => {
+    expect(tagAppearance({ id: '1', name: 'Fae', categoryId: 't' }, [trope]).color).toBe('sky')
+    expect(tagAppearance({ id: '2', name: 'Libre', color: 'aqua', shape: 'star' }, []).color).toBe('mint')
+  })
+})
+
 describe('groupTags', () => {
   it('groups by category order, free tags last, empty groups dropped', () => {
     const tags: Tag[] = [

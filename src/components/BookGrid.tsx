@@ -1,13 +1,14 @@
 import styled from 'styled-components'
 import type { Book } from '../domain/types'
-import { BookCover } from './BookCover'
+import { BookCover, CoverFrame } from './BookCover'
 
 // BookGrid
 // Inputs: books, in display order; onSelect, called with the book the
 // user clicks.
 // Output: a grid of cards (cover + title) that fills the page width.
 // Every title takes the same height: a longer one is cut with « … » and
-// shows in full when the mouse rests on it.
+// shows in full when the mouse rests on it. The cover under the mouse is
+// lifted.
 // Effects: none besides calling onSelect.
 export function BookGrid({ books, onSelect }: { books: readonly Book[]; onSelect: (book: Book) => void }) {
   return (
@@ -38,9 +39,9 @@ const Card = styled.button`
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.sm};
   width: 100%;
-  padding: ${({ theme }) => theme.spacing.sm};
+  padding: 0;
   border: none;
-  border-radius: ${({ theme }) => theme.radii.md};
+  border-radius: ${({ theme }) => theme.radii.control};
   background: none;
   color: inherit;
   font: inherit;
@@ -48,9 +49,22 @@ const Card = styled.button`
   cursor: pointer;
   min-width: 0;
 
-  &:hover,
-  &:focus-visible {
-    background: ${({ theme }) => theme.colors.surface};
+  /* Under the mouse, the book is lifted and slightly turned. */
+  & ${CoverFrame} {
+    transition:
+      transform ${({ theme }) => theme.motion.lift},
+      box-shadow ${({ theme }) => theme.motion.lift};
+  }
+
+  &:hover ${CoverFrame} {
+    box-shadow: ${({ theme }) => theme.shadows.coverLifted};
+    transform: ${({ theme }) => theme.transforms.coverLifted};
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:hover ${CoverFrame} {
+      transform: none;
+    }
   }
 `
 

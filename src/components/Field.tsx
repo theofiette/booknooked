@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import styled, { css } from 'styled-components'
+import { capsLabel } from '../theme/mixins'
 
 // Field
 // Inputs: label, the field name shown to the user; htmlFor, the id of the
@@ -34,26 +35,26 @@ const Wrapper = styled.div`
 `
 
 const Label = styled.label`
-  font-size: ${({ theme }) => theme.fontSizes.small};
-  font-weight: ${({ theme }) => theme.fontWeights.bold};
+  ${capsLabel}
 `
 
 const ErrorText = styled.p`
   margin: 0;
-  color: ${({ theme }) => theme.colors.error};
+  color: ${({ theme }) => theme.text.error};
   font-size: ${({ theme }) => theme.fontSizes.small};
 `
 
 // Input, TextArea, Select
 // Inputs: the usual props of <input>, <textarea> and <select>.
-// Output: form controls with the theme's neutral look.
+// Output: form controls with the theme's look.
 // Effects: none besides calling the given handlers.
 const controlStyle = css`
+  min-height: ${({ theme }) => theme.layout.controlHeight};
   padding: ${({ theme }) => theme.spacing.sm};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme }) => theme.colors.background};
-  color: ${({ theme }) => theme.colors.text};
+  border: 1px solid ${({ theme }) => theme.line.soft};
+  border-radius: ${({ theme }) => theme.radii.control};
+  background: ${({ theme }) => theme.surface.control};
+  color: ${({ theme }) => theme.text.main};
   font: inherit;
 `
 

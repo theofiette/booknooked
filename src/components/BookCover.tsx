@@ -1,4 +1,5 @@
 import styled from 'styled-components'
+import { stablePick } from '../domain/variety'
 import type { AppTheme } from '../theme/theme'
 
 type CoverSize = 'thumb' | 'preview' | 'modal' | 'fill'
@@ -25,33 +26,73 @@ function coverWidth(theme: AppTheme, size: CoverSize): string {
 // Inputs: url, the cover address (may be missing); title, used as the
 // image's alternative text; size, 'thumb' (search results), 'preview'
 // (form), 'modal' (book preview) or 'fill' (book grid, full width).
-// Output: the cover image, always with the same proportions (cropped if
-// needed), or a blank fake cover of the same size when there is no
-// address. Covers are Google Books links: they do not show offline.
+// Output: the cover seen as a book lying flat (shaded spine on the left,
+// shadow), always with the same proportions (cropped if needed). Without
+// an address: a washed color, always the same for a given title, with the
+// title written on it (except on thumbnails, too small to be read).
+// Covers are Google Books links: they do not show offline.
 // Effects: network (the browser loads the image).
 export function BookCover({ url, title, size }: { url?: string; title: string; size: CoverSize }) {
   if (!url) {
-    return <Placeholder $size={size} aria-label={`Pas de couverture pour ${title}`} />
+    return (
+      <CoverFrame $size={size} role="img" aria-label={`Pas de couverture pour ${title}`}>
+        <Fake $title={title} $size={size}>
+          {size !== 'thumb' && title}
+        </Fake>
+      </CoverFrame>
+    )
   }
-  return <Image $size={size} src={url} alt={`Couverture de ${title}`} loading="lazy" />
+  return (
+    <CoverFrame $size={size}>
+      <Image src={url} alt={`Couverture de ${title}`} loading="lazy" />
+    </CoverFrame>
+  )
 }
 
-// Every cover has the same proportions: the image fills the frame and is
-// cropped if its own proportions differ.
-const Image = styled.img<{ $size: CoverSize }>`
+// CoverFrame
+// Inputs: $size, the cover size. Output: the shape of the book: size,
+// corners, shadow and spine. Exported so that a card can lift it on hover.
+// Effects: none.
+export const CoverFrame = styled.span<{ $size: CoverSize }>`
+  position: relative;
   display: block;
   flex-shrink: 0;
   width: ${({ theme, $size }) => coverWidth(theme, $size)};
   aspect-ratio: ${({ theme }) => theme.layout.coverAspectRatio};
-  object-fit: cover;
-  border-radius: ${({ theme }) => theme.radii.sm};
+  border-radius: ${({ theme }) => theme.radii.cover};
+  box-shadow: ${({ theme }) => theme.shadows.cover};
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: ${({ theme, $size }) =>
+      $size === 'thumb' ? theme.layout.coverThumbSpineWidth : theme.layout.coverSpineWidth};
+    border-radius: ${({ theme }) => theme.radii.cover};
+    background: ${({ theme }) => theme.coverSpine};
+  }
 `
 
-const Placeholder = styled.div<{ $size: CoverSize }>`
-  flex-shrink: 0;
-  width: ${({ theme, $size }) => coverWidth(theme, $size)};
-  aspect-ratio: ${({ theme }) => theme.layout.coverAspectRatio};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme }) => theme.colors.placeholderCover};
+// Every cover has the same proportions: the image fills the frame and is
+// cropped if its own proportions differ.
+const Image = styled.img`
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+`
+
+const Fake = styled.span<{ $title: string; $size: CoverSize }>`
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  padding: ${({ theme }) => theme.layout.coverTextPadding};
+  border-radius: inherit;
+  background: ${({ theme, $title }) => stablePick($title, theme.coverTints)};
+  color: ${({ theme }) => theme.text.main};
+  font-family: ${({ theme }) => theme.fonts.title};
+  font-size: ${({ theme, $size }) => ($size === 'preview' ? theme.fontSizes.small : theme.fontSizes.cover)};
+  line-height: ${({ theme }) => theme.lineHeights.title};
+  overflow-wrap: anywhere;
 `

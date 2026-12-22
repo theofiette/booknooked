@@ -1,7 +1,8 @@
-import styled, { useTheme } from 'styled-components'
+import styled from 'styled-components'
 import { formatRating } from '../domain/bookList'
 import { ratingForStar, STAR_COUNT, starFill, type StarHalf } from '../domain/rating'
 import { TextButton } from './Button'
+import { Icon } from './Icon'
 
 // StarRating
 // Inputs: rating, the current rating (0.5 to 5, undefined = not rated);
@@ -19,7 +20,6 @@ export function StarRating({
   rating: number | undefined
   onChange: (rating: number | undefined) => void
 }) {
-  const theme = useTheme()
   const halves: StarHalf[] = ['left', 'right']
   return (
     <Row>
@@ -28,10 +28,10 @@ export function StarRating({
           const fill = starFill(rating, index)
           return (
             <Star key={index}>
-              <span aria-hidden="true">{theme.icons.starEmpty}</span>
+              <Icon name="star" />
               {fill !== 'empty' && (
                 <Filled aria-hidden="true" $half={fill === 'half'}>
-                  {theme.icons.starFull}
+                  <Icon name="star" filled />
                 </Filled>
               )}
               {halves.map((half) => {
@@ -73,12 +73,12 @@ const Stars = styled.div`
   display: inline-flex;
 `
 
-// One star: the empty glyph, the filled glyph drawn over it (cut in half
+// One star: the empty star, the filled star drawn over it (cut in half
 // for a half star), and two invisible buttons covering each half.
 const Star = styled.span`
   position: relative;
   display: inline-block;
-  color: ${({ theme }) => theme.colors.starEmpty};
+  color: ${({ theme }) => theme.rating.empty};
   font-size: ${({ theme }) => theme.fontSizes.star};
   line-height: 1;
 `
@@ -88,7 +88,7 @@ const Filled = styled.span<{ $half: boolean }>`
   inset: 0;
   overflow: hidden;
   width: ${({ $half }) => ($half ? '50%' : '100%')};
-  color: ${({ theme }) => theme.colors.star};
+  color: ${({ theme }) => theme.rating.full};
 `
 
 const HalfButton = styled.button<{ $half: StarHalf }>`
@@ -104,6 +104,6 @@ const HalfButton = styled.button<{ $half: StarHalf }>`
 `
 
 const Muted = styled.span`
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.text.muted};
   font-size: ${({ theme }) => theme.fontSizes.small};
 `

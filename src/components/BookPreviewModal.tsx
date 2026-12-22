@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import styled from 'styled-components'
+import { dialogWindow, serifTitle } from '../theme/mixins'
 import { bookPath } from '../app/routes'
 import { updateBook } from '../db/books'
 import { formatRating } from '../domain/bookList'
@@ -9,6 +10,7 @@ import { BOOK_STATUSES, type Book, type BookStatus, type Tag, type TagCategory }
 import { BookCover } from './BookCover'
 import { ButtonLink, TextButton } from './Button'
 import { Field, Select } from './Field'
+import { Icon } from './Icon'
 import { TagChip } from './TagChip'
 
 // BookPreviewModal
@@ -106,7 +108,7 @@ export function BookPreviewModal({
                 <Muted>{book.rating === undefined ? 'Pas encore noté' : `Note : ${formatRating(book.rating)} / 5`}</Muted>
                 <div>
                   <TextButton type="button" aria-pressed={book.favorite} onClick={() => void save({ favorite: !book.favorite })}>
-                    {book.favorite ? '♥ Dans les favoris' : '♡ Ajouter aux favoris'}
+                    <Icon name="heart" filled={book.favorite} /> {book.favorite ? 'Dans les favoris' : 'Ajouter aux favoris'}
                   </TextButton>
                 </div>
               </>
@@ -124,7 +126,7 @@ export function BookPreviewModal({
 
         {book.description ? <Summary>{book.description}</Summary> : <Muted>Pas de résumé.</Muted>}
 
-        {saveFailed && <ErrorText role="alert">La modification a échoué. Réessaie.</ErrorText>}
+        {saveFailed && <ErrorText role="alert">La modification a échoué. Réessayer.</ErrorText>}
 
         <Actions>
           <TextButton type="button" onClick={onClose}>
@@ -138,17 +140,8 @@ export function BookPreviewModal({
 }
 
 const Dialog = styled.dialog`
-  width: 100%;
+  ${dialogWindow}
   max-width: ${({ theme }) => theme.layout.modalMaxWidth};
-  padding: 0;
-  border: none;
-  border-radius: ${({ theme }) => theme.radii.md};
-  background: ${({ theme }) => theme.colors.background};
-  color: ${({ theme }) => theme.colors.text};
-
-  &::backdrop {
-    background: ${({ theme }) => theme.colors.backdrop};
-  }
 `
 
 const Content = styled.div`
@@ -174,20 +167,20 @@ const Info = styled.div`
 
 const Title = styled.h2`
   margin: 0;
+  ${serifTitle}
   overflow-wrap: anywhere;
-  font-size: ${({ theme }) => theme.fontSizes.title};
-  font-weight: ${({ theme }) => theme.fontWeights.bold};
+  font-size: ${({ theme }) => theme.fontSizes.bookTitle};
 `
 
 const Muted = styled.p`
   margin: 0;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.text.muted};
 `
 
 const Chips = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: ${({ theme }) => theme.spacing.xs};
+  gap: ${({ theme }) => theme.spacing.sm};
 `
 
 // The publisher's summary keeps its line breaks.
@@ -198,7 +191,7 @@ const Summary = styled.p`
 
 const ErrorText = styled.p`
   margin: 0;
-  color: ${({ theme }) => theme.colors.error};
+  color: ${({ theme }) => theme.text.error};
 `
 
 const Actions = styled.div`

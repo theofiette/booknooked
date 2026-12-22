@@ -13,6 +13,7 @@ import { tagAppearance } from '../domain/tagAppearance'
 import {
   checkCategoryName,
   checkTagName,
+  currentColor,
   DEFAULT_NEW_TAG_SHAPE,
   pickPastelColor,
   takenColors,
@@ -21,6 +22,7 @@ import type { Book, Tag, TagCategory, TagShape } from '../domain/types'
 import { TextButton } from './Button'
 import { ColorShapePicker } from './ColorShapePicker'
 import { ConfirmDialog, type ConfirmChoice } from './ConfirmDialog'
+import { Icon } from './Icon'
 import { IconButton } from './IconButton'
 import { NameForm } from './NameForm'
 import { TagChip } from './TagChip'
@@ -78,7 +80,7 @@ export function BookTagsEditor({
       await action()
     } catch (error) {
       console.error('Could not save the tags', error)
-      onError('La modification des tags a échoué. Réessaie.')
+      onError('La modification des tags a échoué. Réessayer.')
     }
   }
 
@@ -173,7 +175,7 @@ export function BookTagsEditor({
           {editMode && category && !editingCategory && (
             <div>
               <TextButton type="button" onClick={() => setEditing({ kind: 'category', id: category.id })}>
-                {theme.icons.edit} Modifier la catégorie
+                <Icon name="edit" /> Modifier la catégorie
               </TextButton>
             </div>
           )}
@@ -267,7 +269,7 @@ export function BookTagsEditor({
                 title="Retirer de ce livre"
                 onClick={() => void run(() => setBookTag(book.id, tag.id, false))}
               >
-                {theme.icons.remove}
+                <Icon name="remove" />
               </IconButton>
             </ChipWithRemove>
           ))}
@@ -293,8 +295,8 @@ export function BookTagsEditor({
           <PanelTop>
             <Muted>
               {editMode
-                ? 'Clique sur un tag pour le modifier, ou crée des tags et des catégories.'
-                : 'Ouvre une catégorie, puis clique sur un tag pour l’ajouter à ce livre ou le retirer.'}
+                ? 'Cliquer sur un tag pour le modifier, ou créer des tags et des catégories.'
+                : 'Ouvrir une catégorie, puis cliquer sur un tag pour l’ajouter à ce livre ou le retirer.'}
             </Muted>
             <TextButton
               type="button"
@@ -364,7 +366,7 @@ function CategoryEditor({
   onDelete: () => void
   onCancel: () => void
 }) {
-  const [color, setColor] = useState(category.color)
+  const [color, setColor] = useState(currentColor(category.color))
   const [shape, setShape] = useState(category.shape)
   return (
     <Editor>
@@ -459,7 +461,7 @@ const Wrapper = styled.div`
 const Chips = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: ${({ theme }) => theme.spacing.xs};
+  gap: ${({ theme }) => theme.spacing.sm};
 `
 
 const ChipWithRemove = styled.span`
@@ -469,7 +471,7 @@ const ChipWithRemove = styled.span`
 
 const Muted = styled.p`
   margin: 0;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.text.muted};
   font-size: ${({ theme }) => theme.fontSizes.small};
 `
 
@@ -478,8 +480,8 @@ const Panel = styled.div`
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.lg};
   padding: ${({ theme }) => theme.spacing.md};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.md};
+  border: 1px solid ${({ theme }) => theme.line.soft};
+  border-radius: ${({ theme }) => theme.radii.control};
 `
 
 const PanelTop = styled.div`
@@ -527,6 +529,6 @@ const Editor = styled.div`
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.sm};
   padding: ${({ theme }) => theme.spacing.md};
-  border-radius: ${({ theme }) => theme.radii.md};
-  background: ${({ theme }) => theme.colors.surface};
+  border-radius: ${({ theme }) => theme.radii.control};
+  background: ${({ theme }) => theme.surface.hover};
 `

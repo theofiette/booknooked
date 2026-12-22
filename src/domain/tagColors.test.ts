@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { checkCategoryName, checkTagName, pickPastelColor, takenColors } from './tagColors'
+import { theme } from '../theme/theme'
+import { checkCategoryName, checkTagName, currentColor, pickPastelColor, takenColors } from './tagColors'
 import type { Tag, TagCategory } from './types'
 
 const palette = ['pink', 'peach', 'lemon', 'mint']
@@ -21,8 +22,28 @@ describe('takenColors', () => {
   })
 
   it('counts the color of a tag whose category is gone', () => {
-    const orphan: Tag = { id: 'o', name: 'Orphan', categoryId: 'gone', color: 'peach' }
-    expect(takenColors(categories, [orphan])).toEqual(['pink', 'lemon', 'peach'])
+    const orphan: Tag = { id: 'o', name: 'Orphan', categoryId: 'gone', color: 'sage' }
+    expect(takenColors(categories, [orphan])).toEqual(['pink', 'lemon', 'sage'])
+  })
+
+  it('counts a color that left the palette as the one that replaces it', () => {
+    const old: Tag = { id: 'o', name: 'Ancien', color: 'peach', shape: 'star' }
+    expect(takenColors([], [old])).toEqual(['butter'])
+  })
+})
+
+describe('currentColor', () => {
+  it('replaces every color that left the palette by one that exists', () => {
+    const keys = Object.keys(theme.tagPalette)
+    for (const old of ['peach', 'lavender', 'lilac', 'aqua']) {
+      expect(keys).not.toContain(old)
+      expect(keys).toContain(currentColor(old))
+    }
+  })
+
+  it('keeps the other colors', () => {
+    expect(currentColor('mint')).toBe('mint')
+    expect(currentColor('constructor')).toBe('constructor')
   })
 })
 

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import styled, { useTheme } from 'styled-components'
+import styled from 'styled-components'
 import { editReadingSheet } from '../db/books'
 import {
   addCustomSection,
@@ -11,6 +11,7 @@ import {
   removeQuote,
   updateCustomSection,
   updateQuote,
+  type BuiltInSection,
   type SheetSection,
 } from '../domain/readingSheet'
 import type { Book, ReadingSheet, Tag, TagCategory } from '../domain/types'
@@ -19,8 +20,18 @@ import { BookTagsEditor } from './BookTagsEditor'
 import { Button, TextButton } from './Button'
 import { ConfirmDialog, type ConfirmChoice } from './ConfirmDialog'
 import { TextArea } from './Field'
+import { Icon } from './Icon'
 import { IconButton } from './IconButton'
 import { NameForm } from './NameForm'
+import { NotebookPaper, PaperHeading, type PaperKind } from './Notebook'
+
+/** Paper of each built-in section; the user's own ones are pastel. */
+const SECTION_PAPERS: Readonly<Record<BuiltInSection, PaperKind>> = {
+  tags: 'card',
+  review: 'ruled',
+  summary: 'grid',
+  quotes: 'kraft',
+}
 
 /** A confirmation waiting for the user's answer. */
 interface PendingConfirm {
@@ -32,7 +43,7 @@ interface PendingConfirm {
 // Inputs: book, the book whose sheet is shown (kept up to date by the
 // page's live query); tags and categories, for the book's tags; onError,
 // called with a French message when a save fails.
-// Output: the reading sheet, section by section in the user's order:
+// Output: the papers of the notebook (see Notebook), one per section, in the user's order:
 // « Avis », « Résumé », « Citations », « Tags » (the only place where the
 // book's tags are shown and edited) and her own sections. Texts save by themselves; each
 // section moves up or down with ↑ ↓; her own sections can be renamed and
@@ -49,10 +60,10 @@ export function ReadingSheetEditor({
   categories: readonly TagCategory[]
   onError: (message: string) => void
 }) {
-  const theme = useTheme()
   const [renaming, setRenaming] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null)
   const sections = orderedSections(book.sheet)
+  const customIds = book.sheet.customSections.map((s) => s.id)
 
   // edit
   // In: a function that builds the new sheet from the saved one.
@@ -60,7 +71,7 @@ export function ReadingSheetEditor({
   function edit(change: (sheet: ReadingSheet) => ReadingSheet) {
     editReadingSheet(book.id, change).catch((error: unknown) => {
       console.error('Could not save the reading sheet', error)
-      onError('La fiche de lecture n’a pas pu être enregistrée. Réessaie.')
+      onError('La fiche de lecture n’a pas pu être enregistrée. Réessayer.')
     })
   }
 
@@ -128,12 +139,18 @@ export function ReadingSheetEditor({
   }
 
   return (
-    <Wrapper>
+    <>
       {sections.map((section, index) => {
         const key = sectionKey(section)
         const title = section.kind === 'builtIn' ? BUILT_IN_SECTION_TITLES[section.key] : section.section.title
         return (
-          <Section key={key} aria-label={title}>
+          <NotebookPaper
+            key={key}
+            label={title}
+            position={index}
+            kind={section.kind === 'builtIn' ? SECTION_PAPERS[section.key] : 'tint'}
+            tint={customIds.indexOf(key)}
+          >
             {section.kind === 'custom' && renaming === key ? (
               <NameForm
                 label="Titre de la section"
@@ -148,7 +165,7 @@ export function ReadingSheetEditor({
               />
             ) : (
               <Heading>
-                <HeadingText>{title}</HeadingText>
+                <PaperHeading>{title}</PaperHeading>
                 <IconButton
                   type="button"
                   aria-label={`Monter la section ${title}`}
@@ -156,7 +173,7 @@ export function ReadingSheetEditor({
                   disabled={index === 0}
                   onClick={() => edit((sheet) => moveSection(sheet, key, 'up'))}
                 >
-                  {theme.icons.moveUp}
+                  <Icon name="moveUp" />
                 </IconButton>
                 <IconButton
                   type="button"
@@ -165,7 +182,7 @@ export function ReadingSheetEditor({
                   disabled={index === sections.length - 1}
                   onClick={() => edit((sheet) => moveSection(sheet, key, 'down'))}
                 >
-                  {theme.icons.moveDown}
+                  <Icon name="moveDown" />
                 </IconButton>
                 {section.kind === 'custom' && (
                   <>
@@ -175,7 +192,7 @@ export function ReadingSheetEditor({
                       title="Renommer"
                       onClick={() => setRenaming(key)}
                     >
-                      {theme.icons.edit}
+                      <Icon name="edit" />
                     </IconButton>
                     <IconButton
                       type="button"
@@ -194,20 +211,20 @@ export function ReadingSheetEditor({
                         })
                       }
                     >
-                      {theme.icons.remove}
+                      <Icon name="remove" />
                     </IconButton>
                   </>
                 )}
               </Heading>
             )}
             {renderBody(section)}
-          </Section>
+          </NotebookPaper>
         )
       })}
 
-      <Section aria-label="Nouvelle section">
+      <NewSection aria-label="Nouvelle section">
         <Heading>
-          <HeadingText>Nouvelle section</HeadingText>
+          <PaperHeading>Nouvelle section</PaperHeading>
         </Heading>
         <NameForm
           label="Titre de la section (ex. Personnages)"
@@ -216,12 +233,12 @@ export function ReadingSheetEditor({
           check={(name) => (name.trim() === '' ? 'empty' : undefined)}
           onSubmit={(name) => edit((sheet) => addCustomSection(sheet, name, crypto.randomUUID()))}
         />
-      </Section>
+      </NewSection>
 
       {confirm && (
         <ConfirmDialog message={confirm.message} choices={[confirm.choice]} onCancel={() => setConfirm(null)} />
       )}
-    </Wrapper>
+    </>
   )
 }
 
@@ -242,7 +259,6 @@ function QuoteList({
   onUpdate: (id: string, text: string) => void
   onRemove: (id: string) => void
 }) {
-  const theme = useTheme()
   const [draft, setDraft] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editText, setEditText] = useState('')
@@ -282,10 +298,10 @@ function QuoteList({
                 setEditText(quote.text)
               }}
             >
-              {theme.icons.edit}
+              <Icon name="edit" />
             </IconButton>
             <IconButton type="button" aria-label="Supprimer la citation" title="Supprimer" onClick={() => onRemove(quote.id)}>
-              {theme.icons.remove}
+              <Icon name="remove" />
             </IconButton>
           </QuoteRow>
         ),
@@ -311,16 +327,11 @@ function QuoteList({
   )
 }
 
-const Wrapper = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.lg};
-`
-
-const Section = styled.section`
+const NewSection = styled.section`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.sm};
+  margin-top: ${({ theme }) => theme.spacing.xl};
 `
 
 const Heading = styled.div`
@@ -329,16 +340,9 @@ const Heading = styled.div`
   gap: ${({ theme }) => theme.spacing.xs};
 `
 
-const HeadingText = styled.h3`
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-size: ${({ theme }) => theme.fontSizes.body};
-  font-weight: ${({ theme }) => theme.fontWeights.bold};
-`
-
 const Muted = styled.p`
   margin: 0;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.paper.kraftMuted};
   font-size: ${({ theme }) => theme.fontSizes.small};
 `
 
@@ -358,8 +362,6 @@ const QuoteRow = styled.div`
 const Quote = styled.blockquote`
   flex: 1;
   margin: 0;
-  padding-left: ${({ theme }) => theme.spacing.md};
-  border-left: ${({ theme }) => theme.layout.quoteBorderWidth} solid ${({ theme }) => theme.colors.border};
   overflow-wrap: anywhere;
   white-space: pre-line;
 `

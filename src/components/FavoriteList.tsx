@@ -41,7 +41,7 @@ const Row = styled.button`
   width: 100%;
   padding: ${({ theme }) => theme.spacing.sm};
   border: none;
-  border-radius: ${({ theme }) => theme.radii.md};
+  border-radius: ${({ theme }) => theme.radii.control};
   background: none;
   color: inherit;
   font: inherit;
@@ -50,7 +50,7 @@ const Row = styled.button`
 
   &:hover,
   &:focus-visible {
-    background: ${({ theme }) => theme.colors.surface};
+    background: ${({ theme }) => theme.surface.hover};
   }
 `
 
@@ -70,7 +70,7 @@ const Title = styled.span`
 
 const Authors = styled.span`
   overflow: hidden;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.text.muted};
   text-overflow: ellipsis;
   white-space: nowrap;
 `

@@ -13,7 +13,7 @@ export const SEED_CATEGORIES: readonly SeedCategory[] = [
   {
     name: 'Genre',
     color: 'pink',
-    shape: 'circle',
+    shape: 'square',
     tags: [
       'Romance',
       'Fantasy',
@@ -31,7 +31,7 @@ export const SEED_CATEGORIES: readonly SeedCategory[] = [
   },
   {
     name: 'Trope',
-    color: 'lavender',
+    color: 'sky',
     shape: 'star',
     tags: [
       'Enemies to lovers',

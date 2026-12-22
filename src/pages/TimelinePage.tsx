@@ -16,6 +16,7 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useState, type ReactNode } from 'react'
 import styled from 'styled-components'
+import { serifTitle } from '../theme/mixins'
 import { BookPreviewModal } from '../components/BookPreviewModal'
 import { PageTitle } from '../components/PageTitle'
 import { DraggedTimelineRow, SortableTimelineRow } from '../components/TimelineBookRow'
@@ -205,7 +206,7 @@ export function TimelinePage() {
   return (
     <Page>
       <PageTitle>Chronologie</PageTitle>
-      {saveFailed && <ErrorText role="alert">La modification a échoué. Réessaie.</ErrorText>}
+      {saveFailed && <ErrorText role="alert">La modification a échoué. Réessayer.</ErrorText>}
       <DndContext
         sensors={sensors}
         collisionDetection={closestCorners}
@@ -220,13 +221,13 @@ export function TimelinePage() {
           announcements,
           screenReaderInstructions: {
             draggable:
-              'Pour déplacer un livre, appuie sur Espace, puis utilise les flèches. Appuie de nouveau sur Espace pour le déposer, ou sur Échap pour annuler.',
+              'Pour déplacer un livre, appuyer sur Espace, puis utiliser les flèches. Appuyer de nouveau sur Espace pour le déposer, ou sur Échap pour annuler.',
           },
         }}
       >
         <Section>
           <SectionTitle>À lire</SectionTitle>
-          <TimelineList zone="queue" ids={columns.queue} empty="Glisse ici un livre voulu pour prévoir de le lire.">
+          <TimelineList zone="queue" ids={columns.queue} empty="Glisser ici un livre voulu pour prévoir de le lire.">
             {rowsOf(columns.queue).map((book, index) => (
               <SortableTimelineRow
                 key={book.id}
@@ -312,8 +313,8 @@ const Section = styled.section`
 
 const SectionTitle = styled.h2`
   margin: 0;
+  ${serifTitle}
   font-size: ${({ theme }) => theme.fontSizes.sectionTitle};
-  font-weight: ${({ theme }) => theme.fontWeights.bold};
 `
 
 const List = styled.ul<{ $over: boolean }>`
@@ -323,25 +324,25 @@ const List = styled.ul<{ $over: boolean }>`
   min-height: ${({ theme }) => theme.layout.dropZoneMinHeight};
   margin: 0;
   padding: ${({ theme }) => theme.spacing.xs};
-  border: ${({ theme }) => theme.layout.dropZoneBorderWidth} dashed ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.md};
-  background: ${({ theme, $over }) => ($over ? theme.colors.dropZone : 'none')};
+  border: ${({ theme }) => theme.layout.dropZoneBorderWidth} dashed ${({ theme }) => theme.line.soft};
+  border-radius: ${({ theme }) => theme.radii.control};
+  background: ${({ theme, $over }) => ($over ? theme.surface.dropZone : 'none')};
   list-style: none;
 `
 
 const EmptyItem = styled.li`
   margin: auto;
   padding: ${({ theme }) => theme.spacing.md};
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.text.muted};
   text-align: center;
 `
 
 const Muted = styled.p`
   margin: 0;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.text.muted};
 `
 
 const ErrorText = styled.p`
   margin: 0;
-  color: ${({ theme }) => theme.colors.error};
+  color: ${({ theme }) => theme.text.error};
 `

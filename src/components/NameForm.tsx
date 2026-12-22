@@ -6,7 +6,7 @@ import { Input } from './Field'
 
 /** French message of each name problem. */
 const PROBLEM_MESSAGES: Readonly<Record<Exclude<NameProblem, undefined>, string>> = {
-  empty: 'Écris un nom.',
+  empty: 'Le nom est vide.',
   taken: 'Ce nom existe déjà.',
 }
 
@@ -94,6 +94,6 @@ const Line = styled.div`
 
 const ErrorText = styled.p`
   margin: 0;
-  color: ${({ theme }) => theme.colors.error};
+  color: ${({ theme }) => theme.text.error};
   font-size: ${({ theme }) => theme.fontSizes.small};
 `

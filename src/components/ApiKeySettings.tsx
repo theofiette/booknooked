@@ -29,7 +29,7 @@ export function ApiKeySettings() {
       setFailed(false)
     } catch (error) {
       console.error('Could not save the Google Books key', error)
-      setMessage('La modification de la clé a échoué. Réessaie.')
+      setMessage('La modification de la clé a échoué. Réessayer.')
       setFailed(true)
     }
   }

@@ -59,7 +59,9 @@ export interface Book {
   updatedAt: string // ISO 8601
 }
 
-/** Simple shape drawn next to a tag. */
+/** Paper shape of a tag. The keys date from the neutral look and stay as
+ * they are in saved data: circle = pill, triangle = label with an eyelet,
+ * star = torn paper, square = notched ticket. */
 export type TagShape = 'triangle' | 'star' | 'circle' | 'square'
 
 export const TAG_SHAPES: readonly TagShape[] = [
