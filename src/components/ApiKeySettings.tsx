@@ -43,9 +43,6 @@ export function ApiKeySettings() {
 
   return (
     <SettingsSection title="Recherche Google Books">
-      <SettingsText>
-        Cette clé sert à chercher des livres. Elle reste dans ce navigateur et n’est jamais mise dans l’export.
-      </SettingsText>
       <form onSubmit={handleSubmit}>
         <Field label="Clé Google Books" htmlFor={inputId}>
           <Input
