@@ -19,7 +19,7 @@ export function AddBookHeader({ title }: { title: string }) {
 
 const Header = styled.header`
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: ${({ theme }) => theme.spacing.md};
 `

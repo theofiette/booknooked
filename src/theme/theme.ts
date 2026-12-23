@@ -194,7 +194,8 @@ export const theme = {
   // Papers of the notebook.
   paper: {
     page: `radial-gradient(rgba(90, 120, 140, 0.22) 1px, transparent 1.2px) 0 0 / 18px 18px, ${cream.page}`,
-    rings: `radial-gradient(circle, ${ink.main} 3.5px, transparent 4px) 5px 14px / 16px 28px repeat-y, ${cream.rings}`,
+    // Binding: a faint shade around each hole (see edges.holes, same tiles).
+    rings: `radial-gradient(circle, ${fade(ink.main, 0.3)} 4px, transparent 6px) 0 0 / 100% 28px round, ${cream.rings}`,
     // What is printed on each paper, over its color (CSS `background-image`).
     prints: {
       grid: `linear-gradient(${penLine} 1px, transparent 1px), linear-gradient(90deg, ${penLine} 1px, transparent 1px)`,
@@ -226,6 +227,9 @@ export const theme = {
   // Edges of the papers: clip-path or mask.
   edges: {
     tornBottom: tornBottom(),
+    // Holes punched in the binding: the window shows through. 'round' fits a
+    // whole number of holes in the height, so that none is cut.
+    holes: 'radial-gradient(circle, transparent 4px, #000 4.5px) 0 0 / 100% 28px round',
     // Swallow-tailed ends.
     ribbon: 'polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%)',
     ticket: ticketMask(9),
@@ -248,6 +252,7 @@ export const theme = {
     paper: 'drop-shadow(0 1px 0 rgba(0, 0, 0, 0.06)) drop-shadow(0 4px 5px rgba(0, 0, 0, 0.12))',
     paperLifted: 'drop-shadow(0 2px 0 rgba(0, 0, 0, 0.06)) drop-shadow(0 12px 12px rgba(0, 0, 0, 0.22))',
     pin: '1px 3px 3px rgba(0, 0, 0, 0.35)',
+    peek: '0 1px 4px rgba(0, 0, 0, 0.3)', // sheet sliding out of a book
     tape: '0 1px 2px rgba(0, 0, 0, 0.1)',
   },
   fonts: {
@@ -313,6 +318,7 @@ export const theme = {
   },
   transforms: {
     coverLifted: 'translateY(-8px) rotate(-1.5deg)',
+    peekOut: 'translateY(-50px)', // sheet sliding out of a book
     // The spine is upside down (its text reads upwards): down is up.
     spineLifted: 'translateY(8px)',
     stamp: 'rotate(-8deg)',
@@ -346,6 +352,11 @@ export const theme = {
     bookGridColumnMin: '140px', // narrowest column of the book grid
     modalMaxWidth: '640px', // confirmations
     gridTitleLines: 2, // lines of a title in the book grid before it is cut
+    // Miniature of the reading sheet, sliding out of a book of the grid.
+    // Numbers are pixels, used in computations.
+    peekInset: 5, // narrower than the cover, on each side
+    peekHeight: 130, // the bottom stays behind the cover
+    peekMaxTilt: 2, // in degrees, to the left or to the right
     coverAspectRatio: '2 / 3', // every cover, real or fake
     controlHeight: '42px', // text fields and menus
     textAreaMinHeight: '120px',

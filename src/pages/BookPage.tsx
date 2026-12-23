@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import styled from 'styled-components'
-import { paths } from '../app/routes'
+import { listReturn } from '../app/listReturn'
 import { BookCover } from '../components/BookCover'
 import { BookForm } from '../components/BookForm'
 import { TextButton } from '../components/Button'
@@ -36,10 +36,12 @@ import { capsLabel, serifTitle } from '../theme/mixins'
 // (with the tags) in a notebook, stamped « LU » when the book is read;
 // and « Supprimer ce livre ». A message replaces the page when the book does not exist.
 // Effects: database (live read of the book, the library and the tags;
-// every change is saved at once); navigation to the list after a delete.
+// every change is saved at once); navigation to the list, as it was left,
+// from « Retour aux livres » and after a delete.
 export function BookPage() {
   const { id = '' } = useParams()
   const lookup = useBook(id)
+  const back = listReturn(useLocation().state)
   const tags = useTags()
   const categories = useTagCategories()
 
@@ -51,7 +53,7 @@ export function BookPage() {
       <>
         <PageTitle>Livre introuvable</PageTitle>
         <p>
-          Ce livre n’est pas (ou plus) dans la bibliothèque. <Link to={paths.books}>Retour aux livres</Link>
+          Ce livre n’est pas (ou plus) dans la bibliothèque. <Link {...back}>Retour aux livres</Link>
         </p>
       </>
     )
@@ -75,6 +77,7 @@ function BookDetails({
   categories: NonNullable<ReturnType<typeof useTagCategories>>
 }) {
   const navigate = useNavigate()
+  const back = listReturn(useLocation().state)
   const books = useBooks()
   const statusId = useId()
   const titleId = useId()
@@ -129,7 +132,7 @@ function BookDetails({
     setConfirmDelete(false)
     try {
       await deleteBook(book.id)
-      void navigate(paths.books)
+      void navigate(back.to, { state: back.state })
     } catch (failure) {
       console.error('Could not delete the book', failure)
       setError('La suppression a échoué. Réessayer.')
@@ -154,7 +157,7 @@ function BookDetails({
   return (
     <Page>
       <div>
-        <BackLink to={paths.books}>
+        <BackLink {...back}>
           <Icon name="back" /> Retour aux livres
         </BackLink>
       </div>

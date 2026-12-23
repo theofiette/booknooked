@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId } from 'react'
 import styled from 'styled-components'
 import { capsLabel } from '../theme/mixins'
 import {
@@ -8,36 +8,46 @@ import {
   type BookFilters,
   type BookSortKey,
 } from '../domain/bookList'
-import { groupTags, tagAppearance, type TagGroup } from '../domain/tagAppearance'
+import { groupTags, tagAppearance } from '../domain/tagAppearance'
 import type { Tag, TagCategory } from '../domain/types'
 import { TextButton } from './Button'
-import { Field, Input, Select } from './Field'
+import { Input, Select } from './Field'
+import { Icon } from './Icon'
 import { TagChip } from './TagChip'
 
 // BookFiltersPanel
-// Inputs: filters and sort, the current choices; tags and categories, to build the tag
-// filter; onFiltersChange and onSortChange, called with the new choices.
-// Output: the author field, the sort menu,
-// the tag filter (one folding list per category, opened by a click on its
-// name; a book must have all the chosen tags), and « Effacer les filtres »
-// when a filter is set.
+// Inputs: filters and sort, the current choices; tags and categories, to
+// build the tag filter; tagsOpen, whether the tag filter is unfolded;
+// onFiltersChange, onSortChange and onTagsOpenChange, called with the new
+// choices.
+// Output: one row with the search field (title or author), the sort menu
+// and the « Tags » button, which unfolds the tags of every category (a book
+// must have all the chosen tags). When a filter is set, a last row shows
+// the chosen tags (a click removes one) and « Effacer les filtres », even
+// while the tag filter is folded. It comes last so that choosing a first
+// tag does not push the others down.
 // Effects: none besides calling the handlers.
 export function BookFiltersPanel({
   filters,
   sort,
   tags,
   categories,
+  tagsOpen,
   onFiltersChange,
   onSortChange,
+  onTagsOpenChange,
 }: {
   filters: BookFilters
   sort: BookSortKey
   tags: readonly Tag[]
   categories: readonly TagCategory[]
+  tagsOpen: boolean
   onFiltersChange: (filters: BookFilters) => void
   onSortChange: (sort: BookSortKey) => void
+  onTagsOpenChange: (open: boolean) => void
 }) {
-  const ids = { author: useId(), sort: useId() }
+  const ids = { sort: useId(), tags: useId() }
+  const chosen = tags.filter((tag) => filters.tagIds.includes(tag.id))
 
   // toggleTag
   // In: a tag id. Out: nothing. Effects: adds it to the tag filter, or
@@ -49,19 +59,30 @@ export function BookFiltersPanel({
     onFiltersChange({ ...filters, tagIds })
   }
 
+  // chip
+  // In: a tag. Out: its toggle button. Effects: none (the click toggles it).
+  const chip = (tag: Tag) => (
+    <TagChip
+      key={tag.id}
+      name={tag.name}
+      appearance={tagAppearance(tag, categories)}
+      selected={filters.tagIds.includes(tag.id)}
+      onClick={() => toggleTag(tag.id)}
+    />
+  )
+
   return (
     <Panel>
       <Controls>
-        <Field label="Auteur" htmlFor={ids.author}>
-          <Input
-            id={ids.author}
-            type="search"
-            value={filters.author}
-            placeholder="Nom de l’auteur"
-            onChange={(e) => onFiltersChange({ ...filters, author: e.target.value })}
-          />
-        </Field>
-        <Field label="Trier par" htmlFor={ids.sort}>
+        <Search
+          type="search"
+          aria-label="Titre ou auteur"
+          placeholder="Titre ou auteur"
+          value={filters.search}
+          onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
+        />
+        <Sort>
+          <Label htmlFor={ids.sort}>Trier par</Label>
           <Select
             id={ids.sort}
             value={sort}
@@ -78,67 +99,39 @@ export function BookFiltersPanel({
               </option>
             ))}
           </Select>
-        </Field>
+        </Sort>
+        {tags.length > 0 && (
+          <TagsButton
+            type="button"
+            aria-expanded={tagsOpen}
+            aria-controls={ids.tags}
+            onClick={() => onTagsOpenChange(!tagsOpen)}
+          >
+            Tags <Icon name="expand" />
+          </TagsButton>
+        )}
       </Controls>
 
-      <TagFilter>
-        <TagFilterTitle>Tags</TagFilterTitle>
-        {groupTags(tags, categories).map((group) => (
-          <TagGroupFilter
-            key={group.title}
-            group={group}
-            categories={categories}
-            chosen={filters.tagIds}
-            onToggle={toggleTag}
-          />
-        ))}
-      </TagFilter>
+      {tagsOpen && tags.length > 0 && (
+        <Groups id={ids.tags}>
+          {groupTags(tags, categories).map((group) => (
+            <div key={group.title} role="group" aria-label={group.title}>
+              <GroupTitle>{group.title}</GroupTitle>
+              <Chips>{group.tags.map(chip)}</Chips>
+            </div>
+          ))}
+        </Groups>
+      )}
 
       {hasActiveFilters(filters) && (
-        <div>
+        <Chips>
+          {chosen.map(chip)}
           <TextButton type="button" onClick={() => onFiltersChange(emptyFilters())}>
             Effacer les filtres
           </TextButton>
-        </div>
+        </Chips>
       )}
     </Panel>
-  )
-}
-
-// TagGroupFilter
-// Inputs: group, a category (or « Tags libres ») and its tags; categories,
-// to color the tags; chosen, the ids of the tags in the filter; onToggle,
-// called with the tag the user clicks.
-// Output: the group's name; its tags only show once the user clicks the name. A group that already has
-// chosen tags starts unfolded.
-// Effects: none besides calling onToggle.
-function TagGroupFilter({
-  group,
-  categories,
-  chosen,
-  onToggle,
-}: {
-  group: TagGroup
-  categories: readonly TagCategory[]
-  chosen: readonly string[]
-  onToggle: (id: string) => void
-}) {
-  const [open, setOpen] = useState(() => group.tags.some((t) => chosen.includes(t.id)))
-  return (
-    <Group open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>{group.title}</summary>
-      <Chips>
-        {group.tags.map((tag) => (
-          <TagChip
-            key={tag.id}
-            name={tag.name}
-            appearance={tagAppearance(tag, categories)}
-            selected={chosen.includes(tag.id)}
-            onClick={() => onToggle(tag.id)}
-          />
-        ))}
-      </Chips>
-    </Group>
   )
 }
 
@@ -149,37 +142,60 @@ const Panel = styled.section`
 `
 
 const Controls = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(${({ theme }) => theme.layout.bookGridColumnMin}, 1fr));
+  display: flex;
+  align-items: center;
   gap: ${({ theme }) => theme.spacing.md};
 `
 
-const TagFilter = styled.div`
+const Search = styled(Input)`
+  flex: 1;
+  min-width: 0;
+`
+
+const Sort = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.sm};
+`
+
+const Label = styled.label`
+  ${capsLabel}
+  white-space: nowrap;
+`
+
+// Looks like the fields beside it; its arrow points up once unfolded.
+const TagsButton = styled.button`
+  display: inline-flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.sm};
+  min-height: ${({ theme }) => theme.layout.controlHeight};
+  padding: ${({ theme }) => `${theme.spacing.sm} ${theme.spacing.md}`};
+  border: 1px solid ${({ theme }) => theme.line.soft};
+  border-radius: ${({ theme }) => theme.radii.control};
+  background: ${({ theme }) => theme.surface.control};
+  color: ${({ theme }) => theme.text.main};
+  font: inherit;
+  cursor: pointer;
+
+  &[aria-expanded='true'] svg {
+    transform: scaleY(-1);
+  }
+`
+
+const Groups = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.xs};
+  gap: ${({ theme }) => theme.spacing.md};
 `
 
-const TagFilterTitle = styled.p`
+const GroupTitle = styled.p`
   ${capsLabel}
-  margin: 0;
-`
-
-const Group = styled.details`
-  & > summary {
-    cursor: pointer;
-    color: ${({ theme }) => theme.text.muted};
-    font-size: ${({ theme }) => theme.fontSizes.small};
-  }
-
-  &[open] > summary {
-    margin-bottom: ${({ theme }) => theme.spacing.xs};
-  }
+  margin: 0 0 ${({ theme }) => theme.spacing.xs};
 `
 
 const Chips = styled.div`
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
-  padding: ${({ theme }) => theme.spacing.xs} 0;
 `

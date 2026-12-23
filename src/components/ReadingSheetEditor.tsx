@@ -54,7 +54,8 @@ type OpenPanel = 'section' | 'tags' | null
 // ReadingSheetEditor
 // Inputs: book, the book whose sheet is shown (kept up to date by the
 // page's live query); tags and categories, for the book's tags; onError,
-// called with a French message when a save fails.
+// called with a French message when a save fails; miniature, true to show
+// the page alone, without the buttons above it (book grid).
 // Output: buttons that add a section, a picture or tags, then the page of
 // the notebook (see SheetBoard), where everything is moved freely:
 // - the papers: « Avis », « Citations » and the user's own sections, which
@@ -71,11 +72,13 @@ export function ReadingSheetEditor({
   tags,
   categories,
   onError,
+  miniature = false,
 }: {
   book: Book
   tags: readonly Tag[]
   categories: readonly TagCategory[]
   onError: (message: string) => void
+  miniature?: boolean
 }) {
   const theme = useTheme()
   const pictures = useImages(book.id)
@@ -361,31 +364,33 @@ export function ReadingSheetEditor({
 
   return (
     <>
-      <Toolbar>
-        <TextButton type="button" aria-expanded={panel === 'section'} onClick={() => toggle('section')}>
-          + Section
-        </TextButton>
-        <TextButton type="button" disabled={adding} onClick={() => fileInput.current?.click()}>
-          + Image
-        </TextButton>
-        <TextButton type="button" aria-expanded={panel === 'tags'} onClick={() => toggle('tags')}>
-          {panel === 'tags' ? 'Fermer la liste des tags' : '+ Tags'}
-        </TextButton>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={(e) => {
-            const file = e.target.files?.[0]
-            // Lets the user pick the same file again.
-            e.target.value = ''
-            if (file) {
-              void addPicture(file)
-            }
-          }}
-        />
-      </Toolbar>
+      {!miniature && (
+        <Toolbar>
+          <TextButton type="button" aria-expanded={panel === 'section'} onClick={() => toggle('section')}>
+            + Section
+          </TextButton>
+          <TextButton type="button" disabled={adding} onClick={() => fileInput.current?.click()}>
+            + Image
+          </TextButton>
+          <TextButton type="button" aria-expanded={panel === 'tags'} onClick={() => toggle('tags')}>
+            {panel === 'tags' ? 'Fermer la liste des tags' : '+ Tags'}
+          </TextButton>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              // Lets the user pick the same file again.
+              e.target.value = ''
+              if (file) {
+                void addPicture(file)
+              }
+            }}
+          />
+        </Toolbar>
+      )}
       {panel === 'section' && (
         <PanelSpace>
           <NameForm

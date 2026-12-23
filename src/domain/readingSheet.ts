@@ -49,6 +49,20 @@ export function sectionOrder(sheet: ReadingSheet): string[] {
 }
 
 /**
+ * Tells whether nothing was put in a sheet yet.
+ * In: a sheet. Out: true without any written text, quote or picture; empty
+ * papers and tags do not count. Effects: none.
+ */
+export function isSheetEmpty(sheet: ReadingSheet): boolean {
+  return (
+    sheet.review.trim() === '' &&
+    sheet.quotes.length === 0 &&
+    sheet.customSections.every((s) => s.content.trim() === '') &&
+    (sheet.images ?? []).length === 0
+  )
+}
+
+/**
  * Lists a sheet's sections in display order.
  * In: a sheet. Out: built-in and custom sections, in the order of
  * sectionOrder(). Effects: none.

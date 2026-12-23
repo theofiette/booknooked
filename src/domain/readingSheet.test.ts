@@ -3,6 +3,7 @@ import { emptyReadingSheet } from './book'
 import {
   addCustomSection,
   addQuote,
+  isSheetEmpty,
   addSheetImage,
   orderedSections,
   removeBuiltInSection,
@@ -138,5 +139,29 @@ describe('pictures', () => {
     sheet = removeSheetImage({ ...sheet, places: { i1: { x: 0, y: 0, level: 1 } } }, 'i1')
     expect(sheet.images).toEqual([{ id: 'i2', caption: '' }])
     expect(sheet.places).toEqual({})
+  })
+})
+
+describe('isSheetEmpty', () => {
+  const empty = { summary: '', review: '', quotes: [], customSections: [] }
+
+  it('is true without any content, even with papers and tags on the page', () => {
+    expect(isSheetEmpty(empty)).toBe(true)
+    expect(
+      isSheetEmpty({
+        ...empty,
+        review: ' \n',
+        customSections: [{ id: 'c', title: 'Lieux', content: '' }],
+        images: [],
+        places: { 'tag:t': { x: 0, y: 0, level: 1 } },
+      }),
+    ).toBe(true)
+  })
+
+  it('is false as soon as a text, a quote or a picture is there', () => {
+    expect(isSheetEmpty({ ...empty, review: 'Bien' })).toBe(false)
+    expect(isSheetEmpty({ ...empty, quotes: [{ id: 'q', text: 'Un' }] })).toBe(false)
+    expect(isSheetEmpty({ ...empty, customSections: [{ id: 'c', title: 'Lieux', content: 'Bath' }] })).toBe(false)
+    expect(isSheetEmpty({ ...empty, images: [{ id: 'i', caption: '' }] })).toBe(false)
   })
 })
