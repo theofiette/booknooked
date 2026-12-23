@@ -166,6 +166,38 @@ export async function loadMoreBooks(
   return fetchPage(query, previous.mode, previous.nextIndex, options)
 }
 
+/** What Google Books says of a key; 'unknown' when it could not be asked. */
+export type ApiKeyCheck = 'accepted' | 'refused' | 'unknown'
+
+/** Longest wait for the check of a key, in milliseconds. */
+const KEY_CHECK_TIMEOUT = 8000
+
+/**
+ * Tests a key with a tiny search.
+ * In: the key, and the fetch function (the browser's by default).
+ * Out: 'refused' for a wrong key, or one not allowed at this address
+ * (400, 401, 403); 'unknown' without network, after a too long wait or on
+ * any other error (e.g. 429, quota exceeded). Never throws.
+ * Effects: network (one request).
+ */
+export async function checkApiKey(
+  apiKey: string,
+  fetchFn: FetchFunction = (url, init) => fetch(url, init),
+): Promise<ApiKeyCheck> {
+  const params = new URLSearchParams({ q: 'livre', maxResults: '1', key: apiKey })
+  try {
+    const response = await fetchFn(`${GOOGLE_BOOKS_ENDPOINT}?${params.toString()}`, {
+      signal: AbortSignal.timeout(KEY_CHECK_TIMEOUT),
+    })
+    if (response.ok) {
+      return 'accepted'
+    }
+    return [400, 401, 403].includes(response.status) ? 'refused' : 'unknown'
+  } catch {
+    return 'unknown'
+  }
+}
+
 /**
  * Appends a page of results to the ones already shown.
  * In: the results shown and the new ones. Out: a new list with the new

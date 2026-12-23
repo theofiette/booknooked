@@ -30,6 +30,17 @@ export const Button = styled.button`
   }
 `
 
+// OutlineButton
+// Inputs: the usual <button> props.
+// Output: a quieter button, outlined instead of filled, for the action that
+// stands beside a main one. Same size as Button.
+// Effects: none besides calling the given handlers.
+export const OutlineButton = styled(Button)`
+  background: none;
+  box-shadow: inset 0 0 0 1px ${({ theme }) => theme.line.strong};
+  color: ${({ theme }) => theme.text.main};
+`
+
 // TextButton
 // Inputs: the usual <button> props.
 // Output: a button that looks like a link (secondary actions such as
