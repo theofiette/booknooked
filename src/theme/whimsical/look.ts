@@ -6,7 +6,15 @@ import type { AppPath } from '../../app/routes'
 import corner from './ornaments/coin.svg'
 import side from './ornaments/frise-cote.svg'
 import row from './ornaments/frise.svg'
+import bruyere from './stickers/bruyere.webp'
+import cle from './stickers/cle.webp'
+import colombes from './stickers/colombes.webp'
 import digitale from './stickers/digitale.webp'
+import dragon from './stickers/dragon.webp'
+import enveloppe from './stickers/enveloppe.webp'
+import glycine from './stickers/glycine.webp'
+import licorne from './stickers/licorne.webp'
+import lune from './stickers/lune.webp'
 import papillonBleu from './stickers/papillon-bleu.webp'
 import papillonCorail from './stickers/papillon-corail.webp'
 import rose from './stickers/rose.webp'
@@ -92,6 +100,7 @@ export interface StickerPlace {
   left?: string
 }
 
+const always = '(min-width: 0)'
 const wide = '(min-width: 1360px)' // stickers over the page itself
 
 /** On the wool, halfway between the « + » tab and « Réglages ». */
@@ -100,27 +109,37 @@ const onWool = {
   needs: '(min-height: 760px)',
 } as const
 
-const foxglove: StickerPlace = {
-  image: digitale, width: 110, top: '-30px', right: '40px', transform: 'rotate(10deg)', needs: wide,
+const moon: StickerPlace = {
+  image: lune, width: 124, top: '-34px', right: '-8px', transform: 'rotate(14deg)', needs: always,
 }
-const roseBranch: StickerPlace = {
-  image: rose, width: 150, bottom: '42px', left: '-30px', transform: 'rotate(-8deg)', needs: wide,
+const heather: StickerPlace = {
+  image: bruyere, width: 78, bottom: '42px', left: '-26px', transform: 'rotate(-8deg)', needs: always,
 }
-const blueButterfly: StickerPlace = {
-  image: papillonBleu, width: 168, left: 'calc(100% + 36px)', transform: 'translateY(-50%) rotate(8deg)', ...onWool,
+const dragonOnWool: StickerPlace = {
+  image: dragon, width: 168, left: 'calc(100% + 34px)', transform: 'translateY(-50%)', ...onWool,
 }
 
-/** Stickers of each page. Only plates free of rights (see stickers/SOURCES.md). */
+/** Stickers of each page. Rights: see stickers/SOURCES.md. */
 export const pageStickers: Readonly<Partial<Record<AppPath, readonly StickerPlace[]>>> = {
-  '/': [blueButterfly],
-  '/livres': [blueButterfly],
-  '/chronologie': [blueButterfly],
-  '/ajouter': [
-    foxglove,
-    roseBranch,
-    { image: papillonCorail, width: 104, bottom: '64px', right: '66px', transform: 'rotate(10deg)', needs: wide },
+  '/': [moon, heather, dragonOnWool],
+  '/livres': [moon, heather, dragonOnWool],
+  '/chronologie': [
+    { image: colombes, width: 176, top: '-30px', right: '4px', transform: 'rotate(4deg)', needs: always },
+    { image: glycine, width: 96, top: '78px', left: '-34px', transform: 'rotate(4deg)', needs: always },
+    { image: papillonBleu, width: 168, left: 'calc(100% + 36px)', transform: 'translateY(-50%) rotate(8deg)', ...onWool },
   ],
-  '/reglages': [foxglove, blueButterfly],
+  '/ajouter': [
+    { image: digitale, width: 110, top: '-30px', right: '40px', transform: 'rotate(10deg)', needs: wide },
+    { image: rose, width: 150, bottom: '42px', left: '-30px', transform: 'rotate(-8deg)', needs: wide },
+    { image: papillonCorail, width: 104, bottom: '64px', right: '66px', transform: 'rotate(10deg)', needs: wide },
+    { image: cle, width: 120, left: 'calc(100% + 60px)', transform: 'translateY(-50%) rotate(-12deg)', ...onWool },
+  ],
+  '/reglages': [
+    moon,
+    heather,
+    { image: licorne, width: 220, bottom: '46px', right: '66px', transform: 'none', needs: wide },
+    { image: enveloppe, width: 140, left: 'calc(100% + 52px)', transform: 'translateY(-50%) rotate(6deg)', ...onWool },
+  ],
 }
 
 /** Black and white gingham tape, across the left edge of the window. */
