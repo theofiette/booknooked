@@ -36,7 +36,7 @@ import { capsLabel, serifTitle } from '../theme/mixins'
 // editable after a click on the pencil (the form then takes the place of
 // both columns); on the right, its reading sheet
 // (with the tags) in a notebook, stamped « LU » when the book is read;
-// and « Supprimer ce livre ». A message replaces the page when the book does not exist.
+// and « Supprimer ce livre ». A message replaces the page while the book is read, and when it does not exist.
 // Effects: database (live read of the book, the library and the tags;
 // every change is saved at once); navigation to the list, as it was left,
 // or to the add-a-book page when the book was opened from it, from
@@ -49,7 +49,7 @@ export function BookPage() {
   const categories = useTagCategories()
 
   if (lookup.kind === 'loading' || tags === undefined || categories === undefined) {
-    return null
+    return <Message role="status">Chargement…</Message>
   }
   if (lookup.kind === 'missing') {
     return (
@@ -346,6 +346,11 @@ const Details = styled.dl`
 
 const Section = styled.section`
   max-width: ${({ theme }) => theme.layout.contentMaxWidth};
+`
+
+const Message = styled.p`
+  margin: 0;
+  color: ${({ theme }) => theme.text.muted};
 `
 
 const ErrorText = styled.p`

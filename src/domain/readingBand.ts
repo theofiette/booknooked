@@ -146,7 +146,7 @@ export function edgeScroll(x: number, left: number, right: number, zone: number)
  * In: a day of the month. Out: e.g. 'décembre 2026'. Effects: none.
  */
 export function monthLabel(day: number): string {
-  return format(day, { month: 'long', year: 'numeric' })
+  return format(day, monthFormat)
 }
 
 /**
@@ -154,7 +154,7 @@ export function monthLabel(day: number): string {
  * In: a day. Out: e.g. '5 janv.'. Effects: none.
  */
 export function dayLabel(day: number): string {
-  return format(day, { day: 'numeric', month: 'short' })
+  return format(day, dayFormat)
 }
 
 /**
@@ -172,11 +172,14 @@ export function spanLabel({ book, start, end }: BandSpan): string {
   return start === end ? dayLabel(start) : `${dayLabel(start)} – ${dayLabel(end)}`
 }
 
-/** Formats a day in French. In: the day, the options. Out: text. Effects: none. */
-function format(day: number, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat('fr-FR', { ...options, timeZone: 'UTC' }).format(
-    new Date(`${numberToDay(day)}T00:00:00Z`),
-  )
+// Built once: creating a formatter is slow, and the timeline writes one or
+// two dates per book each time it is drawn.
+const monthFormat = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+const dayFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+/** Formats a day in French. In: the day, the formatter. Out: text. Effects: none. */
+function format(day: number, formatter: Intl.DateTimeFormat): string {
+  return formatter.format(new Date(`${numberToDay(day)}T00:00:00Z`))
 }
 
 /** Numbers the months. In: a day. Out: months since year 0. Effects: none. */
