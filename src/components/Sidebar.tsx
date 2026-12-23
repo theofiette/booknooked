@@ -1,14 +1,15 @@
 import { NavLink } from 'react-router'
 import styled from 'styled-components'
 import { addNav, bottomNav, mainNav, paths, type NavItem, type TabTint } from '../app/routes'
+import { Icon } from './Icon'
 import { serifTitle } from '../theme/mixins'
 
 // Sidebar
 // Inputs: none (reads the route table).
 // Output: the always-visible navigation on the right: the name of the app
 // on the wool, then one folder tab per page, sticking out of the window,
-// with « + Ajouter » a little below the others and « Réglages » apart at
-// the bottom. The tab of the current page looks
+// with a small round « + » (add a book) a little below the others and
+// « Réglages » apart at the bottom. The tab of the current page looks
 // like an open folder: color of the window, longer, in bold.
 // Effects: navigation when a link is clicked.
 export function Sidebar() {
@@ -16,8 +17,8 @@ export function Sidebar() {
     <Nav aria-label="Navigation principale">
       <Brand to={paths.home}>BookNooked</Brand>
       <TabList items={mainNav} />
-      <AddTab>
-        <TabList items={addNav} />
+      <AddTab to={addNav.path} $tint={addNav.tint} $small aria-label={addNav.label} title={addNav.label}>
+        <Icon name="add" />
       </AddTab>
       <Spacer />
       <TabList items={bottomNav} small />
@@ -78,10 +79,6 @@ const List = styled.ul`
   list-style: none;
 `
 
-const AddTab = styled.div`
-  margin-top: ${({ theme }) => theme.layout.addTabGap};
-`
-
 const Tab = styled(NavLink)<{ $tint: TabTint; $small: boolean }>`
   display: block;
   width: ${({ theme, $small }) => ($small ? theme.layout.tabSmallWidth : theme.layout.tabWidth)};
@@ -109,6 +106,24 @@ const Tab = styled(NavLink)<{ $tint: TabTint; $small: boolean }>`
     width: ${({ theme }) => theme.layout.tabActiveWidth};
     background: ${({ theme }) => theme.surface.windowSolid};
     font-weight: ${({ theme }) => theme.fontWeights.bold};
+  }
+`
+
+// Half a circle that sticks out of the window, with a large « + ».
+const AddTab = styled(Tab)`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: ${({ theme }) => theme.layout.addTabWidth};
+  height: ${({ theme }) => theme.layout.addTabHeight};
+  margin-top: ${({ theme }) => theme.layout.addTabGap};
+  padding: 0;
+  border-radius: ${({ theme }) => theme.radii.addTab};
+  font-size: ${({ theme }) => theme.fontSizes.addTab};
+
+  &:hover,
+  &.active {
+    width: ${({ theme }) => theme.layout.addTabActiveWidth};
   }
 `
 

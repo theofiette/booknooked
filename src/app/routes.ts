@@ -28,10 +28,9 @@ export const mainNav: readonly NavItem[] = [
   { path: paths.timeline, label: 'Chronologie', tint: 'sage' },
 ]
 
-// Tab of the add-a-book page, a little below the main ones.
-export const addNav: readonly NavItem[] = [
-  { path: paths.addBook, label: '+ Ajouter', tint: 'blue' },
-]
+// Tab of the add-a-book page, a little below the main ones. It only shows
+// a « + »; the label is its name for the mouse and for screen readers.
+export const addNav: NavItem = { path: paths.addBook, label: 'Ajouter un livre', tint: 'blue' }
 
 // Link shown apart, at the bottom of the sidebar.
 export const bottomNav: readonly NavItem[] = [

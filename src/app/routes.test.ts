@@ -23,11 +23,12 @@ describe('routes', () => {
   })
 
   it('keeps the add-a-book page in a tab of its own', () => {
-    expect(addNav.map((item) => item.path)).toEqual([paths.addBook])
+    expect(addNav.path).toBe(paths.addBook)
+    expect(mainNav).not.toContain(addNav)
   })
 
   it('has a unique label for each sidebar link', () => {
-    const labels = [...mainNav, ...addNav, ...bottomNav].map((item) => item.label)
+    const labels = [...mainNav, addNav, ...bottomNav].map((item) => item.label)
     expect(new Set(labels).size).toBe(labels.length)
   })
 

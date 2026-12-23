@@ -254,6 +254,7 @@ export const theme = {
     brand: '28px',
     star: '28px', // rating stars
     icon: '18px',
+    addTab: '38px', // « + » of the navigation
   },
   fontWeights: {
     regular: 400,
@@ -284,6 +285,7 @@ export const theme = {
     window: '18px',
     notebook: '10px',
     tab: '0 14px 14px 0',
+    addTab: '0 28px 28px 0', // half its height: round
     cover: '2px 6px 6px 2px',
     spine: '2px',
     pill: '999px',
@@ -317,7 +319,10 @@ export const theme = {
     navWidth: '232px',
     navTop: '14px', // wool above the name of the app
     navBottom: '28px', // window below the last tab: more than its rounded corner
-    addTabGap: '32px', // wool between the main tabs and « + Ajouter »
+    addTabGap: '32px', // wool between the main tabs and the « + »
+    addTabWidth: '58px',
+    addTabActiveWidth: '66px', // also under the mouse
+    addTabHeight: '56px',
     tabWidth: '170px',
     tabActiveWidth: '186px',
     tabHoverWidth: '178px',
