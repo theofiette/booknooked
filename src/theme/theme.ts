@@ -222,10 +222,7 @@ export const theme = {
     corner: `linear-gradient(135deg, transparent 50%, ${fade(ink.main, 0.35)} 50%)`, // resize corner
     // What holds the papers, besides the tape (see theme/fasteners.ts).
     fasteners: drawFasteners({
-      ribbon: tartan.burgundy,
-      thread: tartan.cream,
       pin: ink.marginRed,
-      wax: tartan.burgundy,
       clip: ink.main,
     }),
     tape: 'rgba(232, 222, 190, 0.8)',

@@ -125,6 +125,15 @@ export function forgetPiece(sheet: ReadingSheet, key: string): ReadingSheet {
 }
 
 /**
+ * Gives the fastener to show for a piece.
+ * In: the saved one, if any. Out: the same one; tape when there is none or
+ * when it is no longer offered. Effects: none.
+ */
+export function currentFastener(saved: PieceLook['fastener']): Fastener {
+  return FASTENERS.find((known) => known === saved) ?? 'tape'
+}
+
+/**
  * Gives what comes after a fastener when the user clicks it.
  * In: the current one. Out: the next one, back to the first after the
  * last (see FASTENERS). Effects: none.

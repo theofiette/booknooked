@@ -171,6 +171,11 @@ describe('older backups', () => {
     expect(parse({ ...validBackup(), images: undefined }).images).toEqual([])
   })
 
+  it('accepts a fastener no longer offered', () => {
+    const books = [{ ...book, sheet: { ...book.sheet, looks: { review: { fastener: 'ribbon' } } } }]
+    expect(parse({ ...validBackup(), books }).books).toEqual(books)
+  })
+
   it('drops the hearts, which no longer exist', () => {
     expect(parseOld({ favorite: true }).books[0]).not.toHaveProperty('favorite')
   })

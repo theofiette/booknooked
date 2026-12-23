@@ -31,10 +31,16 @@ export interface PiecePlace {
 }
 
 /** What holds a paper on the page. */
-export type Fastener = 'tape' | 'ribbon' | 'pin' | 'clip' | 'binder' | 'seal' | 'staple'
+export type Fastener = 'tape' | 'pin' | 'clip' | 'binder' | 'staple'
 
 /** Every fastener, in the order of the clicks. */
-export const FASTENERS: readonly Fastener[] = ['tape', 'ribbon', 'pin', 'clip', 'binder', 'seal', 'staple']
+export const FASTENERS: readonly Fastener[] = ['tape', 'pin', 'clip', 'binder', 'staple']
+
+/** Fasteners no longer offered. Saved data may still hold them: they are
+ * shown as tape (see currentFastener in domain/sheetLayout.ts). */
+export type RetiredFastener = 'ribbon' | 'seal'
+
+export const RETIRED_FASTENERS: readonly RetiredFastener[] = ['ribbon', 'seal']
 
 /** Papers glued in the notebook: plain, ruled with a red margin, squared
  * and torn, or kraft ticket. */
@@ -47,7 +53,7 @@ export const PAPER_KINDS: readonly PaperKind[] = ['tint', 'ruled', 'grid', 'kraf
 export interface PieceLook {
   color?: string // key of theme.paper.colors
   paper?: PaperKind
-  fastener?: Fastener // absent = tape
+  fastener?: Fastener | RetiredFastener // absent = tape
 }
 
 /** A text written on a paper. */

@@ -10,6 +10,7 @@ import { isBookStatus } from '../domain/status'
 import {
   FASTENERS,
   PAPER_KINDS,
+  RETIRED_FASTENERS,
   SCHEMA_VERSION,
   TAG_SHAPES,
   type BackupFile,
@@ -19,6 +20,7 @@ import {
   type PieceLook,
   type PiecePlace,
   type ReadingSheet,
+  type RetiredFastener,
   type SheetImage,
   type SheetPaper,
   type StoredImage,
@@ -290,7 +292,9 @@ function isPieceLook(value: unknown): value is PieceLook {
     isRecord(value) &&
     isOptional(value.color, isString) &&
     isOptional(value.paper, (p): p is PaperKind => PAPER_KINDS.some((known) => known === p)) &&
-    isOptional(value.fastener, (f): f is Fastener => FASTENERS.some((known) => known === f))
+    isOptional(value.fastener, (f): f is Fastener | RetiredFastener =>
+      [...FASTENERS, ...RETIRED_FASTENERS].some((known) => known === f),
+    )
   )
 }
 

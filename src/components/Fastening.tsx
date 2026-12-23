@@ -6,19 +6,17 @@ import { pickAt } from '../domain/variety'
 /** French name of each fastener, read by screen readers. */
 const FASTENER_NAMES: Readonly<Record<Fastener, string>> = {
   tape: 'scotch',
-  ribbon: 'ruban',
   pin: 'punaise',
   clip: 'trombone',
   binder: 'pince',
-  seal: 'cachet de cire',
   staple: 'agrafe',
 }
 
 // Fastening
 // Inputs: fastener, what holds the paper; position, the rank that gives
 // its side and tilt; onChange, called with the next fastener on a click.
-// Output: a piece of tape, a ribbon, a push pin, a paper clip, a binder
-// clip, a wax seal or a staple on the top edge of the paper. A click replaces it with the next one, in a loop.
+// Output: a piece of tape, a push pin, a paper clip, a binder clip or a
+// staple on the top edge of the paper. A click replaces it with the next one, in a loop.
 // Effects: none besides calling onChange.
 export function Fastening({
   fastener,

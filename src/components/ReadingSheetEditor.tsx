@@ -15,7 +15,7 @@ import {
   setBlockText,
   setImageCaption,
 } from '../domain/readingSheet'
-import { placeNewPiece, removePlace, setLook, setPlaces, stickerKey, type PageSpot } from '../domain/sheetLayout'
+import { currentFastener, placeNewPiece, removePlace, setLook, setPlaces, stickerKey, type PageSpot } from '../domain/sheetLayout'
 import { tagAppearance } from '../domain/tagAppearance'
 import type { Book, PaperKind, ReadingSheet, SheetPaper, Tag, TagCategory } from '../domain/types'
 import { useImages } from '../hooks/useImages'
@@ -60,7 +60,7 @@ interface PageMenu {
 //   « + Section » also puts back « Avis » and « Citations »;
 // - the pictures, with an optional caption;
 // - the book's tags, as stickers.
-// A click on what holds a paper or a picture (tape, ribbon, pin) changes
+// A click on what holds a paper or a picture (tape, pin, clip…) changes
 // it. A click on an empty place opens a small menu that adds a section or
 // a picture there, or tags above the page. Every deletion asks first, except taking a tag off the book.
 // Effects: database (the book's reading sheet, pictures and tags).
@@ -164,7 +164,7 @@ export function ReadingSheetEditor({
   function renderFastening(key: string, position: number) {
     return (
       <Fastening
-        fastener={sheet.looks?.[key]?.fastener ?? 'tape'}
+        fastener={currentFastener(sheet.looks?.[key]?.fastener)}
         position={position}
         onChange={(fastener) => edit((s) => setLook(s, key, { fastener }))}
       />

@@ -12,10 +12,7 @@ export interface FastenerDrawing {
 
 /** Colors of the materials. */
 export interface FastenerColors {
-  ribbon: string
-  thread: string // stitches of the ribbon
   pin: string
-  wax: string
   clip: string // painted body of the binder clip
 }
 
@@ -42,23 +39,6 @@ function picture(width: number, height: number, content: string): string {
  */
 function shadow(offset: number, blur: number, opacity: number): string {
   return `<filter id="s" x="-40%" y="-40%" width="180%" height="200%"><feDropShadow dx="${offset * 0.6}" dy="${offset}" stdDeviation="${blur}" flood-color="${shade}" flood-opacity="${opacity}"/></filter>`
-}
-
-/** A strip of ribbed ribbon, stitched along its edges, whose notched ends are folded back under it. */
-function ribbon({ ribbon: color, thread }: FastenerColors): string {
-  const tail = (d: string) => `<path d="${d}" fill="${color}"/><path d="${d}" fill="${shade}" opacity=".28"/><path d="${d}" fill="url(#r)"/>`
-  return picture(
-    96,
-    30,
-    `<defs>${shadow(1.5, 1.2, 0.32)}
-    <pattern id="r" width="2" height="4" patternUnits="userSpaceOnUse"><path d="M.5 0V4" stroke="${shade}" stroke-opacity=".2" stroke-width=".7"/><path d="M1.5 0V4" stroke="${glow}" stroke-opacity=".1" stroke-width=".6"/></pattern>
-    <linearGradient id="w"><stop offset="0" stop-color="${shade}" stop-opacity=".34"/><stop offset=".1" stop-color="${glow}" stop-opacity=".12"/><stop offset=".3" stop-color="${shade}" stop-opacity=".1"/><stop offset=".52" stop-color="${glow}" stop-opacity=".16"/><stop offset=".75" stop-color="${shade}" stop-opacity=".08"/><stop offset=".9" stop-color="${glow}" stop-opacity=".1"/><stop offset="1" stop-color="${shade}" stop-opacity=".36"/></linearGradient></defs>
-    <g filter="url(#s)">${tail('M22 9L3 9.5L8.5 17L3 25L22 24.5Z')}${tail('M74 9L93 8.5L87.5 16.5L93 24.5L74 24.5Z')}
-    <path d="M14 20.5L22 24.5V20.5ZM82 20.5L74 24.5V20.5Z" fill="${shade}" opacity=".5"/></g>
-    <g filter="url(#s)"><path id="b" d="M14 4.5Q48 2.8 82 4.5V20.5Q48 19 14 20.5Z" fill="${color}"/></g>
-    <path d="M14 4.5Q48 2.8 82 4.5V20.5Q48 19 14 20.5Z" fill="url(#r)"/><path d="M14 4.5Q48 2.8 82 4.5V20.5Q48 19 14 20.5Z" fill="url(#w)"/>
-    <path d="M15 6.6Q48 4.9 81 6.6M15 18.4Q48 16.9 81 18.4" fill="none" stroke="${thread}" stroke-opacity=".75" stroke-width=".9" stroke-dasharray="2.6 1.6"/>`,
-  )
 }
 
 /** A push pin leaning to the right, its point in the paper. */
@@ -106,24 +86,6 @@ function binder({ clip: color }: FastenerColors): string {
   )
 }
 
-/** A wax seal, stamped with an open book. */
-function seal({ wax: color }: FastenerColors): string {
-  const blob =
-    'M21 3.2C25.5 2 29.4 4.6 32.4 6.4C36 8.4 38.6 11.6 38.4 15.8C38.3 19 40 21.4 38.8 25C37.6 29 35.6 30.4 33 33.4C30 36.8 26.2 38.4 22 38C17.8 39.4 13.4 37.4 10 34.6C6.4 32 4.6 29 4 25C2.4 21.4 3.4 17.6 5 14C6.2 10 8.6 7.4 12.2 5.8C15 4 17.8 3 21 3.2Z'
-  const book =
-    'M21 16.2C18.6 14.2 15.4 14 12.6 14.6V26C15.4 25.4 18.6 25.8 21 27.6C23.4 25.8 26.6 25.4 29.4 26V14.6C26.6 14 23.4 14.2 21 16.2ZM21 16.2V27.6'
-  return picture(
-    42,
-    43,
-    `<defs>${shadow(1.8, 1.2, 0.42)}
-    <radialGradient id="v" cx=".32" cy=".26" r=".85"><stop offset="0" stop-color="${glow}" stop-opacity=".3"/><stop offset=".5" stop-color="${glow}" stop-opacity=".02"/><stop offset="1" stop-color="${shade}" stop-opacity=".38"/></radialGradient>
-    <linearGradient id="d" x2="1" y2="1"><stop offset="0" stop-color="${shade}" stop-opacity=".42"/><stop offset=".5" stop-color="${shade}" stop-opacity=".12"/><stop offset="1" stop-color="${glow}" stop-opacity=".16"/></linearGradient></defs>
-    <path d="${blob}" fill="${color}" filter="url(#s)"/><path d="${blob}" fill="url(#v)"/>
-    <circle cx="21" cy="20.6" r="13" fill="url(#d)"/><circle cx="21" cy="20.6" r="13" fill="none" stroke="${shade}" stroke-opacity=".35" stroke-width=".9"/><path d="M11.4 30.4A13.8 13.8 0 0 0 34.6 24" fill="none" stroke="${glow}" stroke-opacity=".32" stroke-width="1"/>
-    <g fill="none" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="${book}" stroke="${shade}" stroke-opacity=".5" transform="translate(.7 .8)"/><path d="${book}" stroke="${glow}" stroke-opacity=".42"/></g>`,
-  )
-}
-
 /** A staple: a flat steel wire whose ends go into the paper. */
 function staple(): string {
   return picture(
@@ -142,11 +104,9 @@ function staple(): string {
  */
 export function drawFasteners(colors: FastenerColors) {
   return {
-    ribbon: { image: ribbon(colors), width: 96, height: 30, top: -14 },
     pin: { image: pin(colors), width: 34, height: 36, top: -22 },
     clip: { image: clip(), width: 20, height: 42, top: -9 },
     binder: { image: binder(colors), width: 48, height: 42, top: -28 },
-    seal: { image: seal(colors), width: 42, height: 43, top: -21 },
     staple: { image: staple(), width: 34, height: 12, top: 4 },
   } as const satisfies Record<string, FastenerDrawing>
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyReadingSheet } from './book'
-import { forgetPiece, keepOnPage, nextFastener, placeNewPiece, removePlace, resizePlace, setLook, setPlaces, stickerKey, topLevel } from './sheetLayout'
+import { currentFastener, forgetPiece, keepOnPage, nextFastener, placeNewPiece, removePlace, resizePlace, setLook, setPlaces, stickerKey, topLevel } from './sheetLayout'
 import { FASTENERS, type Fastener, type PiecePlace } from './types'
 
 const place: PiecePlace = { x: 0.2, y: 50, width: 0.5, height: 100, level: 1 }
@@ -65,6 +65,15 @@ describe('layout of a sheet', () => {
     const sheet = setLook(setPlaces(emptyReadingSheet(), { a: place, b: place }), 'a', { color: 'pink' })
     expect(forgetPiece(sheet, 'a')).toMatchObject({ places: { b: place }, looks: {} })
     expect(forgetPiece(emptyReadingSheet(), 'a')).toEqual(emptyReadingSheet())
+  })
+})
+
+describe('currentFastener', () => {
+  it('shows tape by default and for a fastener no longer offered', () => {
+    expect(currentFastener('pin')).toBe('pin')
+    expect(currentFastener(undefined)).toBe('tape')
+    expect(currentFastener('ribbon')).toBe('tape')
+    expect(currentFastener('seal')).toBe('tape')
   })
 })
 
