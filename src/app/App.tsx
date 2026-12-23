@@ -8,21 +8,22 @@ import { SettingsPage } from '../pages/SettingsPage'
 import { TimelinePage } from '../pages/TimelinePage'
 import { GlobalStyle } from '../theme/GlobalStyle'
 import { theme } from '../theme/theme'
+import type { Ambience } from '../theme/ambience'
 import { AppLayout } from './AppLayout'
 import { paths } from './routes'
 
 // App
-// Inputs: none.
+// Inputs: ambience, to try another one than the app's (test version only).
 // Output: the whole app: theme, global styles and the router with every page.
 // Effects: reads and writes the URL hash (#/livres…); unknown addresses
 // redirect to the home page.
-export function App() {
+export function App({ ambience }: { ambience?: Ambience }) {
   return (
     <ThemeProvider theme={theme}>
       <GlobalStyle />
       <HashRouter>
         <Routes>
-          <Route element={<AppLayout />}>
+          <Route element={<AppLayout ambience={ambience} />}>
             <Route path={paths.home} element={<HomePage />} />
             <Route path={paths.books} element={<BookListPage />} />
             <Route path={paths.book} element={<BookPage />} />

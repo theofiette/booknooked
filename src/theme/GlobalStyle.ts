@@ -26,6 +26,15 @@ export const GlobalStyle = createGlobalStyle`
     line-height: ${({ theme }) => theme.lineHeights.body};
   }
 
+  ::selection {
+    background: ${({ theme }) => theme.surface.selection};
+  }
+
+  * {
+    scrollbar-color: ${({ theme }) => theme.line.soft} transparent;
+    scrollbar-width: thin;
+  }
+
   a {
     color: inherit;
   }

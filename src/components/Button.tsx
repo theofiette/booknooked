@@ -19,6 +19,11 @@ const mainActionStyle = css`
   font: inherit;
   text-decoration: none;
   cursor: pointer;
+  transition: background ${({ theme }) => theme.motion.fade};
+
+  &:hover:not(:disabled) {
+    background: ${({ theme }) => theme.action.hover};
+  }
 `
 
 export const Button = styled.button`
@@ -39,6 +44,10 @@ export const OutlineButton = styled(Button)`
   background: none;
   box-shadow: inset 0 0 0 1px ${({ theme }) => theme.line.strong};
   color: ${({ theme }) => theme.text.main};
+
+  &:hover:not(:disabled) {
+    background: ${({ theme }) => theme.surface.hover};
+  }
 `
 
 // TextButton

@@ -18,7 +18,8 @@ export const serifTitle = css`
   line-height: ${({ theme }) => theme.lineHeights.title};
 `
 
-const fadeIn = keyframes`
+/** What appears: a page, a dialog. */
+export const fadeIn = keyframes`
   from { opacity: 0; }
 `
 

@@ -1,22 +1,31 @@
-import { Outlet } from 'react-router'
+import { Outlet, useLocation } from 'react-router'
 import styled from 'styled-components'
+import { Backdrop } from '../components/Backdrop'
+import { PARTICLE_FREE, Particles } from '../components/Particles'
 import { Sidebar } from '../components/Sidebar'
+import { fadeIn } from '../theme/mixins'
+import { ambience as appAmbience, type Ambience } from '../theme/ambience'
 
 // AppLayout
-// Inputs: none; the current page comes from the router through <Outlet />.
+// Inputs: ambience, the fabric, light and particles around the pages (the
+// app's own by default); the current page comes from the router through
+// <Outlet />.
 // Output: the light window that holds the current page, laid on the
-// tartan, and the folder tabs of the navigation sticking out on its right.
+// fabric, and the folder tabs of the navigation sticking out on its right.
 // Effects: none.
-export function AppLayout() {
+export function AppLayout({ ambience = appAmbience }: { ambience?: Ambience }) {
+  const { pathname } = useLocation()
   return (
     <Shell>
-      <Window>
-        <Glass />
-        <Main>
+      <Backdrop fabric={ambience.fabric} light={ambience.light} />
+      <Window {...PARTICLE_FREE}>
+        {/* A new page: it starts at its top and fades in. */}
+        <Main key={pathname}>
           <Outlet />
         </Main>
       </Window>
       <Sidebar />
+      {ambience.particles !== 'none' && <Particles name={ambience.particles} />}
     </Shell>
   )
 }
@@ -32,25 +41,15 @@ const Window = styled.div`
   flex: 1;
   min-width: 0;
   margin: ${({ theme }) => theme.layout.windowMargin} 0;
-  border-radius: ${({ theme }) => theme.radii.window};
-  box-shadow: ${({ theme }) => theme.shadows.window};
-`
-
-// The blur is on its own layer, beside the page and not around it: an
-// element with backdrop-filter would become the reference of every
-// "position: fixed" inside it, and misplace the book dragged in the timeline.
-const Glass = styled.div`
-  position: absolute;
-  inset: 0;
   border: 1px solid ${({ theme }) => theme.surface.windowEdge};
-  border-radius: inherit;
-  background: ${({ theme }) => theme.surface.window};
-  -webkit-backdrop-filter: ${({ theme }) => theme.blur.window};
-  backdrop-filter: ${({ theme }) => theme.blur.window};
+  border-radius: ${({ theme }) => theme.radii.window};
+  background: ${({ theme }) => theme.surface.windowSolid};
+  box-shadow: ${({ theme }) => theme.shadows.window};
 `
 
 const Main = styled.main`
   position: relative;
+  animation: ${fadeIn} ${({ theme }) => theme.motion.fade};
   height: 100%;
   overflow-y: auto;
   padding: ${({ theme }) => theme.layout.windowPadding};

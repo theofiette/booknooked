@@ -84,6 +84,12 @@ const Tab = styled(NavLink)<{ $tint: TabTint; $small: boolean }>`
   color: ${({ theme }) => theme.text.main};
   text-decoration: none;
   white-space: nowrap;
+  transition: width ${({ theme }) => theme.motion.fade};
+
+  /* The folder comes out a little under the mouse. */
+  &:hover {
+    width: ${({ theme, $small }) => ($small ? theme.layout.tabSmallHoverWidth : theme.layout.tabHoverWidth)};
+  }
 
   /* Drawn inside: the tab touches the window on its left. */
   &:focus-visible {
@@ -93,7 +99,7 @@ const Tab = styled(NavLink)<{ $tint: TabTint; $small: boolean }>`
   /* NavLink adds the "active" class on the link of the current page. */
   &.active {
     width: ${({ theme }) => theme.layout.tabActiveWidth};
-    background: ${({ theme }) => theme.surface.window};
+    background: ${({ theme }) => theme.surface.windowSolid};
     font-weight: ${({ theme }) => theme.fontWeights.bold};
   }
 `

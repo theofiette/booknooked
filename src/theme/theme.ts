@@ -131,6 +131,7 @@ export const theme = {
     windowEdge: 'rgba(255, 255, 255, 0.7)',
     control: 'rgba(255, 255, 255, 0.6)', // text fields and menus
     hover: fade(ink.main, 0.06),
+    selection: washed.mustard, // selected text
     segmented: fade(ink.main, 0.06), // track of the status selector
     segment: '#ffffff', // its active option
     bandCard: '#fbf9f4', // a book of the horizontal timeline: as light as the timeline, but opaque
@@ -146,6 +147,7 @@ export const theme = {
   },
   action: {
     background: ink.main,
+    hover: '#4a433c',
     text: cream.window,
   },
   line: {
@@ -343,7 +345,9 @@ export const theme = {
     navBottom: '28px', // window below the last tab: more than its rounded corner
     tabWidth: '170px',
     tabActiveWidth: '186px',
+    tabHoverWidth: '178px',
     tabSmallWidth: '144px',
+    tabSmallHoverWidth: '152px',
     tabPadding: '14px 18px',
     contentMaxWidth: '760px', // search, add-a-book form, settings
     sheetAsideWidth: '230px', // left column of the book page
