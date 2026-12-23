@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyReadingSheet } from './book'
 import { forgetPiece, keepOnPage, nextFastener, removePlace, resizePlace, setLook, setPlaces, stickerKey, topLevel } from './sheetLayout'
-import type { PiecePlace } from './types'
+import { FASTENERS, type Fastener, type PiecePlace } from './types'
 
 const place: PiecePlace = { x: 0.2, y: 50, width: 0.5, height: 100, level: 1 }
 
@@ -59,9 +59,11 @@ describe('layout of a sheet', () => {
 })
 
 describe('nextFastener', () => {
-  it('goes round: tape, ribbon, pin, tape', () => {
-    expect(nextFastener('tape')).toBe('ribbon')
-    expect(nextFastener('ribbon')).toBe('pin')
-    expect(nextFastener('pin')).toBe('tape')
+  it('goes through every fastener, then back to the first', () => {
+    const seen = FASTENERS.map((_, clicks) =>
+      Array.from({ length: clicks }).reduce<Fastener>((fastener) => nextFastener(fastener), 'tape'),
+    )
+    expect(seen).toEqual(FASTENERS)
+    expect(nextFastener('staple')).toBe('tape')
   })
 })

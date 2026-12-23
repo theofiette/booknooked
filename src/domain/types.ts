@@ -31,10 +31,10 @@ export interface PiecePlace {
 }
 
 /** What holds a paper on the page. */
-export type Fastener = 'tape' | 'ribbon' | 'pin'
+export type Fastener = 'tape' | 'ribbon' | 'pin' | 'clip' | 'binder' | 'seal' | 'staple'
 
 /** Every fastener, in the order of the clicks. */
-export const FASTENERS: readonly Fastener[] = ['tape', 'ribbon', 'pin']
+export const FASTENERS: readonly Fastener[] = ['tape', 'ribbon', 'pin', 'clip', 'binder', 'seal', 'staple']
 
 /** Papers glued in the notebook: plain, ruled with a red margin, squared
  * and torn, or kraft ticket. */

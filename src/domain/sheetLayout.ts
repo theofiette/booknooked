@@ -107,7 +107,7 @@ export function forgetPiece(sheet: ReadingSheet, key: string): ReadingSheet {
 /**
  * Gives what comes after a fastener when the user clicks it.
  * In: the current one. Out: the next one, back to the first after the
- * last: tape, ribbon, pin, tape… Effects: none.
+ * last (see FASTENERS). Effects: none.
  */
 export function nextFastener(fastener: Fastener): Fastener {
   return FASTENERS[(FASTENERS.indexOf(fastener) + 1) % FASTENERS.length] ?? 'tape'

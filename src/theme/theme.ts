@@ -8,6 +8,8 @@
 // - the exported theme: roles (surface.window, text.muted, paper.grid…).
 //   Components only know these names.
 
+import { drawFasteners } from './fasteners.ts'
+
 const tartan = {
   forest: '#2c3a2c',
   burgundy: '#7a2a2a',
@@ -218,8 +220,14 @@ export const theme = {
     muted: '#4a3f30', // muted text, readable on every paper color
     photo: '#fffdf8', // border of a picture
     corner: `linear-gradient(135deg, transparent 50%, ${fade(ink.main, 0.35)} 50%)`, // resize corner
-    ribbon: `linear-gradient(180deg, ${fade(cream.paper, 0.5)} 1px, transparent 1px 100%), linear-gradient(0deg, ${fade(cream.paper, 0.5)} 1px, transparent 1px 100%), ${tartan.burgundy}`,
-    pin: `radial-gradient(circle at 38% 34%, ${washed.burgundy} 0 18%, ${ink.marginRed} 22%)`,
+    // What holds the papers, besides the tape (see theme/fasteners.ts).
+    fasteners: drawFasteners({
+      ribbon: tartan.burgundy,
+      thread: tartan.cream,
+      pin: ink.marginRed,
+      wax: tartan.burgundy,
+      clip: ink.main,
+    }),
     tape: 'rgba(232, 222, 190, 0.8)',
     // Papers of the user's own sections, one after the other.
     tints: [pastel.pink, pastel.mint, pastel.blue, pastel.yellow],
@@ -231,8 +239,6 @@ export const theme = {
     // whole number of holes in the height, so that none is cut.
     holes: 'radial-gradient(circle, transparent 4px, #000 4.5px) 0 0 / 100% 28px round',
     corner: 'polygon(100% 0, 100% 100%, 0 100%)', // resize corner
-    // Swallow-tailed ends.
-    ribbon: 'polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%)',
     ticket: ticketMask(9),
     tagTicket: ticketMask(5),
     tagTorn:
@@ -252,7 +258,6 @@ export const theme = {
     // Used as `filter`, so the shadow follows the torn and notched edges.
     paper: 'drop-shadow(0 1px 0 rgba(0, 0, 0, 0.06)) drop-shadow(0 4px 5px rgba(0, 0, 0, 0.12))',
     paperLifted: 'drop-shadow(0 2px 0 rgba(0, 0, 0, 0.06)) drop-shadow(0 12px 12px rgba(0, 0, 0, 0.22))',
-    pin: '1px 3px 3px rgba(0, 0, 0, 0.35)',
     tape: '0 1px 2px rgba(0, 0, 0, 0.1)',
   },
   fonts: {
@@ -409,10 +414,9 @@ export const theme = {
     kraftPadding: '20px 28px',
     tapeWidth: '74px',
     tapeHeight: '20px',
-    ribbonHeight: '16px',
-    pinSize: '16px',
     tapeTop: '-10px',
     tapeLefts: ['40%', '12px', '68%'],
+    clipLefts: ['46%', '1px', '75%'], // in the margin of the paper, beside its title
     stampBorderWidth: '3px',
     stampRight: '20px',
     stampTop: '14px',
