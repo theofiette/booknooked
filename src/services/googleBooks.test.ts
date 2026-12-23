@@ -4,7 +4,6 @@ import {
   buildSearchUrl,
   checkApiKey,
   coverFromImageLinks,
-  currentApiKey,
   isSearchable,
   loadMoreBooks,
   mergeResults,
@@ -312,13 +311,5 @@ describe('checkApiKey', () => {
     expect(await checkApiKey('k1', fakeFetch({}, 429))).toBe('unknown')
     expect(await checkApiKey('k1', fakeFetch({}, 503))).toBe('unknown')
     expect(await checkApiKey('k1', () => Promise.reject(new TypeError('offline')))).toBe('unknown')
-  })
-})
-
-describe('currentApiKey', () => {
-  it('uses the key of the settings first, then the one of the build', () => {
-    expect(currentApiKey('mine', 'built')).toBe('mine')
-    expect(currentApiKey('', 'built')).toBe('built')
-    expect(currentApiKey('', '')).toBe('')
   })
 })
