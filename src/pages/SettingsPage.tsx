@@ -1,19 +1,21 @@
 import styled from 'styled-components'
 import { version } from '../../package.json'
+import { AppearanceSettings } from '../components/AppearanceSettings'
 import { ApiKeySettings } from '../components/ApiKeySettings'
 import { BackupSettings } from '../components/BackupSettings'
 import { PageTitle } from '../components/PageTitle'
 
 // SettingsPage
 // Inputs: none.
-// Output: the settings page (#/reglages): backup (export and import), the
-// Google Books key, and the app's version (from package.json) in a small
+// Output: the settings page (#/reglages): the whimsical look, backup (export
+// and import), the Google Books key, and the app's version (from package.json) in a small
 // line at the bottom of the window.
 // Effects: those of its sections (database, file download, localStorage).
 export function SettingsPage() {
   return (
     <Page>
       <PageTitle>Réglages</PageTitle>
+      <AppearanceSettings />
       <BackupSettings />
       <ApiKeySettings />
       <Version>BookNooked {version}</Version>

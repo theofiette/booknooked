@@ -1,27 +1,38 @@
 import { Outlet, useLocation } from 'react-router'
-import styled from 'styled-components'
+import styled, { css, useTheme } from 'styled-components'
 import { Backdrop } from '../components/Backdrop'
 import { EMBER_FREE, Embers } from '../components/Embers'
+import { EngravedFrame } from '../components/EngravedFrame'
+import { PageStickers } from '../components/PageStickers'
 import { Sidebar } from '../components/Sidebar'
 import { fadeIn } from '../theme/mixins'
 import { overlay } from '../theme/room/look'
+import { frames } from '../theme/whimsical/look'
+import { paths } from './routes'
 
 // AppLayout
 // Inputs: none; the current page comes from the router through <Outlet />.
 // Output: the light window that holds the current page, laid on the
 // wool, the folder tabs of the navigation sticking out on its right, and
-// the embers around it. The home page gets all of it like the others.
+// the embers around it. The home page gets all of it like the others. In
+// the whimsical look, an engraved border runs inside the window, except
+// around a book's page (its notebook has the border), with a few stickers.
 // Effects: none.
 export function AppLayout() {
   const { pathname } = useLocation()
+  const { whimsical } = useTheme()
+  // A book's page is the only one under another: #/livres/:id.
+  const framed = whimsical && !pathname.startsWith(`${paths.books}/`)
   return (
     <Shell>
       <Backdrop />
-      <Window {...EMBER_FREE}>
+      <Window {...EMBER_FREE} $framed={framed}>
+        {framed && <EngravedFrame of="window" />}
         {/* A new page: it starts at its top and fades in. */}
-        <Main key={pathname}>
+        <Main key={pathname} $framed={framed}>
           <Outlet />
         </Main>
+        {framed && <PageStickers page={pathname} />}
       </Window>
       <Sidebar />
       <Embers />
@@ -35,7 +46,7 @@ const Shell = styled.div`
   padding-left: ${({ theme }) => theme.layout.windowMargin};
 `
 
-const Window = styled.div`
+const Window = styled.div<{ $framed: boolean }>`
   position: relative;
   flex: 1;
   min-width: 0;
@@ -46,17 +57,30 @@ const Window = styled.div`
   box-shadow: ${({ theme }) => theme.shadows.window};
 
   /* The room of the home page goes up to the edge, without a light line. */
-  &:has([data-full-window]) {
-    border-color: ${overlay.background};
-    background: ${overlay.background};
-  }
+  ${({ $framed }) =>
+    !$framed &&
+    css`
+      &:has([data-full-window]) {
+        border-color: ${overlay.background};
+        background: ${overlay.background};
+      }
+    `}
 `
 
-const Main = styled.main`
+const Main = styled.main<{ $framed: boolean }>`
   position: relative;
   animation: ${fadeIn} ${({ theme }) => theme.motion.fade};
   height: 100%;
   overflow-y: auto;
   padding: ${({ theme }) => theme.layout.windowPadding};
   border-radius: inherit;
+  ${({ theme, $framed }) =>
+    $framed &&
+    css`
+      position: absolute;
+      inset: ${frames.window.content};
+      height: auto;
+      padding: ${theme.layout.framedPadding};
+      border-radius: 0;
+    `}
 `

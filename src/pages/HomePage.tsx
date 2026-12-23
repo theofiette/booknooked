@@ -61,7 +61,7 @@ export function HomePage() {
         >
           <Icon name="back" />
         </YearButton>
-        <Title>Bibliothèque {shelf?.year}</Title>
+        <Title>{`Bibliothèque ${shelf?.year ?? ''}`.trim()}</Title>
         <YearButton
           type="button"
           aria-label="Année suivante"

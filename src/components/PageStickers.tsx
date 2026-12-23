@@ -1,0 +1,58 @@
+import styled, { css } from 'styled-components'
+import type { AppPath } from '../app/routes'
+import { gingham, pageStickers, sticker, type StickerPlace } from '../theme/whimsical/look'
+
+// PageStickers
+// Inputs: page, the address of the page shown.
+// Output: the stickers of this page, glued on the edges of the window and
+// on the wool beside it, and a piece of gingham tape. They never catch the
+// mouse; those that could hide something in a small window disappear.
+// Effects: none.
+export function PageStickers({ page }: { page: string }) {
+  const places = Object.hasOwn(pageStickers, page) ? pageStickers[page as AppPath] : undefined
+  if (!places) {
+    return null
+  }
+  return (
+    <Layer aria-hidden="true">
+      <Tape />
+      {places.map((place) => (
+        <Sticker key={place.image} src={place.image} alt="" $place={place} />
+      ))}
+    </Layer>
+  )
+}
+
+const Layer = styled.div`
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+`
+
+const Sticker = styled.img<{ $place: StickerPlace }>`
+  position: absolute;
+  filter: ${sticker.shadow};
+  ${({ $place }) => css`
+    top: ${$place.top};
+    right: ${$place.right};
+    bottom: ${$place.bottom};
+    left: ${$place.left};
+    width: ${$place.width}px;
+    transform: ${$place.transform};
+
+    @media not all and ${$place.needs} {
+      display: none;
+    }
+  `}
+`
+
+const Tape = styled.div`
+  position: absolute;
+  top: ${gingham.top};
+  left: ${gingham.left};
+  width: ${gingham.width};
+  height: ${gingham.height};
+  background: ${gingham.background};
+  clip-path: ${gingham.edges};
+  transform: ${gingham.tilt};
+`

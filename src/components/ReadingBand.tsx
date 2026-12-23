@@ -516,7 +516,7 @@ const MonthName = styled.span<{ $hidden: boolean }>`
   display: inline-block;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
   font-family: ${({ theme }) => theme.fonts.title};
-  font-size: ${({ theme }) => theme.fontSizes.icon};
+  font-size: ${({ theme }) => theme.fontSizes.month};
 `
 
 const Tick = styled.span`

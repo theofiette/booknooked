@@ -3,6 +3,7 @@ import type { TagAppearance } from '../domain/tagAppearance'
 import type { TagShape } from '../domain/types'
 import { stablePick } from '../domain/variety'
 import type { AppTheme } from '../theme/theme'
+import { tags as handmade } from '../theme/whimsical/look'
 import { Icon } from './Icon'
 
 /**
@@ -14,6 +15,16 @@ function paletteColor(theme: AppTheme, key: string): string {
   return Object.hasOwn(theme.tagPalette, key)
     ? theme.tagPalette[key as keyof AppTheme['tagPalette']]
     : theme.surface.hover
+}
+
+/**
+ * Finds the color of the paper of a tag.
+ * In: the theme, a palette key and whether the tag is paler because it is
+ * not chosen. Out: a CSS color. Effects: none.
+ */
+function paperColor(theme: AppTheme, key: string, pale = false): string {
+  const color = paletteColor(theme, key)
+  return pale ? `color-mix(in srgb, ${color} ${theme.opacity.tagOff}, ${theme.surface.windowSolid})` : color
 }
 
 // TagChip
@@ -105,6 +116,53 @@ const shapeStyles: Readonly<Record<TagShape, ReturnType<typeof css>>> = {
   `,
 }
 
+/** What the whimsical look adds to each shape: a stitched label with its
+ * string, a stitched pill, or a torn paper with a white edge.
+ * In: the color of the tag. Out: its styles. Effects: none. */
+const handmadeStyles: Readonly<Record<TagShape, (color: string) => ReturnType<typeof css>>> = {
+  square: () => css`
+    -webkit-mask: none;
+    mask: none;
+    margin-left: ${handmade.stringRoom};
+    padding: ${handmade.labelPadding};
+    border-radius: ${handmade.labelRadius};
+    outline: ${handmade.seam};
+    outline-offset: ${handmade.seamInset};
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: ${handmade.stringPlace.top};
+      left: ${handmade.stringPlace.left};
+      width: ${handmade.stringPlace.width};
+      height: ${handmade.stringPlace.height};
+      background: ${handmade.string} center / contain no-repeat;
+    }
+  `,
+  circle: () => css`
+    outline: ${handmade.seam};
+    outline-offset: ${handmade.seamInset};
+  `,
+  triangle: () => css`
+    outline: ${handmade.seam};
+    outline-offset: ${handmade.seamInset};
+  `,
+  star: (color) => css`
+    isolation: isolate;
+    padding: ${handmade.tornPadding};
+    background: ${handmade.tornEdge};
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: ${handmade.tornInset};
+      z-index: -1;
+      background: ${color};
+      clip-path: ${({ theme }) => theme.edges.tagTorn};
+    }
+  `,
+}
+
 // TagPaper
 // Inputs: $color, a palette key; $shape, the tag shape; $pale, true for a
 // tag that is not chosen; children, the text (may be empty, for a sample).
@@ -117,13 +175,12 @@ export const TagPaper = styled.span<{ $color: string; $shape: TagShape; $pale?: 
   gap: ${({ theme }) => theme.spacing.xs};
   max-width: 100%;
   padding: ${({ theme }) => theme.layout.tagPadding};
-  background: ${({ theme, $color, $pale }) =>
-    $pale
-      ? `color-mix(in srgb, ${paletteColor(theme, $color)} ${theme.opacity.tagOff}, ${theme.surface.windowSolid})`
-      : paletteColor(theme, $color)};
+  background: ${({ theme, $color, $pale }) => paperColor(theme, $color, $pale)};
   color: ${({ theme }) => theme.text.main};
   font-size: ${({ theme }) => theme.fontSizes.small};
   overflow-wrap: anywhere;
   transition: background ${({ theme }) => theme.motion.fade};
   ${({ $shape }) => shapeStyles[$shape]}
+  ${({ theme, $color, $shape, $pale }) =>
+    theme.whimsical && handmadeStyles[$shape](paperColor(theme, $color, $pale))}
 `
