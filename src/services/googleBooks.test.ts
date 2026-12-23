@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   BookSearchError,
   buildSearchUrl,
+  checkApiKey,
   coverFromImageLinks,
   currentApiKey,
   isSearchable,
@@ -291,6 +292,26 @@ describe('mergeResults', () => {
     const a = parseSearchResponse({ items: [frenchVolume] })
     const b = parseSearchResponse({ items: [frenchVolume, englishVolume] })
     expect(mergeResults(a, b).map((r) => r.googleBooksId)).toEqual(['fr123', 'en456'])
+  })
+})
+
+describe('checkApiKey', () => {
+  it('accepts a key that Google accepts, and sends that key', async () => {
+    const fetchFn = fakeFetch({ items: [] })
+    expect(await checkApiKey('k 1', fetchFn)).toBe('accepted')
+    expect(new URL(fetchFn.calls[0]!).searchParams.get('key')).toBe('k 1')
+  })
+
+  it('refuses a wrong or forbidden key', async () => {
+    for (const status of [400, 401, 403]) {
+      expect(await checkApiKey('k1', fakeFetch({}, status))).toBe('refused')
+    }
+  })
+
+  it('does not judge the key on another error or without network', async () => {
+    expect(await checkApiKey('k1', fakeFetch({}, 429))).toBe('unknown')
+    expect(await checkApiKey('k1', fakeFetch({}, 503))).toBe('unknown')
+    expect(await checkApiKey('k1', () => Promise.reject(new TypeError('offline')))).toBe('unknown')
   })
 })
 

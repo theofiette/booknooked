@@ -1,0 +1,48 @@
+// French texts of the « Sauvegarde » section. Pure functions, no React.
+
+/**
+ * Writes a number of books in French.
+ * In: the count. Out: « 0 livre », « 1 livre », « 53 livres ». Effects: none.
+ */
+export function bookCount(count: number): string {
+  return `${count} livre${count > 1 ? 's' : ''}`
+}
+
+/**
+ * Writes the question asked before an import, with what will be lost.
+ * In: the date of the backup (ISO 8601), its number of books, and the
+ * number of books in the library now (undefined while not known).
+ * Out: the question. Effects: none.
+ */
+export function importQuestion(exportedAt: string, newCount: number, currentCount: number | undefined): string {
+  const date = new Date(exportedAt).toLocaleDateString('fr-FR')
+  return `Remplacer toute la bibliothèque par cette sauvegarde du ${date} (${bookCount(newCount)}) ? ${lossWarning(currentCount)}`
+}
+
+/**
+ * Says what an import erases.
+ * In: the number of books in the library now, undefined while not known.
+ * Out: the sentence; without books, it speaks of the data (the tags are
+ * replaced too). Effects: none.
+ */
+function lossWarning(currentCount: number | undefined): string {
+  if (currentCount === undefined || currentCount === 0) {
+    return 'Les données actuelles seront effacées.'
+  }
+  return currentCount === 1
+    ? 'Le livre actuel sera effacé.'
+    : `Les ${currentCount} livres actuels seront effacés.`
+}
+
+/**
+ * Writes the line about the last export.
+ * In: its date, or null when there was none. Out: e.g. « Dernier export :
+ * 22 décembre 2026 ». Effects: none.
+ */
+export function lastExportText(date: Date | null): string {
+  if (date === null) {
+    return 'Aucun export pour l’instant.'
+  }
+  const day = date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+  return `Dernier export : ${day}`
+}
