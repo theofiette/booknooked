@@ -81,6 +81,8 @@ const Rings = styled.div`
   flex-shrink: 0;
   width: ${({ theme }) => theme.layout.ringsWidth};
   background: ${({ theme }) => theme.paper.rings};
+  -webkit-mask: ${({ theme }) => theme.edges.holes};
+  mask: ${({ theme }) => theme.edges.holes};
 `
 
 const Page = styled.div`

@@ -194,7 +194,8 @@ export const theme = {
   // Papers of the notebook.
   paper: {
     page: `radial-gradient(rgba(90, 120, 140, 0.22) 1px, transparent 1.2px) 0 0 / 18px 18px, ${cream.page}`,
-    rings: `radial-gradient(circle, ${ink.main} 3.5px, transparent 4px) 5px 14px / 16px 28px repeat-y, ${cream.rings}`,
+    // Binding: a faint shade around each hole (see edges.holes, same tiles).
+    rings: `radial-gradient(circle, ${fade(ink.main, 0.3)} 4px, transparent 6px) 0 0 / 100% 28px round, ${cream.rings}`,
     // What is printed on each paper, over its color (CSS `background-image`).
     prints: {
       grid: `linear-gradient(${penLine} 1px, transparent 1px), linear-gradient(90deg, ${penLine} 1px, transparent 1px)`,
@@ -226,6 +227,9 @@ export const theme = {
   // Edges of the papers: clip-path or mask.
   edges: {
     tornBottom: tornBottom(),
+    // Holes punched in the binding: the window shows through. 'round' fits a
+    // whole number of holes in the height, so that none is cut.
+    holes: 'radial-gradient(circle, transparent 4px, #000 4.5px) 0 0 / 100% 28px round',
     corner: 'polygon(100% 0, 100% 100%, 0 100%)', // resize corner
     // Swallow-tailed ends.
     ribbon: 'polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%)',
