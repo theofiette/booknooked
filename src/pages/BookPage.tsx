@@ -288,6 +288,10 @@ const Columns = styled.div`
   display: flex;
   align-items: flex-start;
   gap: ${({ theme }) => theme.spacing.xl};
+
+  @media ${({ theme }) => theme.narrow.window} {
+    gap: ${({ theme }) => theme.narrow.columnsGap};
+  }
 `
 
 const Aside = styled.div`
@@ -296,6 +300,10 @@ const Aside = styled.div`
   flex-shrink: 0;
   gap: ${({ theme }) => theme.spacing.md};
   width: ${({ theme }) => theme.layout.sheetAsideWidth};
+
+  @media ${({ theme }) => theme.narrow.window} {
+    width: ${({ theme }) => theme.narrow.sheetAsideWidth};
+  }
 `
 
 const TitleRow = styled.div`

@@ -44,6 +44,10 @@ const Shell = styled.div`
   display: flex;
   height: 100%;
   padding-left: ${({ theme }) => theme.layout.windowMargin};
+
+  @media ${({ theme }) => theme.narrow.window} {
+    padding-left: ${({ theme }) => theme.narrow.windowMargin};
+  }
 `
 
 const Window = styled.div<{ $framed: boolean }>`
@@ -55,6 +59,10 @@ const Window = styled.div<{ $framed: boolean }>`
   border-radius: ${({ theme }) => theme.radii.window};
   background: ${({ theme }) => theme.surface.windowSolid};
   box-shadow: ${({ theme }) => theme.shadows.window};
+
+  @media ${({ theme }) => theme.narrow.window} {
+    margin: ${({ theme }) => theme.narrow.windowMargin} 0;
+  }
 
   /* The room of the home page goes up to the edge, without a light line. */
   ${({ $framed }) =>
@@ -74,6 +82,11 @@ const Main = styled.main<{ $framed: boolean }>`
   overflow-y: auto;
   padding: ${({ theme }) => theme.layout.windowPadding};
   border-radius: inherit;
+
+  @media ${({ theme }) => theme.narrow.window} {
+    padding: ${({ theme }) => theme.narrow.windowPadding};
+  }
+
   ${({ theme, $framed }) =>
     $framed &&
     css`

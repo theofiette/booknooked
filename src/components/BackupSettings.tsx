@@ -10,6 +10,7 @@ import {
   InvalidBackupError,
   parseBackup,
 } from '../services/backup'
+import { dropAllDrafts } from '../services/drafts'
 import { loadLastExport, saveLastExport } from '../services/lastExport'
 import { Button, OutlineButton } from './Button'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -88,12 +89,14 @@ export function BackupSettings() {
 
   // importBackup
   // In: the checked backup. Out: nothing. Effects: database (replaces
-  // everything); closes the confirmation and shows the result.
+  // everything); localStorage (erases the drafts); closes the confirmation
+  // and shows the result.
   async function importBackup(backup: BackupFile) {
     setPending(null)
     setBusy(true)
     try {
       await replaceLibrary(backup)
+      dropAllDrafts() // they belong to the library just erased
       setResult({ text: `Sauvegarde importée : ${bookCount(backup.books.length)}.`, error: false })
     } catch (error) {
       console.error('Could not import the backup', error)

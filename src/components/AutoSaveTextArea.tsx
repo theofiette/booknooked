@@ -8,23 +8,27 @@ const SAVE_DELAY_MS = 800
 // Inputs: label, its name for screen readers; value, the saved text (read once, when the
 // field appears: this field is the only place that changes it);
 // short, true for one line at least instead of a few; autoFocus, to write in it at
-// once; onSave, called with the text to save.
+// once; onDraft, called with the text at each key; onSave, called with the
+// text to save.
 // Output: a text field written directly on its paper (no frame, and as
 // tall as its text where the browser allows it), without a save button: the text is
 // saved when the user stops typing for a moment, when the field loses the
 // focus, and when the page closes with unsaved changes.
-// Effects: calls onSave (the caller writes to the database).
+// Effects: calls onDraft and onSave (the caller keeps the draft, then writes
+// to the database).
 export function AutoSaveTextArea({
   label,
   value,
   short = false,
   autoFocus = false,
+  onDraft,
   onSave,
 }: {
   label: string
   value: string
   short?: boolean
   autoFocus?: boolean
+  onDraft: (text: string) => void
   onSave: (text: string) => void
 }) {
   const [draft, setDraft] = useState(value)
@@ -69,6 +73,7 @@ export function AutoSaveTextArea({
         const text = e.target.value
         setDraft(text)
         pending.current = text
+        onDraft(text)
         window.clearTimeout(timer.current)
         timer.current = window.setTimeout(flush, SAVE_DELAY_MS)
       }}

@@ -141,15 +141,17 @@ const Panel = styled.section`
   gap: ${({ theme }) => theme.spacing.md};
 `
 
+// The sort and the tags go under the search when it would become too short.
 const Controls = styled.div`
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.md};
 `
 
 const Search = styled(Input)`
   flex: 1;
-  min-width: 0;
+  min-width: ${({ theme }) => theme.narrow.searchMinWidth};
 `
 
 const Sort = styled.div`
