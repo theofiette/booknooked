@@ -198,7 +198,7 @@ export const theme = {
     // What is printed on each paper, over its color (CSS `background-image`).
     prints: {
       grid: `linear-gradient(${penLine} 1px, transparent 1px), linear-gradient(90deg, ${penLine} 1px, transparent 1px)`,
-      ruled: `linear-gradient(90deg, transparent 30px, ${fade(ink.marginRed, 0.45)} 30px 31px, transparent 31px), repeating-linear-gradient(0deg, transparent 0 23px, ${penLineStrong} 23px 24px)`,
+      ruled: `linear-gradient(90deg, transparent 30px, ${fade(ink.marginRed, 0.45)} 30px 31px, transparent 31px), repeating-linear-gradient(180deg, transparent 0 23px, ${penLineStrong} 23px 24px)`,
       kraft: kraftPrint,
     },
     gridSize: '16px 16px',
@@ -335,6 +335,7 @@ export const theme = {
     tabPadding: '14px 18px',
     contentMaxWidth: '760px', // search, add-a-book form, timeline, settings
     sheetAsideWidth: '230px', // left column of the book page
+    summaryLines: 8, // lines of the publisher's summary before it is cut
     ringsWidth: '26px',
     coverSpineWidth: '10px',
     coverThumbWidth: '48px', // cover in the search results
@@ -387,11 +388,15 @@ export const theme = {
     cornerSize: '20px', // resize corner of a paper
     dragScrollEdge: 60, // edge that scrolls the page during a drag, in pixels
     frontLevel: 100000, // above every piece of the page
+    newPictureWidth: '45%', // picture not moved yet, share of the page
     photoPadding: '10px 10px 6px',
     pagePadding: '30px 26px 40px',
     paperWidths: ['96%', '92%', '88%', '94%', '90%'],
     paperPadding: '18px 20px 24px',
-    ruledPadding: '18px 20px 24px 42px',
+    ruledPadding: '31px 20px 24px 42px', // the text sits on the lines, drawn every 24px from the top
+    paperPanelTop: '58px', // panel that chooses the paper, below the title
+    paperPanelWidth: 374, // every color on one row, in pixels
+    paperPanelPadding: '12px',
     kraftPadding: '20px 28px',
     tapeWidth: '74px',
     tapeHeight: '20px',

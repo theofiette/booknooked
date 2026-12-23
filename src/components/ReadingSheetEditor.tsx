@@ -33,6 +33,7 @@ import { IconButton } from './IconButton'
 import { NameForm } from './NameForm'
 import { NotebookPaper, PaperHeading } from './Notebook'
 import { PaperChoice } from './PaperChoice'
+import { PANEL_BUTTON, PaperPanel, placePanel, type PanelPlace } from './PaperPanel'
 import { SheetBoard, type BoardPiece } from './SheetBoard'
 import { TagChip } from './TagChip'
 
@@ -82,7 +83,7 @@ export function ReadingSheetEditor({
   const fileInput = useRef<HTMLInputElement>(null)
   const [panel, setPanel] = useState<OpenPanel>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
-  const [choosing, setChoosing] = useState<string | null>(null)
+  const [choosing, setChoosing] = useState<{ key: string; place: PanelPlace } | null>(null)
   const [adding, setAdding] = useState(false)
   // Last piece added: the page scrolls to it.
   const [added, setAdded] = useState<string | null>(null)
@@ -230,8 +231,15 @@ export function ReadingSheetEditor({
                     type="button"
                     aria-label={`Changer le papier de ${title}`}
                     title="Papier"
-                    aria-expanded={choosing === key}
-                    onClick={() => setChoosing(choosing === key ? null : key)}
+                    aria-expanded={choosing?.key === key}
+                    {...PANEL_BUTTON}
+                    onClick={(e) =>
+                      setChoosing(
+                        choosing?.key === key
+                          ? null
+                          : { key, place: placePanel(e.currentTarget, theme.layout.paperPanelWidth) },
+                      )
+                    }
                   >
                     <Icon name="color" />
                   </IconButton>
@@ -262,18 +270,19 @@ export function ReadingSheetEditor({
                 </PieceButtons>
               </Heading>
             )}
-            {choosing === key && (
-              <Choices>
-                <PaperChoice chosen={paper} onChoose={(kind) => edit((s) => setLook(s, key, { paper: kind }))} />
-                <ColorSwatches
-                  colors={theme.paper.colors}
-                  chosen={color}
-                  onChoose={(chosen) => edit((s) => setLook(s, key, { color: chosen }))}
-                />
-              </Choices>
-            )}
             {renderText(section)}
           </NotebookPaper>
+          {/* Beside the paper, not inside: its torn or notched edges would cut the panel. */}
+          {choosing?.key === key && (
+            <PaperPanel place={choosing.place} onClose={() => setChoosing(null)}>
+              <PaperChoice chosen={paper} onChoose={(kind) => edit((s) => setLook(s, key, { paper: kind }))} />
+              <ColorSwatches
+                colors={theme.paper.colors}
+                chosen={color}
+                onChoose={(chosen) => edit((s) => setLook(s, key, { color: chosen }))}
+              />
+            </PaperPanel>
+          )}
         </>
       ),
     }
@@ -534,12 +543,6 @@ const PanelSpace = styled.div`
 const RemovedSections = styled.div`
   display: flex;
   gap: ${({ theme }) => theme.spacing.md};
-`
-
-const Choices = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.sm};
 `
 
 const Photo = styled.div`

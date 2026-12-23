@@ -277,6 +277,17 @@ export function SheetBoard({
     }
   }, [added, pieces])
 
+  // usualWidth
+  // In: the kind of a piece not placed yet and its rank among the papers.
+  // Out: its width, as a CSS value; nothing for a sticker, as wide as its
+  // name. Effects: none.
+  function usualWidth(kind: BoardPiece['kind'], rank: number): string | undefined {
+    if (kind === 'sticker') {
+      return undefined
+    }
+    return kind === 'picture' ? theme.layout.newPictureWidth : pickAt(theme.layout.paperWidths, rank)
+  }
+
   // renderPiece
   // In: the piece and its rank among the papers. Out: the piece, at its
   // place if it has one. Effects: none.
@@ -293,7 +304,7 @@ export function SheetBoard({
         }
       : {
           gridRow: rank + 2, // the first row holds every placed piece
-          width: piece.kind === 'sticker' ? undefined : pickAt(theme.layout.paperWidths, rank),
+          width: usualWidth(piece.kind, rank),
         }
     return (
       <Piece
@@ -453,7 +464,8 @@ const Piece = styled.section<{
     opacity: 1;
   }
 
-  /* The paper being written on comes to the front. */
+  /* The paper being written on, or whose panel is open, comes to the front. */
+  &:has([data-paper-panel]),
   &:focus-visible,
   &:has(:focus-visible) {
     z-index: ${({ theme }) => theme.layout.frontLevel} !important;

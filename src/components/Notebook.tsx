@@ -126,6 +126,7 @@ const paperStyles: Readonly<Record<PaperKind, ReturnType<typeof css>>> = {
     clip-path: ${({ theme }) => theme.edges.tornBottom};
   `,
   ruled: css`
+    gap: 0; /* one line of text per printed line */
     padding: ${({ theme }) => theme.layout.ruledPadding};
     background-image: ${({ theme }) => theme.paper.prints.ruled};
   `,

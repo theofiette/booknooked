@@ -5,6 +5,7 @@ import { paths } from '../app/routes'
 import { BookCover } from '../components/BookCover'
 import { BookForm } from '../components/BookForm'
 import { TextButton } from '../components/Button'
+import { ClampedText } from '../components/ClampedText'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Field, Select } from '../components/Field'
 import { Icon } from '../components/Icon'
@@ -32,7 +33,8 @@ import { capsLabel, serifTitle } from '../theme/mixins'
 // half-star rating for a book read
 // (« lu ») only; the book's information (pages, language, publication
 // date, publisher's summary when there is one), which only becomes
-// editable after a click on the pencil; on the right, its reading sheet
+// editable after a click on the pencil (the form then takes the place of
+// both columns); on the right, its reading sheet
 // (with the tags) in a notebook, stamped « LU » when the book is read;
 // and « Supprimer ce livre ». A message replaces the page when the book does not exist.
 // Effects: database (live read of the book, the library and the tags;
@@ -178,8 +180,8 @@ function BookDetails({
 
       {error && <ErrorText role="alert">{error}</ErrorText>}
 
-      <Columns>
-        {!form && (
+      {!form && (
+        <Columns>
           <Aside>
             <BookCover url={book.coverUrl} title={book.title} size="modal" />
             <TitleRow>
@@ -188,7 +190,11 @@ function BookDetails({
                 type="button"
                 aria-label="Modifier les informations du livre"
                 title="Modifier les informations"
-                onClick={() => setForm(bookFormFromBook(book))}
+                onClick={() => {
+                  // The notebook comes back after the form: no stamp again.
+                  setJustRead(false)
+                  setForm(bookFormFromBook(book))
+                }}
               >
                 <Icon name="edit" />
               </IconButton>
@@ -234,16 +240,16 @@ function BookDetails({
                 <FieldName as="h2" id={descriptionId}>
                   Résumé de l’éditeur
                 </FieldName>
-                <Summary>{book.description}</Summary>
+                <ClampedText>{book.description}</ClampedText>
               </section>
             )}
           </Aside>
-        )}
 
-        <Notebook read={book.status === 'lu'} justRead={justRead}>
-          <ReadingSheetEditor book={book} tags={tags} categories={categories} onError={setError} />
-        </Notebook>
-      </Columns>
+          <Notebook read={book.status === 'lu'} justRead={justRead}>
+            <ReadingSheetEditor book={book} tags={tags} categories={categories} onError={setError} />
+          </Notebook>
+        </Columns>
+      )}
 
       <Danger>
         <TextButton type="button" onClick={() => setConfirmDelete(true)}>
@@ -328,14 +334,6 @@ const Details = styled.dl`
 
 const Section = styled.section`
   max-width: ${({ theme }) => theme.layout.contentMaxWidth};
-`
-
-// The publisher's summary keeps its line breaks.
-const Summary = styled.p`
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-size: ${({ theme }) => theme.fontSizes.small};
-  white-space: pre-line;
 `
 
 const ErrorText = styled.p`
