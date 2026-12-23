@@ -42,6 +42,10 @@ export class InvalidBackupError extends Error {
   }
 }
 
+/** A backup as it was read, with nothing checked yet: of any version. */
+export type RawBackup = Omit<BackupFile, 'books' | 'tagCategories' | 'tags' | 'images'> &
+  Record<'books' | 'tagCategories' | 'tags' | 'images', unknown[]>
+
 /**
  * Builds the content of a backup.
  * In: the whole library and the current date. Out: the backup, which
@@ -72,6 +76,15 @@ export function backupFileName(now: Date): string {
   const month = String(now.getMonth() + 1).padStart(2, '0')
   const day = String(now.getDate()).padStart(2, '0')
   return `booknooked-${now.getFullYear()}-${month}-${day}.json`
+}
+
+/**
+ * Names the file of the copy made before the v2.
+ * In: the date of the copy. Out: e.g. 'booknooked-avant-v2-2026-12-31.json'.
+ * Effects: none.
+ */
+export function safetyCopyFileName(copiedAt: Date): string {
+  return backupFileName(copiedAt).replace('booknooked-', 'booknooked-avant-v2-')
 }
 
 /**
@@ -118,7 +131,7 @@ export function parseBackup(text: string): BackupFile {
  * In: the backup and the file name. Out: nothing.
  * Effects: the browser saves the file (through a temporary link).
  */
-export function downloadBackup(backup: BackupFile, fileName: string): void {
+export function downloadBackup(backup: RawBackup, fileName: string): void {
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }),
   )

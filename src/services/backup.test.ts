@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BackupFile, Book } from '../domain/types'
-import { backupFileName, buildBackup, downloadBackup, InvalidBackupError, parseBackup } from './backup'
+import { backupFileName, buildBackup, downloadBackup, InvalidBackupError, parseBackup, safetyCopyFileName } from './backup'
 
 const book: Book = {
   id: 'b1',
@@ -202,5 +202,11 @@ describe('downloadBackup', () => {
     expect(parseBackup(await blob.text())).toEqual(validBackup())
     vi.runAllTimers()
     expect(revoke).toHaveBeenCalledWith('blob:x')
+  })
+})
+
+describe('safetyCopyFileName', () => {
+  it('has a name of its own, with the date', () => {
+    expect(safetyCopyFileName(new Date(2026, 11, 31, 10))).toBe('booknooked-avant-v2-2026-12-31.json')
   })
 })
