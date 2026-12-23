@@ -1,7 +1,7 @@
 # Sources of the stickers
 
-Cut out close to the drawing, on a thin edge of old paper, then given the
-patina of an old print. The paper itself is a foxed end leaf of the horse
+Cut out close to the drawing, with a thin white edge, then given the
+patina of an old print. The stains come from a foxed end leaf of the horse
 book below.
 
 Biodiversity Heritage Library, old plates out of copyright:
