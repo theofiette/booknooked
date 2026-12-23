@@ -284,15 +284,18 @@ async function listBooksOf(zone: TimelineZone): Promise<Book[]> {
 /**
  * Saves the order of one timeline list, as positions 0, 1, 2…
  * In: the list and its book ids in the new order. Out: a promise resolved
- * when done. Effects: database (only books whose position changes).
+ * when done. Effects: database (only books whose position changes, all in
+ * one write: one write per book made adding slow in a long list).
  * Must run inside a 'rw' transaction on books.
  */
 async function writeOrder(zone: TimelineZone, ids: readonly string[]): Promise<void> {
   const saved = new Map((await listBooksOf(zone)).map((b) => [b.id, b]))
   const field = zone === 'queue' ? 'queuePosition' : 'wantedPosition'
-  for (const { id, position } of positionUpdates(ids, (x) => saved.get(x)?.[field])) {
-    await db.books.update(id, field === 'queuePosition' ? { queuePosition: position } : { wantedPosition: position })
-  }
+  const moved = positionUpdates(ids, (x) => saved.get(x)?.[field]).flatMap(({ id, position }) => {
+    const book = saved.get(id)
+    return book ? [{ ...book, [field]: position }] : []
+  })
+  await db.books.bulkPut(moved)
 }
 
 /**

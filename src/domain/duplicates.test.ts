@@ -48,6 +48,15 @@ describe('findDuplicate', () => {
     expect(findDuplicate({ googleBooksId: 'g9', title: 'Dune', authors: ['Frank Herbert'] }, library)).toBeUndefined()
   })
 
+  it('compares the new title of a changed book, not the one seen before', () => {
+    const before = createBook({ title: 'Dune', authors: ['Frank Herbert'] }, 'b3', now)
+    const candidate = { title: 'Dune', authors: ['Frank Herbert'] }
+    expect(findDuplicate(candidate, [before])).toBe(before)
+    const after = { ...before, title: 'Le Messie de Dune' }
+    expect(findDuplicate(candidate, [after])).toBeUndefined()
+    expect(findDuplicate({ ...candidate, title: 'le messie de dune' }, [after])).toBe(after)
+  })
+
   it('returns undefined in an empty library', () => {
     expect(findDuplicate({ title: 'Dune', authors: [] }, [])).toBeUndefined()
   })

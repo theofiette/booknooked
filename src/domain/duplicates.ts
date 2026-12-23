@@ -20,6 +20,30 @@ export function normalizeForComparison(text: string): string {
     .replace(/\s+/gu, '')
 }
 
+/** Normalized title and first author of the books already compared. A
+ * WeakMap forgets a book by itself once nothing else uses it. Books are
+ * never changed in place (a change makes a new object), so a kept text is
+ * always right. */
+const comparedTexts = new WeakMap<Book, { title: string; firstAuthor: string }>()
+
+/**
+ * Gives the texts of a book used to compare it.
+ * In: a book of the library. Out: its normalized title and first author.
+ * Effects: keeps them for the next call, since normalizing is slow and the
+ * search page compares every result with every book.
+ */
+function textsOf(book: Book): { title: string; firstAuthor: string } {
+  let texts = comparedTexts.get(book)
+  if (!texts) {
+    texts = {
+      title: normalizeForComparison(book.title),
+      firstAuthor: normalizeForComparison(book.authors[0] ?? ''),
+    }
+    comparedTexts.set(book, texts)
+  }
+  return texts
+}
+
 /**
  * Finds the book of the library that a candidate would duplicate.
  * A duplicate has the same Google Books id, or the same normalized title
@@ -33,11 +57,11 @@ export function findDuplicate(
 ): Book | undefined {
   const title = normalizeForComparison(candidate.title)
   const firstAuthor = normalizeForComparison(candidate.authors[0] ?? '')
-  return books.find(
-    (book) =>
-      (candidate.googleBooksId !== undefined &&
-        book.googleBooksId === candidate.googleBooksId) ||
-      (normalizeForComparison(book.title) === title &&
-        normalizeForComparison(book.authors[0] ?? '') === firstAuthor),
-  )
+  return books.find((book) => {
+    if (candidate.googleBooksId !== undefined && book.googleBooksId === candidate.googleBooksId) {
+      return true
+    }
+    const texts = textsOf(book)
+    return texts.title === title && texts.firstAuthor === firstAuthor
+  })
 }

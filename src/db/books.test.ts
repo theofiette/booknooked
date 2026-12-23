@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { addBlock, setBlockText } from '../domain/readingSheet'
 import { addBook, deleteBook, DuplicateBookError, editReadingSheet, getBook, listBooks, placeInTimeline, placeOnBand, setBookTag, updateBook } from './books'
 import { dayOf } from '../domain/readingDates'
@@ -236,6 +236,20 @@ describe('wanted list positions', () => {
       ['B', 1],
       ['A', 2],
     ])
+  })
+
+  it('renumbers the other books in one write, and changes only their position', async () => {
+    const a = await addBook({ title: 'A', authors: ['X'], description: 'Un résumé' })
+    const b = await addBook({ title: 'B', authors: [] })
+    const before = await getBook(a.id)
+    const bulkPut = vi.spyOn(db.books, 'bulkPut')
+    const update = vi.spyOn(db.books, 'update')
+    await addBook({ title: 'C', authors: [] })
+    expect(bulkPut).toHaveBeenCalledTimes(1)
+    expect(update).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
+    expect(await getBook(a.id)).toEqual({ ...before, wantedPosition: 2 })
+    expect((await getBook(b.id))?.wantedPosition).toBe(1)
   })
 
   it('puts a book set back to voulu at the top, and renumbers when it leaves', async () => {
