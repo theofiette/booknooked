@@ -1,14 +1,13 @@
 import { Outlet, useLocation } from 'react-router'
 import styled from 'styled-components'
 import { Backdrop } from '../components/Backdrop'
-import { PARTICLE_FREE, Particles } from '../components/Particles'
 import { Sidebar } from '../components/Sidebar'
 import { fadeIn } from '../theme/mixins'
 import { ambience as appAmbience, type Ambience } from '../theme/ambience'
 
 // AppLayout
-// Inputs: ambience, the fabric, light and particles around the pages (the
-// app's own by default); the current page comes from the router through
+// Inputs: ambience, the the fabric and light around the pages (the app's
+// own by default); the current page comes from the router through
 // <Outlet />.
 // Output: the light window that holds the current page, laid on the
 // fabric, and the folder tabs of the navigation sticking out on its right.
@@ -18,14 +17,13 @@ export function AppLayout({ ambience = appAmbience }: { ambience?: Ambience }) {
   return (
     <Shell>
       <Backdrop fabric={ambience.fabric} light={ambience.light} />
-      <Window {...PARTICLE_FREE}>
+      <Window>
         {/* A new page: it starts at its top and fades in. */}
         <Main key={pathname}>
           <Outlet />
         </Main>
       </Window>
       <Sidebar />
-      {ambience.particles !== 'none' && <Particles name={ambience.particles} />}
     </Shell>
   )
 }

@@ -8,12 +8,6 @@ const FABRICS: readonly [Ambience['fabric'], string][] = [
   ['burgundy', 'Tartan bordeaux, tissé'],
   ['herringbone', 'Laine verte à chevrons'],
 ]
-const PARTICLES: readonly [Ambience['particles'], string][] = [
-  ['none', 'Aucune'],
-  ['dust', 'Poussière dorée'],
-  ['snow', 'Neige'],
-  ['embers', 'Braises'],
-]
 
 // TrialPanel
 // Inputs: value, the ambience shown; onChange, called with the new one.
@@ -27,19 +21,6 @@ export function TrialPanel({ value, onChange }: { value: Ambience; onChange: (ne
         Fond
         <select value={value.fabric} onChange={(e) => onChange({ ...value, fabric: pick(FABRICS, e.target.value) })}>
           {FABRICS.map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Particules
-        <select
-          value={value.particles}
-          onChange={(e) => onChange({ ...value, particles: pick(PARTICLES, e.target.value) })}
-        >
-          {PARTICLES.map(([key, label]) => (
             <option key={key} value={key}>
               {label}
             </option>
