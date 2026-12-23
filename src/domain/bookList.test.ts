@@ -47,22 +47,32 @@ describe('matchesFilters', () => {
 
   it('finds an author from part of the name, ignoring case and accents', () => {
     const b = book('a', { authors: ['Holly Black', 'Christelle Dabos'] })
-    expect(matchesFilters(b, { ...emptyFilters(), author: 'dabos' })).toBe(true)
-    expect(matchesFilters(b, { ...emptyFilters(), author: 'CHRISTÉLLE' })).toBe(true)
-    expect(matchesFilters(b, { ...emptyFilters(), author: 'Maas' })).toBe(false)
+    expect(matchesFilters(b, { ...emptyFilters(), search: 'dabos' })).toBe(true)
+    expect(matchesFilters(b, { ...emptyFilters(), search: 'CHRISTÉLLE' })).toBe(true)
+    expect(matchesFilters(b, { ...emptyFilters(), search: 'Maas' })).toBe(false)
   })
 
-  it('ignores an author filter made of spaces only', () => {
-    expect(matchesFilters(book('a'), { ...emptyFilters(), author: '   ' })).toBe(true)
+  it('finds a title from part of it, ignoring case, accents and spaces', () => {
+    const b = book('Orgueil et préjugés', { authors: ['Jane Austen'] })
+    expect(matchesFilters(b, { ...emptyFilters(), search: 'PREJUGES' })).toBe(true)
+    expect(matchesFilters(b, { ...emptyFilters(), search: 'orgueil  et' })).toBe(true)
+    expect(matchesFilters(b, { ...emptyFilters(), search: 'Emma' })).toBe(false)
   })
 
+  it('never matches a text spread over the title and the author', () => {
+    const b = book('Emma', { authors: ['Jane Austen'] })
+    expect(matchesFilters(b, { ...emptyFilters(), search: 'emmajane' })).toBe(false)
+  })
 
+  it('ignores a search made of spaces only', () => {
+    expect(matchesFilters(book('a'), { ...emptyFilters(), search: '   ' })).toBe(true)
+  })
 
   it('combines every filter', () => {
     const b = book('a', { authors: ['Sarah J. Maas'], tagIds: ['fae'] })
-    const filters = { tagIds: ['fae'], author: 'maas' }
+    const filters = { tagIds: ['fae'], search: 'maas' }
     expect(matchesFilters(b, filters)).toBe(true)
-    expect(matchesFilters(b, { ...filters, author: 'hugo' })).toBe(false)
+    expect(matchesFilters(b, { ...filters, search: 'hugo' })).toBe(false)
     expect(matchesFilters(b, { ...filters, tagIds: ['fae', 'x'] })).toBe(false)
   })
 })
@@ -173,9 +183,9 @@ describe('tabCounts', () => {
 describe('hasActiveFilters', () => {
   it('is false for empty filters and true as soon as one is set', () => {
     expect(hasActiveFilters(emptyFilters())).toBe(false)
-    expect(hasActiveFilters({ ...emptyFilters(), author: '  ' })).toBe(false)
+    expect(hasActiveFilters({ ...emptyFilters(), search: '  ' })).toBe(false)
     expect(hasActiveFilters({ ...emptyFilters(), tagIds: ['x'] })).toBe(true)
-    expect(hasActiveFilters({ ...emptyFilters(), author: 'hugo' })).toBe(true)
+    expect(hasActiveFilters({ ...emptyFilters(), search: 'hugo' })).toBe(true)
   })
 })
 
@@ -195,7 +205,7 @@ describe('address state', () => {
   it('round-trips a full state', () => {
     const state: BookListState = {
       tab: 'a_lire',
-      filters: { tagIds: ['t1', 't2'], author: 'Maas' },
+      filters: { tagIds: ['t1', 't2'], search: 'Maas' },
       sort: 'rating',
     }
     expect(parseBookListState(serializeBookListState(state))).toEqual(state)

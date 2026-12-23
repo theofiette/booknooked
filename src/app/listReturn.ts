@@ -1,0 +1,51 @@
+// What the book list hands over to a book's page, so that coming back
+// (browser's « back » or « Retour aux livres ») finds the list as it was.
+// Kept in the router's `state`: data attached to one entry of the browser
+// history, invisible in the address. Pure functions, no React.
+
+import { paths } from './routes'
+
+/** What the list looked like, besides what its address already says. */
+export interface ListPlace {
+  scroll: number // how far the page was scrolled, in pixels
+  tagsOpen: boolean // whether the tag filter was unfolded
+}
+
+/** State of a book's page opened from the list. */
+export interface BookPageState {
+  listSearch: string // query of the list's address, e.g. '?statut=lu'; may be ''
+  place: ListPlace
+}
+
+/**
+ * Tells whether a value is an object whose fields can be read.
+ * In: any value. Out: true for a non-null object. Effects: none.
+ */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+/**
+ * Reads the place of the list from the router's state.
+ * In: the state, of unknown origin. Out: the place, or undefined when
+ * there is none (list opened from the navigation). Effects: none.
+ */
+export function parseListPlace(state: unknown): ListPlace | undefined {
+  if (!isRecord(state) || typeof state.scroll !== 'number' || typeof state.tagsOpen !== 'boolean') {
+    return undefined
+  }
+  return { scroll: state.scroll, tagsOpen: state.tagsOpen }
+}
+
+/**
+ * Computes where « Retour aux livres » leads.
+ * In: the state of the book's page, of unknown origin. Out: the address
+ * and the state of the list as it was left; the plain list when the book
+ * was not opened from it. Effects: none.
+ */
+export function listReturn(state: unknown): { to: string; state?: ListPlace } {
+  if (!isRecord(state) || typeof state.listSearch !== 'string') {
+    return { to: paths.books }
+  }
+  return { to: paths.books + state.listSearch, state: parseListPlace(state.place) }
+}

@@ -1,14 +1,13 @@
-import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import styled from 'styled-components'
-import { bookPath } from '../app/routes'
+import { parseListPlace, type BookPageState, type ListPlace } from '../app/listReturn'
+import { bookPath, paths } from '../app/routes'
 import { AddBookHeader } from '../components/AddBookHeader'
 import { BookFiltersPanel } from '../components/BookFiltersPanel'
 import { BookGrid } from '../components/BookGrid'
-import { TextButton } from '../components/Button'
 import { StatusTabs } from '../components/StatusTabs'
 import {
-  emptyFilters,
   hasActiveFilters,
   parseBookListState,
   serializeBookListState,
@@ -18,29 +17,55 @@ import {
 } from '../domain/bookList'
 import { useBooks } from '../hooks/useBooks'
 import { useTagCategories, useTags } from '../hooks/useTags'
+import type { Book } from '../domain/types'
 
 // BookListPage
 // Inputs: the tab, filters and sort order, read from the address
-// (#/livres?statut=lu&tri=title…), so « back » restores them.
+// (#/livres?statut=lu&tri=title…), so « back » restores them; how far the
+// list was scrolled, read from the router's state.
 // Output: the book list page: title and « + Ajouter un livre », status
-// tabs with their counts, filters (tags, author) and sort, then the grid of matching books. A click on a book
-// opens its page.
-// Effects: database (live reads of books and tags); navigation (address updates, book page, add page).
+// tabs with their counts, search, sort and tag filter, then the grid of
+// matching books, with their stars when sorted by rating. A click on a
+// book opens its page.
+// Effects: database (live reads of books and tags); navigation (address
+// updates, book page, add page); scrolls the page when coming back.
 export function BookListPage() {
   const books = useBooks()
   const tags = useTags()
   const categories = useTagCategories()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
+  const location = useLocation()
+  // Where the list was left, when the user comes back from a book's page;
+  // read once, when the page opens.
+  const [place] = useState(() => parseListPlace(location.state))
+  const [tagsOpen, setTagsOpen] = useState(place?.tagsOpen ?? false)
+  const pageRef = useRef<HTMLDivElement>(null)
+  const restored = useRef(false)
+  const loaded = books !== undefined && tags !== undefined && categories !== undefined
   // The page state lives here; the address is only a copy of it, read once
   // when the page opens (e.g. after « back »).
   const [state, setState] = useState<BookListState>(() => parseBookListState(params))
 
   // Copies the state into the address, replacing the current history
-  // entry instead of adding one per keystroke.
+  // entry instead of adding one per keystroke. The entry keeps its place.
   useEffect(() => {
-    setParams(serializeBookListState(state), { replace: true })
-  }, [state, setParams])
+    setParams(serializeBookListState(state), { replace: true, state: place })
+  }, [state, setParams, place])
+
+  // Scrolls to where the list was, or to the top when it opens anew: once,
+  // as soon as the books are there and before the screen is painted. The
+  // window (<main>), shared by every page, scrolls, not the page itself.
+  useLayoutEffect(() => {
+    if (!loaded || restored.current) {
+      return
+    }
+    restored.current = true
+    const scroller = pageRef.current?.closest('main')
+    if (scroller) {
+      scroller.scrollTop = place?.scroll ?? 0
+    }
+  }, [loaded, place])
 
   // update
   // In: a function that builds the new state from the latest one (so two
@@ -48,6 +73,20 @@ export function BookListPage() {
   // Effects: re-renders the page; the address follows (effect above).
   function update(change: (current: BookListState) => BookListState) {
     setState(change)
+  }
+
+  // openBook
+  // In: the book the user clicked. Out: nothing.
+  // Effects: navigation. Notes the place of the list on its own history
+  // entry (for the browser's « back »), then opens the book's page, with
+  // the same note (for « Retour aux livres »).
+  function openBook(book: Book) {
+    const left: ListPlace = { scroll: pageRef.current?.closest('main')?.scrollTop ?? 0, tagsOpen }
+    const query = serializeBookListState(state).toString()
+    const listSearch = query === '' ? '' : `?${query}`
+    const bookState: BookPageState = { listSearch, place: left }
+    void navigate(paths.books + listSearch, { replace: true, state: left })
+    void navigate(bookPath(book.id), { state: bookState })
   }
 
   const header = <AddBookHeader title="Mes livres" />
@@ -73,7 +112,7 @@ export function BookListPage() {
   const shown = visibleBooks(books, state)
 
   return (
-    <Page>
+    <Page ref={pageRef}>
       {header}
       <StatusTabs
         current={state.tab}
@@ -85,19 +124,16 @@ export function BookListPage() {
         sort={state.sort}
         tags={tags}
         categories={categories}
+        tagsOpen={tagsOpen}
+        onTagsOpenChange={setTagsOpen}
         onFiltersChange={(filters) => update((s) => ({ ...s, filters }))}
         onSortChange={(sort) => update((s) => ({ ...s, sort }))}
       />
 
       {shown.length > 0 ? (
-        <BookGrid books={shown} onSelect={(book) => void navigate(bookPath(book.id))} />
+        <BookGrid books={shown} showRating={state.sort === 'rating'} onSelect={openBook} />
       ) : hasActiveFilters(state.filters) ? (
-        <Message role="status">
-          Aucun livre ne correspond à ces filtres.{' '}
-          <TextButton type="button" onClick={() => update((s) => ({ ...s, filters: emptyFilters() }))}>
-            Effacer les filtres
-          </TextButton>
-        </Message>
+        <Message role="status">Aucun livre ne correspond à ces filtres.</Message>
       ) : (
         <Message role="status">Aucun livre dans cet onglet.</Message>
       )}
