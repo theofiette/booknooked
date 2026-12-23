@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import styled from 'styled-components'
+import type { AddedBookPageState } from '../app/listReturn'
 import { bookPath } from '../app/routes'
 import {
   validateBookForm,
@@ -19,7 +20,8 @@ import { Field, Input, Select, TextArea } from './Field'
 // would duplicate (if any); saving, true while the book is being saved;
 // onSubmit, called with valid values when the user saves; mode, 'add'
 // (new book, default) or 'edit' (book page); onCancel, shown as
-// « Annuler » in edit mode.
+// « Annuler » in edit mode; duplicateLinkState, handed to the page of the
+// existing book, for its « Retour » (optional).
 // Output: every field of the book (prefilled or empty), the starting
 // status when adding, and "Enregistrer". When a duplicate exists, the
 // button is disabled and a message links to the existing book. Errors
@@ -34,6 +36,7 @@ export function BookForm({
   onSubmit,
   mode = 'add',
   onCancel,
+  duplicateLinkState,
 }: {
   values: BookFormValues
   onChange: (values: BookFormValues) => void
@@ -42,6 +45,7 @@ export function BookForm({
   onSubmit: (values: BookFormValues) => void
   mode?: 'add' | 'edit'
   onCancel?: () => void
+  duplicateLinkState?: AddedBookPageState
 }) {
   const [errors, setErrors] = useState<BookFormErrors>({})
   const [attempted, setAttempted] = useState(false)
@@ -169,7 +173,7 @@ export function BookForm({
           {mode === 'add'
             ? 'Ce livre est déjà dans la bibliothèque.'
             : 'Un autre livre de la bibliothèque a déjà ce titre et cet auteur.'}{' '}
-          <Link to={bookPath(duplicate.id)}>Ouvrir la fiche existante</Link>
+          <Link to={bookPath(duplicate.id)} state={duplicateLinkState}>Ouvrir la fiche existante</Link>
         </Notice>
       )}
       <Actions>
