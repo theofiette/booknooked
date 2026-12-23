@@ -1,4 +1,4 @@
-/* The two fonts of the app (SIL Open Font License, see the LICENSE files in
+/* The fonts of the app (SIL Open Font License, see the LICENSE files in
    fonts/). They ship with the app, so they also work offline. */
 
 @font-face {
@@ -31,4 +31,23 @@
   font-style: normal;
   font-display: swap;
   src: url('./fonts/courier-prime-latin-700-normal.woff2') format('woff2');
+}
+
+/* The old printed letters of the whimsical look. The browser only fetches
+   them once something on the page uses them. */
+
+@font-face {
+  font-family: 'IM Fell English';
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url('./fonts/im-fell-english-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IM Fell English SC';
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url('./fonts/im-fell-english-sc-latin-400-normal.woff2') format('woff2');
 }

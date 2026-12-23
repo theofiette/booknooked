@@ -87,6 +87,8 @@ const Tab = styled(NavLink)<{ $tint: TabTint; $small: boolean }>`
   background: ${({ theme, $tint }) => theme.tabTint[$tint]};
   box-shadow: ${({ theme }) => theme.shadows.tab};
   color: ${({ theme }) => theme.text.main};
+  font-family: ${({ theme }) => theme.fonts.tab};
+  font-size: ${({ theme }) => theme.fontSizes.tab};
   text-decoration: none;
   white-space: nowrap;
   transition: width ${({ theme }) => theme.motion.fade};

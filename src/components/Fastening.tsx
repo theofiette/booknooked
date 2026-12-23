@@ -74,11 +74,12 @@ const Shape = styled.span<{ $fastener: Fastener; $position: number }>`
   width: 100%;
   height: 100%;
   transform: ${({ theme, $position }) => pickAt(theme.transforms.tapes, $position)};
-  ${({ theme, $fastener }) =>
+  ${({ theme, $fastener, $position }) =>
     $fastener === 'tape'
       ? css`
-          background: ${theme.paper.tape};
+          background: ${pickAt(theme.paper.tapes, $position)};
           box-shadow: ${theme.shadows.tape};
+          clip-path: ${theme.edges.tape};
         `
       : css`
           background: ${theme.paper.fasteners[$fastener].image} center / 100% 100% no-repeat;

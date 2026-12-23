@@ -101,6 +101,9 @@ function ticketMask(radius: number): string {
 const shelf = { height: 212, board: 12 } as const
 
 export const theme = {
+  /** True for the whimsical look (see whimsical/theme.ts): components then
+   * add its engravings, initials and stickers. */
+  whimsical: false,
   surface: {
     app: tartan.forest, // plain color behind the wool (see theme/ambience.ts), also of the installed app
     windowSolid: cream.window, // pages, dialogs, dragged rows
@@ -206,13 +209,14 @@ export const theme = {
       pin: ink.marginRed,
       clip: ink.main,
     }),
-    tape: 'rgba(232, 222, 190, 0.8)',
+    tapes: ['rgba(232, 222, 190, 0.8)'], // one after the other
     // Papers of the user's own sections, one after the other.
     tints: [pastel.pink, pastel.mint, pastel.blue, pastel.yellow],
   },
   // Edges of the papers: clip-path or mask.
   edges: {
     tornBottom: tornBottom(),
+    tape: 'none', // ends of a piece of tape
     // Holes punched in the binding: the window shows through. 'round' fits a
     // whole number of holes in the height, so that none is cut.
     holes: 'radial-gradient(circle, transparent 4px, #000 4.5px) 0 0 / 100% 28px round',
@@ -242,6 +246,7 @@ export const theme = {
   fonts: {
     title: "'DM Serif Display', Georgia, serif",
     body: "'Courier Prime', 'Courier New', monospace",
+    tab: "'Courier Prime', 'Courier New', monospace", // folder tabs
   },
   fontSizes: {
     label: '12px', // capitals above a field
@@ -255,6 +260,8 @@ export const theme = {
     star: '28px', // rating stars
     icon: '18px',
     addTab: '38px', // « + » of the navigation
+    tab: '15px', // folder tabs
+    month: '18px', // on the horizontal timeline
   },
   fontWeights: {
     regular: 400,
@@ -316,6 +323,7 @@ export const theme = {
     appMinWidth: '1024px',
     windowMargin: '44px', // wool around the window
     windowPadding: '40px 48px',
+    framedPadding: '40px 48px', // the same inside the whimsical border
     navWidth: '232px',
     navTop: '14px', // wool above the name of the app
     navBottom: '28px', // window below the last tab: more than its rounded corner
@@ -350,6 +358,7 @@ export const theme = {
     peekMaxTilt: 2, // in degrees, to the left or to the right
     coverAspectRatio: '2 / 3', // every cover, real or fake
     controlHeight: '42px', // text fields and menus
+    checkboxSize: '20px',
     textAreaMinHeight: '120px',
     paperTextMinHeight: '72px', // text alone on a paper of the notebook
     blockTextMinHeight: '24px', // one text among several: one line
@@ -431,4 +440,16 @@ export const theme = {
   },
 } as const
 
-export type AppTheme = typeof theme
+/** The same shape with any value: « #7a2a2a » becomes « a text ». */
+type Widen<T> = T extends string
+  ? string
+  : T extends number
+    ? number
+    : T extends boolean
+      ? boolean
+      : T extends readonly string[]
+        ? readonly string[]
+        : { readonly [K in keyof T]: Widen<T[K]> }
+
+/** What every look of the app must define. */
+export type AppTheme = Widen<typeof theme>

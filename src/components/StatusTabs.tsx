@@ -1,5 +1,6 @@
-import styled from 'styled-components'
+import styled, { css } from 'styled-components'
 import { BOOK_LIST_TABS, type BookListTab } from '../domain/bookList'
+import { statusRow } from '../theme/whimsical/look'
 
 // StatusTabs
 // Inputs: current, the selected tab; counts, the number of books in each
@@ -35,6 +36,16 @@ const Row = styled.div`
   padding: ${({ theme }) => theme.spacing.xs};
   border-radius: ${({ theme }) => theme.radii.segmented};
   background: ${({ theme }) => theme.surface.segmented};
+  /* Between two golden lines, on the page itself. */
+  ${({ theme }) =>
+    theme.whimsical &&
+    css`
+      gap: ${theme.spacing.md};
+      border: solid ${statusRow.line};
+      border-width: ${statusRow.lineWidth};
+      border-radius: 0;
+      background: none;
+    `}
 `
 
 const Tab = styled.button`
@@ -53,6 +64,21 @@ const Tab = styled.button`
     box-shadow: ${({ theme }) => theme.shadows.segment};
     font-weight: ${({ theme }) => theme.fontWeights.bold};
   }
+
+  /* Old printed letters; the chosen one is highlighted with a marker. */
+  ${({ theme }) =>
+    theme.whimsical &&
+    css`
+      padding: ${statusRow.padding};
+      border-radius: 0;
+      font-family: ${theme.fonts.title};
+      font-size: ${statusRow.fontSize};
+
+      &[aria-selected='true'] {
+        background: ${statusRow.marker};
+        box-shadow: none;
+      }
+    `}
 `
 
 const Count = styled.span`
