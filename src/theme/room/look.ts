@@ -21,8 +21,6 @@ export const overlay = {
   veilInset: '-18px 0 -52px',
   veilFade: '500ms',
   reveal: '800ms', // the room appears
-  emptyTop: '45%', // message of a year without a book, on the shelves
-  emptyMaxWidth: '260px',
   flatPadding: '96px 48px 40px', // plain bookcase, when 3D is not available
 } as const
 
