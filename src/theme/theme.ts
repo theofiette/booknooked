@@ -319,8 +319,26 @@ export const theme = {
     papers: ['rotate(0.8deg)', 'rotate(-1deg)', 'rotate(1.2deg)', 'rotate(-1.4deg)', 'rotate(0.6deg)'],
     tags: ['rotate(-2deg)', 'rotate(-1.5deg)', 'rotate(-0.5deg)', 'rotate(1deg)', 'rotate(1.5deg)', 'rotate(2deg)'],
   },
+  // Tighter sizes for a narrow window, such as half the screen of a laptop.
+  narrow: {
+    window: '(max-width: 1100px)', // media query
+    windowMargin: '20px',
+    windowPadding: '28px 24px',
+    navWidth: '146px',
+    brandMargin: '14px 8px 24px',
+    brandSize: '22px',
+    tabWidth: '128px',
+    tabActiveWidth: '138px',
+    tabHoverWidth: '133px',
+    tabSmallWidth: '112px',
+    tabSmallHoverWidth: '117px',
+    tabPadding: '14px 10px',
+    sheetAsideWidth: '180px',
+    searchMinWidth: '200px', // search of « Mes livres »
+    columnsGap: '20px', // between the two columns of the book page
+  },
   layout: {
-    appMinWidth: '1024px',
+    appMinWidth: '720px',
     windowMargin: '44px', // wool around the window
     windowPadding: '40px 48px',
     framedPadding: '40px 48px', // the same inside the whimsical border

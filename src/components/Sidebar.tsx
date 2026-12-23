@@ -55,6 +55,11 @@ const Nav = styled.nav`
   height: 100%;
   overflow-y: auto;
   padding: ${({ theme }) => `${theme.layout.windowMargin} 0 calc(${theme.layout.windowMargin} + ${theme.layout.navBottom})`};
+
+  @media ${({ theme }) => theme.narrow.window} {
+    width: ${({ theme }) => theme.narrow.navWidth};
+    padding: ${({ theme }) => `${theme.narrow.windowMargin} 0 calc(${theme.narrow.windowMargin} + ${theme.layout.navBottom})`};
+  }
 `
 
 const Brand = styled(NavLink)`
@@ -64,6 +69,11 @@ const Brand = styled(NavLink)`
   color: ${({ theme }) => theme.text.onPlaid};
   font-size: ${({ theme }) => theme.fontSizes.brand};
   text-decoration: none;
+
+  @media ${({ theme }) => theme.narrow.window} {
+    margin: ${({ theme }) => theme.narrow.brandMargin};
+    font-size: ${({ theme }) => theme.narrow.brandSize};
+  }
 
   &:focus-visible {
     outline-color: currentColor;
@@ -109,6 +119,19 @@ const Tab = styled(NavLink)<{ $tint: TabTint; $small: boolean }>`
     background: ${({ theme }) => theme.surface.windowSolid};
     font-weight: ${({ theme }) => theme.fontWeights.bold};
   }
+
+  @media ${({ theme }) => theme.narrow.window} {
+    width: ${({ theme, $small }) => ($small ? theme.narrow.tabSmallWidth : theme.narrow.tabWidth)};
+    padding: ${({ theme }) => theme.narrow.tabPadding};
+
+    &:hover {
+      width: ${({ theme, $small }) => ($small ? theme.narrow.tabSmallHoverWidth : theme.narrow.tabHoverWidth)};
+    }
+
+    &.active {
+      width: ${({ theme }) => theme.narrow.tabActiveWidth};
+    }
+  }
 `
 
 // Half a circle that sticks out of the window, with a large « + ».
@@ -126,6 +149,17 @@ const AddTab = styled(Tab)`
   &:hover,
   &.active {
     width: ${({ theme }) => theme.layout.addTabActiveWidth};
+  }
+
+  /* The same size in a narrow window, unlike the other tabs. */
+  @media ${({ theme }) => theme.narrow.window} {
+    width: ${({ theme }) => theme.layout.addTabWidth};
+    padding: 0;
+
+    &:hover,
+    &.active {
+      width: ${({ theme }) => theme.layout.addTabActiveWidth};
+    }
   }
 `
 

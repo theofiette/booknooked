@@ -19,6 +19,7 @@ import { currentFastener, placeNewPiece, removePlace, setLook, setPlaces, sticke
 import { tagAppearance } from '../domain/tagAppearance'
 import type { Book, PaperKind, ReadingSheet, SheetPaper, Tag, TagCategory } from '../domain/types'
 import { useImages } from '../hooks/useImages'
+import { dropDraft, keepDraft } from '../services/drafts'
 import { preparePicture, UnreadablePictureError } from '../services/pictures'
 import { AutoSaveTextArea } from './AutoSaveTextArea'
 import { BookTagsEditor } from './BookTagsEditor'
@@ -96,10 +97,26 @@ export function ReadingSheetEditor({
   // In: a function that builds the new sheet from the saved one.
   // Out: nothing. Effects: database; reports a French message on failure.
   function edit(change: (sheet: ReadingSheet) => ReadingSheet) {
-    editReadingSheet(book.id, change).catch((error: unknown) => {
-      console.error('Could not save the reading sheet', error)
-      onError('La fiche de lecture n’a pas pu être enregistrée. Réessayer.')
-    })
+    editReadingSheet(book.id, change).catch(reportFailure)
+  }
+
+  // reportFailure
+  // In: why the sheet was not saved. Out: nothing. Effects: writes it in
+  // the console; reports a French message.
+  function reportFailure(error: unknown) {
+    console.error('Could not save the reading sheet', error)
+    onError('La fiche de lecture n’a pas pu être enregistrée. Réessayer.')
+  }
+
+  // saveText
+  // In: the ids of a paper and of its block, and the text. Out: nothing.
+  // Effects: database; then erases the draft of this text (localStorage),
+  // which stays if the save fails, for the next launch.
+  function saveText(paperId: string, blockId: string, text: string) {
+    editReadingSheet(book.id, (s) => setBlockText(s, paperId, blockId, text)).then(
+      () => dropDraft({ bookId: book.id, paperId, blockId, text }),
+      reportFailure,
+    )
   }
 
   // addPicture
@@ -188,7 +205,8 @@ export function ReadingSheetEditor({
               value={block.text}
               short={blocks.length > 1}
               autoFocus={block.id === addedBlock}
-              onSave={(text) => edit((s) => setBlockText(s, id, block.id, text))}
+              onDraft={(text) => keepDraft({ bookId: book.id, paperId: id, blockId: block.id, text })}
+              onSave={(text) => saveText(id, block.id, text)}
             />
             <BlockButtons>
               <IconButton

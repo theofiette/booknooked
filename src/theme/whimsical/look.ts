@@ -106,7 +106,7 @@ const wide = '(min-width: 1360px)' // stickers over the page itself
 /** On the wool, halfway between the « + » tab and « Réglages ». */
 const onWool = {
   top: 'calc((100% + 250px) / 2)',
-  needs: '(min-height: 760px)',
+  needs: '(min-height: 760px) and (min-width: 1101px)', // no room beside the tabs of a narrow window
 } as const
 
 const moon: StickerPlace = {
