@@ -6,7 +6,8 @@ import { gingham, pageStickers, sticker, type StickerPlace } from '../theme/whim
 // Inputs: page, the address of the page shown.
 // Output: the stickers of this page, glued on the edges of the window and
 // on the wool beside it, and a piece of gingham tape. They never catch the
-// mouse; those that could hide something in a small window disappear.
+// mouse; in a small window they shrink, and those that would hide something
+// disappear.
 // Effects: none.
 export function PageStickers({ page }: { page: string }) {
   const places = Object.hasOwn(pageStickers, page) ? pageStickers[page as AppPath] : undefined
@@ -38,6 +39,10 @@ const Sticker = styled.img<{ $place: StickerPlace }>`
     bottom: ${$place.bottom};
     left: ${$place.left};
     width: ${$place.width}px;
+    max-width: ${$place.maxWidth};
+    max-height: ${$place.maxHeight};
+    object-fit: contain;
+    object-position: left;
     transform: ${$place.transform};
 
     @media not all and ${$place.needs} {
