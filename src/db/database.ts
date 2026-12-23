@@ -1,5 +1,6 @@
 import { Dexie, type EntityTable } from 'dexie'
-import type { Book, StoredImage, Tag, TagCategory } from '../domain/types'
+import { convertOldSheet, type OldReadingSheet } from '../domain/oldSheet'
+import type { Book, ReadingSheet, StoredImage, Tag, TagCategory } from '../domain/types'
 import { seedTags } from './seed'
 
 /**
@@ -31,6 +32,15 @@ export class BookNookedDatabase extends Dexie {
     this.version(2).stores({ images: 'id, bookId' }).upgrade((tx) =>
       tx.table('books').toCollection().modify((book: { favorite?: unknown }) => {
         delete book.favorite
+      }),
+    )
+    // Version 3: every paper of a reading sheet holds blocks of text. The
+    // tables do not change, only what the books hold.
+    this.version(3).upgrade((tx) =>
+      tx.table('books').toCollection().modify((book: { sheet: OldReadingSheet | ReadingSheet }) => {
+        if (!('papers' in book.sheet)) {
+          book.sheet = convertOldSheet(book.sheet)
+        }
       }),
     )
     // "populate" runs once, inside the transaction that creates the database.

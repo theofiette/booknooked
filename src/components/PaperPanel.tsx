@@ -41,10 +41,11 @@ export function PaperPanel({
         onClose()
       }
     }
-    window.addEventListener('pointerdown', press)
+    // Heard on the way down: the pieces stop the press on its way up.
+    window.addEventListener('pointerdown', press, true)
     window.addEventListener('keydown', key)
     return () => {
-      window.removeEventListener('pointerdown', press)
+      window.removeEventListener('pointerdown', press, true)
       window.removeEventListener('keydown', key)
     }
   })

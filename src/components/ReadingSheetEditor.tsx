@@ -3,45 +3,37 @@ import styled, { useTheme } from 'styled-components'
 import { editReadingSheet, setBookTag } from '../db/books'
 import { addImage, deleteImage } from '../db/images'
 import {
-  addCustomSection,
-  addQuote,
-  BUILT_IN_SECTION_TITLES,
-  orderedSections,
-  removeBuiltInSection,
-  removeCustomSection,
-  removeQuote,
-  restoreBuiltInSection,
+  addBlock,
+  addPaper,
+  blockPlaces,
+  missingPapers,
+  placeBlocks,
+  removeBlock,
+  removePaper,
+  renamePaper,
+  SECTION_PAPERS,
+  setBlockText,
   setImageCaption,
-  updateCustomSection,
-  updateQuote,
-  type SheetSection,
 } from '../domain/readingSheet'
-import { setLook, stickerKey } from '../domain/sheetLayout'
+import { removePlace, setLook, setPlaces, stickerKey } from '../domain/sheetLayout'
 import { tagAppearance } from '../domain/tagAppearance'
-import type { Book, BuiltInSection, PaperKind, ReadingSheet, Tag, TagCategory } from '../domain/types'
+import type { Book, PaperKind, ReadingSheet, SheetPaper, Tag, TagCategory } from '../domain/types'
 import { useImages } from '../hooks/useImages'
 import { preparePicture, UnreadablePictureError } from '../services/pictures'
 import { AutoSaveTextArea } from './AutoSaveTextArea'
 import { BookTagsEditor } from './BookTagsEditor'
-import { Button, TextButton } from './Button'
+import { TextButton } from './Button'
 import { ColorSwatches } from './ColorSwatches'
 import { ConfirmDialog, type ConfirmChoice } from './ConfirmDialog'
 import { Fastening } from './Fastening'
-import { TextArea } from './Field'
+import { FreeBoard, type BoardPiece } from './FreeBoard'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
 import { NameForm } from './NameForm'
 import { NotebookPaper, PaperHeading } from './Notebook'
 import { PaperChoice } from './PaperChoice'
 import { PANEL_BUTTON, PaperPanel, placePanel, type PanelPlace } from './PaperPanel'
-import { SheetBoard, type BoardPiece } from './SheetBoard'
 import { TagChip } from './TagChip'
-
-/** Usual paper of each built-in section; the user's own ones are plain and pastel. */
-const SECTION_PAPERS: Readonly<Record<BuiltInSection, PaperKind>> = {
-  review: 'ruled',
-  quotes: 'kraft',
-}
 
 /** A confirmation waiting for the user's answer. */
 interface PendingConfirm {
@@ -57,11 +49,12 @@ type OpenPanel = 'section' | 'tags' | null
 // page's live query); tags and categories, for the book's tags; onError,
 // called with a French message when a save fails.
 // Output: buttons that add a section, a picture or tags, then the page of
-// the notebook (see SheetBoard), where everything is moved freely:
-// - the papers: « Avis », « Citations » and the user's own sections, which
-//   she can rename. All can be deleted; « + Section » also puts back
-//   « Avis » and « Citations ». Texts save by themselves; the paper and
-//   its color can be chosen;
+// the notebook (see FreeBoard), where everything is moved freely:
+// - the papers, « Avis », « Citations » and the user's own ones, which all
+//   work the same way: they can be renamed and deleted, their paper and
+//   color can be chosen, and « + Texte » adds a block of text. The blocks
+//   are moved and resized on their paper, and save by themselves;
+//   « + Section » also puts back « Avis » and « Citations »;
 // - the pictures, with an optional caption;
 // - the book's tags, as stickers.
 // A click on what holds a paper or a picture (tape, ribbon, pin) changes
@@ -87,9 +80,11 @@ export function ReadingSheetEditor({
   const [adding, setAdding] = useState(false)
   // Last piece added: the page scrolls to it.
   const [added, setAdded] = useState<string | null>(null)
+  // Last block of text added: it takes the focus.
+  const [addedBlock, setAddedBlock] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null)
   const { sheet } = book
-  const customIds = sheet.customSections.map((s) => s.id)
+  const ownIds = sheet.papers.map((p) => p.id).filter((id) => SECTION_PAPERS[id] === undefined)
 
   // edit
   // In: a function that builds the new sheet from the saved one.
@@ -160,45 +155,54 @@ export function ReadingSheetEditor({
     )
   }
 
-  // renderText
-  // In: a section. Out: its content (text field or quotes).
+  // renderBlocks
+  // In: a paper and its kind. Out: its blocks of text, placed freely on it.
   // Effects: none (the returned elements save when used).
-  function renderText(section: SheetSection): ReactNode {
-    if (section.kind === 'custom') {
-      const { id, title, content } = section.section
-      return (
-        <AutoSaveTextArea
-          label={title}
-          value={content}
-          onSave={(text) => edit((s) => updateCustomSection(s, id, { content: text }))}
-        />
-      )
-    }
-    if (section.key === 'quotes') {
-      return (
-        <QuoteList
-          book={book}
-          onAdd={(text) => edit((s) => addQuote(s, text, crypto.randomUUID()))}
-          onUpdate={(id, text) => edit((s) => updateQuote(s, id, text))}
-          onRemove={(id) => ask('Supprimer cette citation ?', () => edit((s) => removeQuote(s, id)))}
-        />
-      )
-    }
+  function renderBlocks({ id, title, blocks }: SheetPaper, kind: PaperKind): ReactNode {
+    const texts = blocks.map((block, index): BoardPiece => {
+      const label = `Texte ${index + 1} de ${title}`
+      return {
+        key: block.id,
+        kind: 'text',
+        label,
+        content: (
+          <>
+            <AutoSaveTextArea
+              label={label}
+              value={block.text}
+              short={blocks.length > 1}
+              autoFocus={block.id === addedBlock}
+              onSave={(text) => edit((s) => setBlockText(s, id, block.id, text))}
+            />
+            <BlockButtons>
+              <IconButton
+                type="button"
+                aria-label={`Supprimer : ${label}`}
+                title="Supprimer ce texte"
+                onClick={() => ask('Supprimer ce texte ?', () => edit((s) => removeBlock(s, id, block.id)))}
+              >
+                <Icon name="remove" />
+              </IconButton>
+            </BlockButtons>
+          </>
+        ),
+      }
+    })
     return (
-      <AutoSaveTextArea
-        label={BUILT_IN_SECTION_TITLES.review}
-        value={sheet.review}
-        onSave={(text) => edit((s) => ({ ...s, review: text }))}
+      <FreeBoard
+        source={blocks}
+        saved={blockPlaces(blocks)}
+        pieces={texts}
+        lineHeight={kind === 'ruled' ? theme.layout.ruledLine : undefined}
+        onPlace={(places) => edit((s) => placeBlocks(s, id, places))}
       />
     )
   }
 
-  const papers = orderedSections(sheet).map((section, position): BoardPiece => {
-    const key = section.kind === 'builtIn' ? section.key : section.section.id
-    const title = section.kind === 'builtIn' ? BUILT_IN_SECTION_TITLES[section.key] : section.section.title
+  const papers = sheet.papers.map((section, position): BoardPiece => {
+    const { id: key, title } = section
     const color = sheet.looks?.[key]?.color
-    const usual: PaperKind = section.kind === 'builtIn' ? SECTION_PAPERS[section.key] : 'tint'
-    const paper = sheet.looks?.[key]?.paper ?? usual
+    const paper = sheet.looks?.[key]?.paper ?? SECTION_PAPERS[key] ?? 'tint'
     return {
       key,
       kind: 'paper',
@@ -209,7 +213,7 @@ export function ReadingSheetEditor({
           <NotebookPaper
             kind={paper}
             color={color}
-            tint={section.kind === 'custom' ? customIds.indexOf(key) : undefined}
+            tint={ownIds.includes(key) ? ownIds.indexOf(key) : undefined}
           >
             {renaming === key ? (
               <NameForm
@@ -219,7 +223,7 @@ export function ReadingSheetEditor({
                 check={(name) => (name.trim() === '' ? 'empty' : undefined)}
                 onSubmit={(name) => {
                   setRenaming(null)
-                  edit((s) => updateCustomSection(s, key, { title: name }))
+                  edit((s) => renamePaper(s, key, name))
                 }}
                 onCancel={() => setRenaming(null)}
               />
@@ -227,6 +231,17 @@ export function ReadingSheetEditor({
               <Heading>
                 <PaperHeading>{title}</PaperHeading>
                 <PieceButtons>
+                  <AddText
+                    type="button"
+                    aria-label={`Ajouter un texte dans ${title}`}
+                    onClick={() => {
+                      const id = crypto.randomUUID()
+                      setAddedBlock(id)
+                      edit((s) => addBlock(s, key, id))
+                    }}
+                  >
+                    + Texte
+                  </AddText>
                   <IconButton
                     type="button"
                     aria-label={`Changer le papier de ${title}`}
@@ -243,26 +258,20 @@ export function ReadingSheetEditor({
                   >
                     <Icon name="color" />
                   </IconButton>
-                  {section.kind === 'custom' && (
-                    <IconButton
-                      type="button"
-                      aria-label={`Renommer la section ${title}`}
-                      title="Renommer"
-                      onClick={() => setRenaming(key)}
-                    >
-                      <Icon name="edit" />
-                    </IconButton>
-                  )}
+                  <IconButton
+                    type="button"
+                    aria-label={`Renommer la section ${title}`}
+                    title="Renommer"
+                    onClick={() => setRenaming(key)}
+                  >
+                    <Icon name="edit" />
+                  </IconButton>
                   <IconButton
                     type="button"
                     aria-label={`Supprimer la section ${title}`}
                     title="Supprimer"
                     onClick={() =>
-                      ask(`Supprimer la section « ${title} » et son texte ?`, () =>
-                        edit((s) =>
-                          section.kind === 'builtIn' ? removeBuiltInSection(s, section.key) : removeCustomSection(s, key),
-                        ),
-                      )
+                      ask(`Supprimer la section « ${title} » et ses textes ?`, () => edit((s) => removePaper(s, key)))
                     }
                   >
                     <Icon name="remove" />
@@ -270,7 +279,7 @@ export function ReadingSheetEditor({
                 </PieceButtons>
               </Heading>
             )}
-            {renderText(section)}
+            {renderBlocks(section, paper)}
           </NotebookPaper>
           {/* Beside the paper, not inside: its torn or notched edges would cut the panel. */}
           {choosing?.key === key && (
@@ -405,22 +414,22 @@ export function ReadingSheetEditor({
               const id = crypto.randomUUID()
               setPanel(null)
               setAdded(id)
-              edit((s) => addCustomSection(s, name, id))
+              edit((s) => addPaper(s, name, id))
             }}
             onCancel={() => setPanel(null)}
           />
           <RemovedSections>
-            {sheet.removedSections?.map((key) => (
+            {missingPapers(sheet).map(({ id, title }) => (
               <TextButton
-                key={key}
+                key={id}
                 type="button"
                 onClick={() => {
                   setPanel(null)
-                  setAdded(key)
-                  edit((s) => restoreBuiltInSection(s, key))
+                  setAdded(id)
+                  edit((s) => addPaper(s, title, id))
                 }}
               >
-                Remettre « {BUILT_IN_SECTION_TITLES[key]} »
+                Remettre « {title} »
               </TextButton>
             ))}
           </RemovedSections>
@@ -432,97 +441,19 @@ export function ReadingSheetEditor({
         </PanelSpace>
       )}
 
-      <SheetBoard sheet={sheet} pieces={[...papers, ...photos, ...stickers]} added={added} onSave={edit} />
+      <FreeBoard
+        source={sheet}
+        saved={sheet.places}
+        pieces={[...papers, ...photos, ...stickers]}
+        added={added}
+        onPlace={(places) => edit((s) => setPlaces(s, places))}
+        onUnstick={(key) => edit((s) => removePlace(s, key))}
+      />
 
       {confirm && (
         <ConfirmDialog message={confirm.message} choices={[confirm.choice]} onCancel={() => setConfirm(null)} />
       )}
     </>
-  )
-}
-
-// QuoteList
-// Inputs: book, whose quotes are listed; onAdd, onUpdate and onRemove,
-// called to add a quote, change its text, or ask to delete it.
-// Output: the quotes, each with ✎ (edit in place) and × (delete), then a
-// field and « Ajouter la citation ».
-// Effects: none besides calling the given functions.
-function QuoteList({
-  book,
-  onAdd,
-  onUpdate,
-  onRemove,
-}: {
-  book: Book
-  onAdd: (text: string) => void
-  onUpdate: (id: string, text: string) => void
-  onRemove: (id: string) => void
-}) {
-  const [draft, setDraft] = useState('')
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [editText, setEditText] = useState('')
-
-  return (
-    <QuoteColumn>
-      {book.sheet.quotes.length === 0 && <Muted>Aucune citation pour l’instant.</Muted>}
-      {book.sheet.quotes.map((quote) =>
-        editingId === quote.id ? (
-          <QuoteColumn key={quote.id}>
-            <TextArea aria-label="Texte de la citation" value={editText} onChange={(e) => setEditText(e.target.value)} />
-            <Actions>
-              <TextButton type="button" onClick={() => setEditingId(null)}>
-                Annuler
-              </TextButton>
-              <Button
-                type="button"
-                disabled={editText.trim() === ''}
-                onClick={() => {
-                  onUpdate(quote.id, editText)
-                  setEditingId(null)
-                }}
-              >
-                Enregistrer
-              </Button>
-            </Actions>
-          </QuoteColumn>
-        ) : (
-          <QuoteRow key={quote.id}>
-            <Quote>{quote.text}</Quote>
-            <IconButton
-              type="button"
-              aria-label="Modifier la citation"
-              title="Modifier"
-              onClick={() => {
-                setEditingId(quote.id)
-                setEditText(quote.text)
-              }}
-            >
-              <Icon name="edit" />
-            </IconButton>
-            <IconButton type="button" aria-label="Supprimer la citation" title="Supprimer" onClick={() => onRemove(quote.id)}>
-              <Icon name="remove" />
-            </IconButton>
-          </QuoteRow>
-        ),
-      )}
-      <TextArea
-        aria-label="Nouvelle citation"
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-      />
-      <Actions>
-        <Button
-          type="button"
-          disabled={draft.trim() === ''}
-          onClick={() => {
-            onAdd(draft)
-            setDraft('')
-          }}
-        >
-          Ajouter la citation
-        </Button>
-      </Actions>
-    </QuoteColumn>
   )
 }
 
@@ -582,6 +513,8 @@ const PieceButtons = styled.span`
   top: 0;
   right: 0;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   border-radius: ${({ theme }) => theme.radii.sm};
   background: ${({ theme }) => theme.surface.windowSolid};
   opacity: 0;
@@ -595,6 +528,30 @@ const PieceButtons = styled.span`
   }
 `
 
+// Button of a block of text: it only shows while the pointer or the
+// keyboard is on this block.
+const BlockButtons = styled.span`
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  display: flex;
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ theme }) => theme.surface.windowSolid};
+  opacity: 0;
+
+  [data-piece]:hover > &,
+  [data-piece]:focus-visible > &,
+  &:has(:focus-visible) {
+    opacity: 1;
+  }
+`
+
+const AddText = styled(IconButton)`
+  font-size: ${({ theme }) => theme.fontSizes.small};
+  white-space: nowrap;
+`
+
 const StickerButtons = styled(PieceButtons)`
   top: 100%;
 `
@@ -604,37 +561,4 @@ const Heading = styled.div`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.xs};
-`
-
-const Muted = styled.p`
-  margin: 0;
-  color: ${({ theme }) => theme.paper.muted};
-  font-size: ${({ theme }) => theme.fontSizes.small};
-`
-
-const QuoteColumn = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.sm};
-`
-
-const QuoteRow = styled.div`
-  display: flex;
-  align-items: flex-start;
-  gap: ${({ theme }) => theme.spacing.xs};
-`
-
-// A quote keeps its line breaks.
-const Quote = styled.blockquote`
-  flex: 1;
-  margin: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-`
-
-const Actions = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: ${({ theme }) => theme.spacing.md};
 `

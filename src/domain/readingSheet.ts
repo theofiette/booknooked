@@ -1,185 +1,156 @@
-// Reading sheet of a book: overall opinion, quotes, custom sections and pictures. Where they are on the page is in
-// domain/sheetLayout.ts. Pure functions: every change returns a new sheet.
+// Reading sheet of a book: papers made of blocks of text, and pictures.
+// Every paper works the same way; « Avis » and « Citations » are only the
+// two papers a new sheet starts with. Where the papers are on the page is
+// in domain/sheetLayout.ts. Pure functions: every change returns a new sheet.
 
 import { forgetPiece } from './sheetLayout'
-import { BUILT_IN_SECTIONS, type BuiltInSection, type CustomSection, type Quote, type ReadingSheet } from './types'
+import type { PaperKind, PiecePlace, ReadingSheet, SheetPaper, TextBlock } from './types'
 
-/** French title of each built-in section. */
-export const BUILT_IN_SECTION_TITLES: Readonly<Record<BuiltInSection, string>> = {
-  review: 'Avis',
-  quotes: 'Citations',
+/** Id of the paper « Avis ». */
+export const REVIEW_PAPER = 'review'
+/** Id of the paper « Citations ». */
+export const QUOTES_PAPER = 'quotes'
+
+/** Usual kind of the two starting papers; the user's own ones are plain. */
+export const SECTION_PAPERS: Readonly<Partial<Record<string, PaperKind>>> = {
+  [REVIEW_PAPER]: 'ruled',
+  [QUOTES_PAPER]: 'kraft',
 }
 
-/** A section as displayed: a built-in one, or a custom one. */
-export type SheetSection =
-  | { kind: 'builtIn'; key: BuiltInSection }
-  | { kind: 'custom'; section: CustomSection }
+/** Papers of a new sheet, in order. */
+const STARTING_PAPERS: readonly Pick<SheetPaper, 'id' | 'title'>[] = [
+  { id: REVIEW_PAPER, title: 'Avis' },
+  { id: QUOTES_PAPER, title: 'Citations' },
+]
+
+/** Id of the block every paper starts with (ids are unique in a paper). */
+export const FIRST_BLOCK = 'first'
 
 /**
- * Tells whether a key names a built-in section.
- * In: any key of sectionOrder. Out: true for 'review' or 'quotes'.
+ * Builds a paper with one empty block.
+ * In: its id and title. Out: the paper. Effects: none.
+ */
+function newPaper(id: string, title: string): SheetPaper {
+  return { id, title, blocks: [{ id: FIRST_BLOCK, text: '' }] }
+}
+
+/**
+ * Gives the papers of a new sheet.
+ * In: nothing. Out: « Avis » and « Citations », empty. Effects: none.
+ */
+export function startingPapers(): SheetPaper[] {
+  return STARTING_PAPERS.map(({ id, title }) => newPaper(id, title))
+}
+
+/**
+ * Lists the starting papers the user deleted.
+ * In: a sheet. Out: those it no longer has, empty, ready to be put back.
  * Effects: none.
  */
-export function isBuiltInSection(key: string): key is BuiltInSection {
-  return (BUILT_IN_SECTIONS as readonly string[]).includes(key)
+export function missingPapers(sheet: ReadingSheet): SheetPaper[] {
+  return startingPapers().filter(({ id }) => !sheet.papers.some((p) => p.id === id))
 }
 
 /**
- * Gives the complete, clean order of a sheet's sections.
- * In: a sheet; its sectionOrder may be missing (books saved before step 5)
- * or out of date. Out: every section key exactly once: the saved order
- * first (unknown keys, deleted sections and repeats dropped), then the
- * missing built-in sections in their default order, then the missing
- * custom sections in creation order. Effects: none.
+ * Adds a paper with one empty block, after the others.
+ * In: a sheet, the title and the paper's id. Out: a new sheet; unchanged
+ * if the trimmed title is empty or the id already there. Effects: none.
  */
-export function sectionOrder(sheet: ReadingSheet): string[] {
-  const builtIn = BUILT_IN_SECTIONS.filter((key) => !sheet.removedSections?.includes(key))
-  const valid = new Set<string>([...builtIn, ...sheet.customSections.map((s) => s.id)])
-  const order: string[] = []
-  for (const key of [
-    ...(sheet.sectionOrder ?? []),
-    ...builtIn,
-    ...sheet.customSections.map((s) => s.id),
-  ]) {
-    if (valid.has(key) && !order.includes(key)) {
-      order.push(key)
-    }
-  }
-  return order
-}
-
-/**
- * Lists a sheet's sections in display order.
- * In: a sheet. Out: built-in and custom sections, in the order of
- * sectionOrder(). Effects: none.
- */
-export function orderedSections(sheet: ReadingSheet): SheetSection[] {
-  return sectionOrder(sheet).flatMap((key): SheetSection[] => {
-    if (isBuiltInSection(key)) {
-      return [{ kind: 'builtIn', key }]
-    }
-    const section = sheet.customSections.find((s) => s.id === key)
-    return section ? [{ kind: 'custom', section }] : []
-  })
-}
-
-/**
- * Adds a quote at the end of the list.
- * In: a sheet, the quote text and the new quote's id. Out: a new sheet;
- * unchanged if the trimmed text is empty. Effects: none.
- */
-export function addQuote(sheet: ReadingSheet, text: string, id: string): ReadingSheet {
-  const trimmed = text.trim()
-  if (trimmed === '') {
-    return sheet
-  }
-  const quote: Quote = { id, text: trimmed }
-  return { ...sheet, quotes: [...sheet.quotes, quote] }
-}
-
-/**
- * Changes the text of a quote.
- * In: a sheet, the quote id and the new text. Out: a new sheet; unchanged
- * if the trimmed text is empty or the quote is unknown. Effects: none.
- */
-export function updateQuote(sheet: ReadingSheet, id: string, text: string): ReadingSheet {
-  const trimmed = text.trim()
-  if (trimmed === '') {
-    return sheet
-  }
-  return { ...sheet, quotes: sheet.quotes.map((q) => (q.id === id ? { ...q, text: trimmed } : q)) }
-}
-
-/**
- * Removes a quote (the confirmation is asked by the interface).
- * In: a sheet and the quote id. Out: a new sheet without it. Effects: none.
- */
-export function removeQuote(sheet: ReadingSheet, id: string): ReadingSheet {
-  return { ...sheet, quotes: sheet.quotes.filter((q) => q.id !== id) }
-}
-
-/**
- * Adds a custom section, placed last in the order.
- * In: a sheet, the section title and the new section's id. Out: a new
- * sheet with an empty section; unchanged if the trimmed title is empty.
- * Effects: none.
- */
-export function addCustomSection(sheet: ReadingSheet, title: string, id: string): ReadingSheet {
+export function addPaper(sheet: ReadingSheet, title: string, id: string): ReadingSheet {
   const trimmed = title.trim()
-  if (trimmed === '') {
+  if (trimmed === '' || sheet.papers.some((p) => p.id === id)) {
     return sheet
   }
-  const order = sectionOrder(sheet)
-  return {
-    ...sheet,
-    customSections: [...sheet.customSections, { id, title: trimmed, content: '' }],
-    sectionOrder: [...order, id],
-  }
+  return { ...sheet, papers: [...sheet.papers, newPaper(id, trimmed)] }
 }
 
 /**
- * Renames a custom section or changes its text.
- * In: a sheet, the section id and the changes; a blank title is ignored
- * (a section always keeps a title). Out: a new sheet. Effects: none.
+ * Renames a paper.
+ * In: a sheet, the paper's id and the title. Out: a new sheet; unchanged
+ * if the trimmed title is empty (a paper always keeps a title). Effects:
+ * none.
  */
-export function updateCustomSection(
+export function renamePaper(sheet: ReadingSheet, id: string, title: string): ReadingSheet {
+  const trimmed = title.trim()
+  return trimmed === '' ? sheet : changePaper(sheet, id, (paper) => ({ ...paper, title: trimmed }))
+}
+
+/**
+ * Removes a paper and its texts (the confirmation is asked by the
+ * interface).
+ * In: a sheet and the paper's id. Out: a new sheet without it, its place
+ * nor its look. Effects: none.
+ */
+export function removePaper(sheet: ReadingSheet, id: string): ReadingSheet {
+  return { ...forgetPiece(sheet, id), papers: sheet.papers.filter((p) => p.id !== id) }
+}
+
+/**
+ * Adds an empty block at the end of a paper.
+ * In: a sheet, the paper's id and the new block's id. Out: a new sheet.
+ * Effects: none.
+ */
+export function addBlock(sheet: ReadingSheet, paperId: string, blockId: string): ReadingSheet {
+  return changePaper(sheet, paperId, (paper) => ({ ...paper, blocks: [...paper.blocks, { id: blockId, text: '' }] }))
+}
+
+/**
+ * Changes the text of a block.
+ * In: a sheet, the ids of the paper and of the block, and the text. Out: a
+ * new sheet; a block deleted meanwhile does not come back. Effects: none.
+ */
+export function setBlockText(sheet: ReadingSheet, paperId: string, blockId: string, text: string): ReadingSheet {
+  return changePaper(sheet, paperId, (paper) => ({
+    ...paper,
+    blocks: paper.blocks.map((b) => (b.id === blockId ? { ...b, text } : b)),
+  }))
+}
+
+/**
+ * Removes a block (the confirmation is asked by the interface).
+ * In: a sheet, the ids of the paper and of the block. Out: a new sheet; the
+ * paper stays, even without any block. Effects: none.
+ */
+export function removeBlock(sheet: ReadingSheet, paperId: string, blockId: string): ReadingSheet {
+  return changePaper(sheet, paperId, (paper) => ({ ...paper, blocks: paper.blocks.filter((b) => b.id !== blockId) }))
+}
+
+/**
+ * Moves or resizes blocks in their paper.
+ * In: a sheet, the paper's id and the places that change, by block id. Out:
+ * a new sheet; the other blocks keep theirs. Effects: none.
+ */
+export function placeBlocks(
   sheet: ReadingSheet,
-  id: string,
-  changes: { title?: string; content?: string },
+  paperId: string,
+  places: Readonly<Record<string, PiecePlace>>,
 ): ReadingSheet {
-  const title = changes.title?.trim()
-  return {
-    ...sheet,
-    customSections: sheet.customSections.map((s) =>
-      s.id === id
-        ? {
-            ...s,
-            title: title === undefined || title === '' ? s.title : title,
-            content: changes.content ?? s.content,
-          }
-        : s,
-    ),
-  }
+  return changePaper(sheet, paperId, (paper) => ({
+    ...paper,
+    blocks: paper.blocks.map((block) => {
+      const place = places[block.id]
+      return place ? { ...block, place } : block
+    }),
+  }))
 }
 
 /**
- * Removes a custom section (the confirmation is asked by the interface).
- * In: a sheet and the section id. Out: a new sheet without it, also gone
- * from the order and from the page. Effects: none.
+ * Gives the places of a paper's blocks.
+ * In: the blocks. Out: the place of each one that has been moved, by block
+ * id. Effects: none.
  */
-export function removeCustomSection(sheet: ReadingSheet, id: string): ReadingSheet {
-  return {
-    ...forgetPiece(sheet, id),
-    customSections: sheet.customSections.filter((s) => s.id !== id),
-    sectionOrder: sectionOrder(sheet).filter((key) => key !== id),
-  }
+export function blockPlaces(blocks: readonly TextBlock[]): Record<string, PiecePlace> {
+  return Object.fromEntries(blocks.flatMap((b) => (b.place ? [[b.id, b.place]] : [])))
 }
 
 /**
- * Removes a built-in section and what it holds (the confirmation is asked
- * by the interface).
- * In: a sheet and the section. Out: a new sheet without it, its texts, its
- * place nor its look. Effects: none.
+ * Changes one paper of a sheet.
+ * In: a sheet, the paper's id and a function that builds the new paper.
+ * Out: a new sheet, with the same papers if the id is unknown. Effects:
+ * none.
  */
-export function removeBuiltInSection(sheet: ReadingSheet, key: BuiltInSection): ReadingSheet {
-  return {
-    ...forgetPiece(sheet, key),
-    ...(key === 'review' ? { review: '' } : { quotes: [] }),
-    sectionOrder: sectionOrder(sheet).filter((k) => k !== key),
-    removedSections: [...(sheet.removedSections ?? []).filter((k) => k !== key), key],
-  }
-}
-
-/**
- * Puts back a built-in section deleted earlier, empty and last in the order.
- * In: a sheet and the section. Out: a new sheet. Effects: none.
- */
-export function restoreBuiltInSection(sheet: ReadingSheet, key: BuiltInSection): ReadingSheet {
-  return {
-    ...sheet,
-    sectionOrder: [...sectionOrder(sheet).filter((k) => k !== key), key],
-    removedSections: (sheet.removedSections ?? []).filter((k) => k !== key),
-  }
+function changePaper(sheet: ReadingSheet, id: string, change: (paper: SheetPaper) => SheetPaper): ReadingSheet {
+  return { ...sheet, papers: sheet.papers.map((p) => (p.id === id ? change(p) : p)) }
 }
 
 /**

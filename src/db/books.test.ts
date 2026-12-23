@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { addQuote } from '../domain/readingSheet'
+import { addBlock, setBlockText } from '../domain/readingSheet'
 import { addBook, deleteBook, DuplicateBookError, editReadingSheet, getBook, listBooks, placeInTimeline, planReading, setBookTag, updateBook } from './books'
 import { dayOf } from '../domain/readingDates'
 import { db, openDatabase } from './database'
@@ -105,9 +105,7 @@ describe('updateBook', () => {
     const book = await addBook({ title: 'A', authors: [] })
     const sheet = {
       summary: 'Résumé',
-      review: 'Adoré',
-      quotes: [{ id: 'q1', text: 'Une citation' }],
-      customSections: [{ id: 's1', title: 'Personnages', content: 'Violet' }],
+      papers: [{ id: 's1', title: 'Personnages', blocks: [{ id: 'first', text: 'Violet' }] }],
     }
     await updateBook(book.id, { sheet })
     expect((await getBook(book.id))?.sheet).toEqual(sheet)
@@ -192,19 +190,19 @@ describe('updateBook and duplicates', () => {
 describe('editReadingSheet', () => {
   it('applies the edit to the saved sheet and refreshes updatedAt', async () => {
     const book = await addBook({ title: 'Fourth Wing', authors: ['Rebecca Yarros'] })
-    const updated = await editReadingSheet(book.id, (sheet) => ({ ...sheet, review: 'Génial' }))
-    expect(updated.sheet.review).toBe('Génial')
-    expect((await getBook(book.id))?.sheet.review).toBe('Génial')
+    const updated = await editReadingSheet(book.id, (sheet) => setBlockText(sheet, 'review', 'first', 'Génial'))
+    expect(updated.sheet.papers[0]?.blocks[0]?.text).toBe('Génial')
+    expect((await getBook(book.id))?.sheet).toEqual(updated.sheet)
     expect(updated.updatedAt >= book.updatedAt).toBe(true)
   })
 
   it('never loses an edit when two run at the same time', async () => {
     const book = await addBook({ title: 'Fourth Wing', authors: ['Rebecca Yarros'] })
     await Promise.all([
-      editReadingSheet(book.id, (sheet) => addQuote(sheet, 'Une', 'q1')),
-      editReadingSheet(book.id, (sheet) => addQuote(sheet, 'Deux', 'q2')),
+      editReadingSheet(book.id, (sheet) => addBlock(sheet, 'review', 'b1')),
+      editReadingSheet(book.id, (sheet) => addBlock(sheet, 'review', 'b2')),
     ])
-    expect((await getBook(book.id))?.sheet.quotes.map((q) => q.id).sort()).toEqual(['q1', 'q2'])
+    expect((await getBook(book.id))?.sheet.papers[0]?.blocks.map((b) => b.id).sort()).toEqual(['b1', 'b2', 'first'])
   })
 
   it('throws for an unknown book', async () => {

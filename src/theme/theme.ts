@@ -226,6 +226,7 @@ export const theme = {
   // Edges of the papers: clip-path or mask.
   edges: {
     tornBottom: tornBottom(),
+    corner: 'polygon(100% 0, 100% 100%, 0 100%)', // resize corner
     // Swallow-tailed ends.
     ribbon: 'polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%)',
     ticket: ticketMask(9),
@@ -350,7 +351,8 @@ export const theme = {
     coverAspectRatio: '2 / 3', // every cover, real or fake
     controlHeight: '42px', // text fields and menus
     textAreaMinHeight: '120px',
-    paperTextMinHeight: '72px', // text field on a paper of the notebook
+    paperTextMinHeight: '72px', // text alone on a paper of the notebook
+    blockTextMinHeight: '24px', // one text among several: one line
     colorSwatchSize: '28px', // color choices of a tag or category
     swatchBorderWidth: '2px', // outline of the chosen color or shape
     shapeSampleWidth: '44px', // tag shape in the shape choices
@@ -384,6 +386,9 @@ export const theme = {
     iconStroke: 1.5, // thin line of the icons
     // Notebook: a dense collage, where each paper overlaps the previous one.
     stickerRowMinHeight: '36px', // tags not glued on the page
+    blockFrame: '12px', // edge that moves a text of a paper: half a ruled line
+    blockMinWidth: 80, // narrowest text of a paper, in pixels
+    ruledLine: 24, // distance between two lines of the ruled paper, in pixels
     pieceMinWidth: 150, // narrowest paper or picture, in pixels
     cornerSize: '20px', // resize corner of a paper
     dragScrollEdge: 60, // edge that scrolls the page during a drag, in pixels

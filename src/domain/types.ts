@@ -13,19 +13,6 @@ export const BOOK_STATUSES: readonly BookStatus[] = [
   'dnf',
 ]
 
-/** A quote saved in a reading sheet (no page number, by decision). */
-export interface Quote {
-  id: string // UUID
-  text: string
-}
-
-/** A section of the reading sheet with a title chosen by the user. */
-export interface CustomSection {
-  id: string // UUID
-  title: string
-  content: string
-}
-
 /** A picture glued on the reading sheet; the picture itself is in the
  * images table, under the same id. */
 export interface SheetImage {
@@ -63,28 +50,32 @@ export interface PieceLook {
   fastener?: Fastener // absent = tape
 }
 
-/** The sections every new sheet starts with. */
-export type BuiltInSection = 'review' | 'quotes'
+/** A text written on a paper. */
+export interface TextBlock {
+  id: string // unique in its paper
+  text: string
+  // Where it is on the paper, as a paper is on the page: shares of the
+  // paper's width across, pixels down. Absent = laid out by the paper.
+  place?: PiecePlace
+}
 
-/** Built-in sections in their default order. */
-export const BUILT_IN_SECTIONS: readonly BuiltInSection[] = ['review', 'quotes']
+/** A paper of the reading sheet. All papers work the same way. */
+export interface SheetPaper {
+  id: string // 'review', 'quotes' (see domain/readingSheet.ts) or a UUID
+  title: string
+  blocks: TextBlock[]
+}
 
 /** The reading sheet, stored inside its book. */
 export interface ReadingSheet {
   summary: string // no longer shown; kept so that old texts and backups stay readable
-  review: string // overall opinion
-  quotes: Quote[]
-  customSections: CustomSection[]
+  papers: SheetPaper[] // in the order they are laid out before being moved
   images?: SheetImage[] // absent = none
-  // Free layout. The keys are 'review', 'quotes', a custom
-  // section id, an image id, or 'tag:' and a tag id (see
-  // domain/sheetLayout.ts). A piece without a place is laid out by the page.
+  // Free layout. The keys are a paper id, an image id, or 'tag:' and a tag
+  // id (see domain/sheetLayout.ts). A piece without a place is laid out by
+  // the page.
   places?: Record<string, PiecePlace>
   looks?: Record<string, PieceLook>
-  // Order of the papers not placed yet: 'review', 'quotes' and custom section ids. Optional: absent on books saved before step 5,
-  // where the default order applies (see domain/readingSheet.ts).
-  sectionOrder?: string[]
-  removedSections?: BuiltInSection[] // built-in sections deleted by the user
 }
 
 export interface Book {
@@ -146,8 +137,9 @@ export interface StoredImage {
   dataUrl: string // 'data:image/jpeg;base64,…'
 }
 
-/** Current version of the data model, written in every export. */
-export const SCHEMA_VERSION = 1
+/** Current version of the data model, written in every export. Version 1
+ * had no blocks of text (see domain/oldSheet.ts). */
+export const SCHEMA_VERSION = 2
 
 export interface BackupFile {
   app: 'booknooked'
