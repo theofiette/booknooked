@@ -14,6 +14,7 @@ import { dropAllDrafts } from '../services/drafts'
 import { loadLastExport, saveLastExport } from '../services/lastExport'
 import { Button, OutlineButton } from './Button'
 import { ConfirmDialog } from './ConfirmDialog'
+import { SafetyCopyDownload } from './SafetyCopyDownload'
 import { SettingsActions, SettingsSection, SettingsText } from './SettingsSection'
 
 /** The line shown under the buttons after an action. */
@@ -27,7 +28,8 @@ interface Result {
 // Output: the « Sauvegarde » section: a button that downloads the whole
 // library as a dated JSON file, the date of the last export, and a button
 // that picks such a file. A valid file asks for a confirmation before replacing everything; an invalid
-// one shows a message and changes nothing.
+// one shows a message and changes nothing. Below, the copy made before the
+// v2, if there is one.
 // Effects: database (reads everything; replaces everything on import);
 // downloads a file; reads the chosen file; localStorage (last export).
 export function BackupSettings() {
@@ -133,6 +135,7 @@ export function BackupSettings() {
           {result.text}
         </SettingsText>
       )}
+      <SafetyCopyDownload />
       {pending && (
         <ConfirmDialog
           message={importQuestion(pending.exportedAt, pending.books.length, currentCount)}

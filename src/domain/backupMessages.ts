@@ -46,3 +46,12 @@ export function lastExportText(date: Date | null): string {
   const day = date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
   return `Dernier export : ${day}`
 }
+
+/**
+ * Writes the line about the copy made before the v2.
+ * In: its date. Out: the sentence. Effects: none.
+ */
+export function safetyCopyText(date: Date): string {
+  const day = date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+  return `Une copie faite juste avant la mise à jour du ${day} est gardée dans ce navigateur.`
+}
