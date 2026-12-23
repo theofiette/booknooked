@@ -59,10 +59,9 @@ export const lamps = {
   ground: '#3a2415',
   ambient: 0.35,
   keyDirection: [-0.1, 0.62, 0.78], // where the painted light seems to come from
-  fill: { color: '#ffcf9f', power: 95, from: [-1.2, 6, 7.4], to: [0.2, 1.8, 0] },
-  shelf: { color: '#ffc27d', power: 6 },
-  fire: { color: '#ff7a2c', power: 4.5 },
-  night: { color: '#7fa2ff', power: 3.2 },
+  fill: { color: '#ffcf9f', power: 48, from: [-1.2, 6, 7.4], to: [0.2, 1.8, 0] },
+  shelf: { color: '#ffc27d', power: 7.5 },
+  fire: { color: '#ff7a2c', power: 3.2 },
 } as const
 
 /** Plain materials: color, roughness, metalness. */
@@ -104,7 +103,7 @@ export const covers = [
   { color: '#7c3b1e', gilt: true },
   { color: '#4a2f1c', gilt: true },
   { color: '#a8863f', gilt: false },
-  { color: '#a9605a', gilt: false },
+  { color: '#63313d', gilt: true },
   { color: '#7d8f74', gilt: false },
   { color: '#8395a5', gilt: false },
   { color: '#cbb98f', gilt: false },
@@ -155,5 +154,5 @@ export const flames = [
 export const sparks = { count: 22, size: 0.02, color: [3, 1.1, 0.25] } as const
 export const fairyLights = { wire: '#2a1d10', color: [1, 0.42, 0.1], power: 2.6, size: 0.0155 } as const
 
-/** Final image. */
-export const finish = { bloom: 0.22, bloomRadius: 0.7, bloomFrom: 1, exposure: 1.05 } as const
+/** Final image. shade: darkness of the edges, around the bookcase (0 to 1). */
+export const finish = { bloom: 0.22, bloomRadius: 0.7, bloomFrom: 1, exposure: 1.05, shade: 0.75 } as const

@@ -1,27 +1,29 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import styled from 'styled-components'
 import { bookPath } from '../app/routes'
 import { Icon } from '../components/Icon'
 import { IconButton } from '../components/IconButton'
 import { LibraryRoom } from '../components/LibraryRoom'
 import { PageTitle } from '../components/PageTitle'
-import { yearShelves } from '../domain/home'
+import { parseYear, yearShelves } from '../domain/home'
 import { useBooks } from '../hooks/useBooks'
 import { overlay } from '../theme/room/look'
 
 // HomePage
-// Inputs: none.
+// Inputs: the year, read from the address (#/?annee=2025), so that « back »
+// from a book finds it again; absent = the current year.
 // Output: the home page (#/), the first one shown: a 3D reading room that
 // fills the window, its shelves holding the books finished during one
-// year. It opens on the current year; the arrows go through the years with
-// books. A click on a book opens its page.
-// Effects: database (live reads); navigation to the book page.
+// year. The arrows go through the years with books. A click on a book opens
+// its page.
+// Effects: database (live reads); navigation (address updates, book page).
 export function HomePage() {
   const books = useBooks()
   const navigate = useNavigate()
   const [currentYear] = useState(() => new Date().getFullYear())
-  const [chosenYear, setChosenYear] = useState(currentYear)
+  const [params, setParams] = useSearchParams()
+  const chosenYear = parseYear(params.get('annee')) ?? currentYear
   const [near, setNear] = useState(false)
   const shelves = useMemo(() => yearShelves(books ?? [], currentYear), [books, currentYear])
 
@@ -31,6 +33,13 @@ export function HomePage() {
   const shelf = shelves[index]
   const before = shelves[index - 1]
   const after = shelves[index + 1]
+
+  // showYear
+  // In: a year. Out: nothing. Effects: writes the year in the address, in
+  // place of the last one: « back » does not go through the years.
+  function showYear(year: number) {
+    setParams(year === currentYear ? {} : { annee: String(year) }, { replace: true })
+  }
 
   return (
     <Frame data-full-window>
@@ -48,7 +57,7 @@ export function HomePage() {
           aria-label="Année précédente"
           title="Année précédente"
           disabled={!before}
-          onClick={() => before && setChosenYear(before.year)}
+          onClick={() => before && showYear(before.year)}
         >
           <Icon name="back" />
         </YearButton>
@@ -58,7 +67,7 @@ export function HomePage() {
           aria-label="Année suivante"
           title="Année suivante"
           disabled={!after}
-          onClick={() => after && setChosenYear(after.year)}
+          onClick={() => after && showYear(after.year)}
         >
           <Icon name="forward" />
         </YearButton>

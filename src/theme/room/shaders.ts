@@ -90,10 +90,10 @@ export const emberDrawing = `
 /** Final image: film-like tones, dark corners, a very light grain. */
 export const finishVertex = 'varying vec2 u; void main(){u=uv; gl_Position=vec4(position.xy,0.,1.);}'
 export const finishDrawing = `
-  varying vec2 u; uniform sampler2D tDiffuse; uniform float t;
+  varying vec2 u; uniform sampler2D tDiffuse; uniform float t; uniform float shade;
   #include <tonemapping_pars_fragment>
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   void main(){ vec3 c=AgXToneMapping(texture2D(tDiffuse,u).rgb); c=max(c,0.);
   c=pow(c,vec3(1.42/2.2))*1.06; c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.16);
-  vec2 e=u-.5; c*=1.-.55*pow(dot(e,e)*1.7,1.4); c+=(h(u*917.+fract(t))-.5)*.014; gl_FragColor=vec4(c,1.); }
+  vec2 e=u-.5; c*=1.-shade*pow(min(dot(e,e)*1.7,1.),1.4); c+=(h(u*917.+fract(t))-.5)*.014; gl_FragColor=vec4(c,1.); }
 `

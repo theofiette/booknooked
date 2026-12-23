@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createBook } from './book'
-import { spineText, spineWidth, yearShelves } from './home'
+import { parseYear, spineText, spineWidth, yearShelves } from './home'
 import type { Book, BookStatus } from './types'
 
 /** Builds a book. In: its title, status and end. Out: the book. Effects: none. */
@@ -55,5 +55,17 @@ describe('spineText', () => {
   it('writes a long title smaller, and cuts a very long one', () => {
     expect(spineText('Alice au pays des merveilles', 'Lewis Carroll', 20, 40).small).toBe(true)
     expect(spineText('A'.repeat(50), undefined, 20, 40).title).toBe(`${'A'.repeat(39)}…`)
+  })
+})
+
+describe('parseYear', () => {
+  it('reads a year', () => {
+    expect(parseYear('2025')).toBe(2025)
+  })
+
+  it('ignores anything else', () => {
+    for (const text of [null, '', '25', '20255', '2025.5', ' 2025', 'abcd']) {
+      expect(parseYear(text)).toBeUndefined()
+    }
   })
 })
