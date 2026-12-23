@@ -91,7 +91,6 @@ const Page = styled.div`
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  padding: ${({ theme }) => theme.layout.pagePadding};
   background: ${({ theme }) => theme.paper.page};
 `
 

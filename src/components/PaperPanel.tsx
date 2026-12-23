@@ -52,7 +52,7 @@ export function PaperPanel({
 
   return (
     // The press stays in the panel: it must not drag the paper below.
-    <Panel ref={panel} data-paper-panel style={place} onPointerDown={(e) => e.stopPropagation()}>
+    <Panel ref={panel} data-paper-panel data-panel style={place} onPointerDown={(e) => e.stopPropagation()}>
       {children}
     </Panel>
   )

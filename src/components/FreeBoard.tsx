@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import styled, { css, useTheme } from 'styled-components'
-import { keepOnPage, resizePlace, topLevel } from '../domain/sheetLayout'
+import { keepOnPage, resizePlace, topLevel, type PageSpot } from '../domain/sheetLayout'
 import type { PiecePlace } from '../domain/types'
 import { pickAt, stableIndex } from '../domain/variety'
+import { Button } from './Button'
+import type { WindowPoint } from './FloatingPanel'
 
 /** Something placed freely: a piece on the page, or a text on a paper. */
 export interface BoardPiece {
@@ -51,16 +53,21 @@ const KEY_STEP = 10
 // has just added, scrolled into view; lineHeight, the distance between the
 // printed lines the pieces settle on, in pixels, if any; onPlace, called
 // with the places that changed after a move or a resize; onUnstick, called
-// with the key of a sticker dropped above the board.
+// with the key of a sticker dropped above the board; onEmptyClick, called
+// with an empty place the user clicked, and where that is in the window.
+// The page has both, a paper has neither.
 // Output: a free surface: the page of the notebook, with its papers,
 // pictures and stickers, or a paper with its texts. A piece is dragged by
 // any part that is not a text or a button (a text alone on its paper moves
 // with it, until it is resized), and resized by its bottom right corner; the arrow keys do the same on the piece itself and on the corner.
 // Pieces not placed yet follow each other down the board; stickers not
 // placed yet wait in a row above it, and go back there when they are
-// dropped above the board. The piece last touched is on top.
+// dropped above the board. The piece last touched is on top. A click that
+// closes a panel or leaves a text does nothing else. A button, only seen
+// with the keyboard, stands for the click on an empty place.
 // Effects: listens to the pointer during a drag, and scrolls to follow it;
-// calls onPlace and onUnstick.
+// calls onPlace, onUnstick
+// and onEmptyClick.
 export function FreeBoard({
   source,
   saved = NO_PLACES,
@@ -69,6 +76,7 @@ export function FreeBoard({
   lineHeight,
   onPlace,
   onUnstick,
+  onEmptyClick,
 }: {
   source: object
   saved?: Places
@@ -77,6 +85,7 @@ export function FreeBoard({
   lineHeight?: number
   onPlace: (places: Places) => void
   onUnstick?: (key: string) => void
+  onEmptyClick?: (spot: PageSpot, at: WindowPoint) => void
 }) {
   const theme = useTheme()
   const board = useRef<HTMLDivElement>(null)
@@ -290,9 +299,50 @@ export function FreeBoard({
     const element = added === null ? undefined : elements.current.get(added)
     if (element && shown.current !== added) {
       shown.current = added
-      element.scrollIntoView({ block: 'center' })
+      element.scrollIntoView({ block: 'nearest' })
     }
   }, [added, pieces])
+
+  // True when the current press may open the menu of the page: it started
+  // on an empty place, with nothing to close or to leave first. Listens
+  // before the open panels do, while they can still be seen.
+  const emptyPress = useRef(false)
+  const listens = onEmptyClick !== undefined
+  useEffect(() => {
+    if (!listens) {
+      return
+    }
+    const press = (event: globalThis.PointerEvent) => {
+      const busy = document.querySelector('[data-panel]') !== null || document.activeElement?.matches('textarea, input')
+      emptyPress.current = !busy && isEmpty(event.target)
+    }
+    window.addEventListener('pointerdown', press, true)
+    return () => window.removeEventListener('pointerdown', press, true)
+  }, [listens])
+
+  // clickEmpty
+  // In: the click. Out: nothing. Effects: on an empty place, calls
+  // onEmptyClick.
+  function clickEmpty(event: MouseEvent) {
+    const page = board.current?.getBoundingClientRect()
+    if (page && emptyPress.current && isEmpty(event.target)) {
+      const x = (event.clientX - page.left) / page.width
+      const at = { x: event.clientX, y: event.clientY }
+      onEmptyClick?.({ x, y: Math.max(0, event.clientY - page.top), places: allPlaces() }, at)
+    }
+  }
+
+  // addBelow
+  // In: the button pressed with the keyboard. Out: nothing. Effects: calls
+  // onEmptyClick with the place below every piece.
+  function addBelow(button: HTMLElement) {
+    const bottoms = laidOut.map(({ key }) => {
+      const element = elements.current.get(key)
+      return element ? element.offsetTop + element.offsetHeight : 0
+    })
+    const { left, bottom } = button.getBoundingClientRect()
+    onEmptyClick?.({ x: 0, y: Math.max(0, ...bottoms), places: allPlaces() }, { x: left, y: bottom })
+  }
 
   // usualWidth
   // In: the kind of a piece not placed yet and its rank among the pieces.
@@ -305,7 +355,7 @@ export function FreeBoard({
     if (kind === 'text') {
       return '100%'
     }
-    return kind === 'picture' ? theme.layout.newPictureWidth : pickAt(theme.layout.paperWidths, rank)
+    return kind === 'picture' ? `${theme.layout.newPieceWidth * 100}%` : pickAt(theme.layout.paperWidths, rank)
   }
 
   // renderPiece
@@ -384,18 +434,38 @@ export function FreeBoard({
     )
   }
 
-  return (
+  const surface = (
     <>
       {/* Kept while every sticker is on the page: it is where they come back. */}
-      {waiting.length + glued.length > 0 && (
+      {onUnstick && (
         <WaitingRow $over={gesture?.offPage === true}>{waiting.map((piece) => renderPiece(piece, 0))}</WaitingRow>
       )}
-      <Board ref={board} $onPaper={pieces.some((p) => p.kind === 'text')}>
+      <Board ref={board} $onPaper={!onUnstick}>
         {laidOut.map(renderPiece)}
         {glued.map((piece) => renderPiece(piece, 0))}
       </Board>
     </>
   )
+  if (!onEmptyClick) {
+    return surface
+  }
+  return (
+    <Page data-page onClick={clickEmpty}>
+      <KeyboardButton type="button" onClick={(e) => addBelow(e.currentTarget)}>
+        Ajouter sur la page
+      </KeyboardButton>
+      {surface}
+    </Page>
+  )
+}
+
+/**
+ * Tells whether an element is an empty place of the page.
+ * In: the element pressed or clicked. Out: true inside the page, but not on
+ * a piece nor on a button. Effects: none.
+ */
+function isEmpty(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-page]') !== null && !target.closest('[data-piece], button')
 }
 
 /**
@@ -434,15 +504,42 @@ const Board = styled.div<{ $onPaper: boolean }>`
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
+  align-content: start;
+  flex: 1;
   ${({ $onPaper }) =>
-    $onPaper &&
-    css`
+    $onPaper
+      ? css`
       /* The frames of the texts go past the board, so that the texts
          themselves stay in line with the title of the paper. */
-      flex: 1;
+      align-content: stretch;
       margin: -${({ theme }) => theme.layout.blockFrame};
       isolation: isolate;
+    `
+      : css`
+      padding-bottom: ${({ theme }) => theme.layout.pageFreeSpace};
     `}
+`
+
+// The whole page of the notebook, edges included.
+const Page = styled.div`
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: ${({ theme }) => theme.layout.pagePadding};
+  cursor: pointer;
+`
+
+const KeyboardButton = styled(Button)`
+  position: absolute;
+  z-index: 1;
+  top: ${({ theme }) => theme.spacing.sm};
+  left: ${({ theme }) => theme.spacing.sm};
+
+  &:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
 `
 
 const WaitingRow = styled.div<{ $over: boolean }>`
@@ -450,7 +547,8 @@ const WaitingRow = styled.div<{ $over: boolean }>`
   flex-wrap: wrap;
   gap: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
   min-height: ${({ theme }) => theme.layout.stickerRowMinHeight};
-  margin-bottom: ${({ theme }) => theme.spacing.lg};
+  align-content: flex-start;
+  margin: 0 ${({ theme }) => `${theme.layout.stampSpace} ${theme.spacing.lg}`} 0;
   border-radius: ${({ theme }) => theme.radii.control};
   background: ${({ theme, $over }) => ($over ? theme.surface.dropZone : 'none')};
 `

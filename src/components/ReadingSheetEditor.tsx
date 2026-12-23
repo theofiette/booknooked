@@ -15,17 +15,17 @@ import {
   setBlockText,
   setImageCaption,
 } from '../domain/readingSheet'
-import { removePlace, setLook, setPlaces, stickerKey } from '../domain/sheetLayout'
+import { placeNewPiece, removePlace, setLook, setPlaces, stickerKey, type PageSpot } from '../domain/sheetLayout'
 import { tagAppearance } from '../domain/tagAppearance'
 import type { Book, PaperKind, ReadingSheet, SheetPaper, Tag, TagCategory } from '../domain/types'
 import { useImages } from '../hooks/useImages'
 import { preparePicture, UnreadablePictureError } from '../services/pictures'
 import { AutoSaveTextArea } from './AutoSaveTextArea'
 import { BookTagsEditor } from './BookTagsEditor'
-import { TextButton } from './Button'
 import { ColorSwatches } from './ColorSwatches'
 import { ConfirmDialog, type ConfirmChoice } from './ConfirmDialog'
 import { Fastening } from './Fastening'
+import { FloatingPanel, type WindowPoint } from './FloatingPanel'
 import { FreeBoard, type BoardPiece } from './FreeBoard'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
@@ -41,15 +41,18 @@ interface PendingConfirm {
   choice: ConfirmChoice
 }
 
-/** The panel opened by the buttons above the page, if any. */
-type OpenPanel = 'section' | 'tags' | null
+/** The menu opened by a click on an empty place of the page. */
+interface PageMenu {
+  step: 'choice' | 'section' | 'tags'
+  spot: PageSpot // where the new piece goes
+  at: WindowPoint // where the menu is
+}
 
 // ReadingSheetEditor
 // Inputs: book, the book whose sheet is shown (kept up to date by the
 // page's live query); tags and categories, for the book's tags; onError,
 // called with a French message when a save fails.
-// Output: buttons that add a section, a picture or tags, then the page of
-// the notebook (see FreeBoard), where everything is moved freely:
+// Output: the page of the notebook (see FreeBoard), where everything is moved freely:
 // - the papers, « Avis », « Citations » and the user's own ones, which all
 //   work the same way: they can be renamed and deleted, their paper and
 //   color can be chosen, and « + Texte » adds a block of text. The blocks
@@ -58,7 +61,8 @@ type OpenPanel = 'section' | 'tags' | null
 // - the pictures, with an optional caption;
 // - the book's tags, as stickers.
 // A click on what holds a paper or a picture (tape, ribbon, pin) changes
-// it. Every deletion asks first, except taking a tag off the book.
+// it. A click on an empty place opens a small menu that adds a section or
+// a picture there, or tags above the page. Every deletion asks first, except taking a tag off the book.
 // Effects: database (the book's reading sheet, pictures and tags).
 export function ReadingSheetEditor({
   book,
@@ -74,7 +78,9 @@ export function ReadingSheetEditor({
   const theme = useTheme()
   const pictures = useImages(book.id)
   const fileInput = useRef<HTMLInputElement>(null)
-  const [panel, setPanel] = useState<OpenPanel>(null)
+  // Where the picture being chosen will go.
+  const pictureSpot = useRef<PageSpot | null>(null)
+  const [menu, setMenu] = useState<PageMenu | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [choosing, setChoosing] = useState<{ key: string; place: PanelPlace } | null>(null)
   const [adding, setAdding] = useState(false)
@@ -97,13 +103,14 @@ export function ReadingSheetEditor({
   }
 
   // addPicture
-  // In: the file chosen by the user. Out: nothing. Effects: database (the
-  // picture, made smaller, and the sheet); reports a French message on
-  // failure.
-  async function addPicture(file: File) {
+  // In: the file chosen by the user and its place on the page. Out:
+  // nothing. Effects: database (the picture, made smaller, and the sheet);
+  // reports a French message on failure.
+  async function addPicture(file: File, spot: PageSpot) {
     setAdding(true)
     try {
-      setAdded(await addImage(book.id, await preparePicture(file)))
+      const picture = await preparePicture(file)
+      setAdded(await addImage(book.id, picture, (s, id) => placeNewPiece(s, id, spot, theme.layout.newPieceWidth)))
     } catch (error) {
       console.error('Could not add the picture', error)
       onError(
@@ -114,6 +121,15 @@ export function ReadingSheetEditor({
     } finally {
       setAdding(false)
     }
+  }
+
+  // addSection
+  // In: its title, its id and its place on the page. Out: nothing.
+  // Effects: closes the menu; database (the sheet).
+  function addSection(title: string, id: string, spot: PageSpot) {
+    setMenu(null)
+    setAdded(id)
+    edit((s) => placeNewPiece(addPaper(s, title, id), id, spot, theme.layout.newPieceWidth))
   }
 
   // ask
@@ -371,76 +387,72 @@ export function ReadingSheetEditor({
       }),
     )
 
-  // toggle
-  // In: a panel. Out: nothing. Effects: opens it, or closes it.
-  function toggle(name: Exclude<OpenPanel, null>) {
-    setPanel(panel === name ? null : name)
-  }
-
-  return (
-    <>
-      <Toolbar>
-        <TextButton type="button" aria-expanded={panel === 'section'} onClick={() => toggle('section')}>
-          + Section
-        </TextButton>
-        <TextButton type="button" disabled={adding} onClick={() => fileInput.current?.click()}>
-          + Image
-        </TextButton>
-        <TextButton type="button" aria-expanded={panel === 'tags'} onClick={() => toggle('tags')}>
-          {panel === 'tags' ? 'Fermer la liste des tags' : '+ Tags'}
-        </TextButton>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={(e) => {
-            const file = e.target.files?.[0]
-            // Lets the user pick the same file again.
-            e.target.value = ''
-            if (file) {
-              void addPicture(file)
-            }
-          }}
-        />
-      </Toolbar>
-      {panel === 'section' && (
-        <PanelSpace>
+  // renderMenu
+  // In: the open menu. Out: its content: the three choices, the form of a
+  // new section, or the tags. Effects: none (the returned elements act when
+  // used).
+  function renderMenu(current: PageMenu): ReactNode {
+    const { step, spot } = current
+    if (step === 'tags') {
+      return <BookTagsEditor book={book} tags={tags} categories={categories} onError={onError} />
+    }
+    if (step === 'section') {
+      return (
+        <MenuColumn>
           <NameForm
             label="Titre de la section (ex. Personnages)"
             submitLabel="Ajouter"
             check={(name) => (name.trim() === '' ? 'empty' : undefined)}
-            onSubmit={(name) => {
-              const id = crypto.randomUUID()
-              setPanel(null)
-              setAdded(id)
-              edit((s) => addPaper(s, name, id))
-            }}
-            onCancel={() => setPanel(null)}
+            onSubmit={(name) => addSection(name, crypto.randomUUID(), spot)}
+            onCancel={() => setMenu(null)}
           />
-          <RemovedSections>
-            {missingPapers(sheet).map(({ id, title }) => (
-              <TextButton
-                key={id}
-                type="button"
-                onClick={() => {
-                  setPanel(null)
-                  setAdded(id)
-                  edit((s) => addPaper(s, title, id))
-                }}
-              >
-                Remettre « {title} »
-              </TextButton>
-            ))}
-          </RemovedSections>
-        </PanelSpace>
-      )}
-      {panel === 'tags' && (
-        <PanelSpace>
-          <BookTagsEditor book={book} tags={tags} categories={categories} onError={onError} />
-        </PanelSpace>
-      )}
+          {missingPapers(sheet).map(({ id, title }) => (
+            <MenuItem key={id} type="button" onClick={() => addSection(title, id, spot)}>
+              Remettre « {title} »
+            </MenuItem>
+          ))}
+        </MenuColumn>
+      )
+    }
+    return (
+      <MenuColumn>
+        <MenuItem type="button" onClick={() => setMenu({ ...current, step: 'section' })}>
+          + Section
+        </MenuItem>
+        <MenuItem
+          type="button"
+          disabled={adding}
+          onClick={() => {
+            pictureSpot.current = spot
+            setMenu(null)
+            fileInput.current?.click()
+          }}
+        >
+          + Image
+        </MenuItem>
+        <MenuItem type="button" onClick={() => setMenu({ ...current, step: 'tags' })}>
+          + Tags
+        </MenuItem>
+      </MenuColumn>
+    )
+  }
 
+  return (
+    <>
+      <input
+        ref={fileInput}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          // Lets the user pick the same file again.
+          e.target.value = ''
+          if (file && pictureSpot.current) {
+            void addPicture(file, pictureSpot.current)
+          }
+        }}
+      />
       <FreeBoard
         source={sheet}
         saved={sheet.places}
@@ -448,7 +460,14 @@ export function ReadingSheetEditor({
         added={added}
         onPlace={(places) => edit((s) => setPlaces(s, places))}
         onUnstick={(key) => edit((s) => removePlace(s, key))}
+        onEmptyClick={(spot, at) => setMenu({ step: 'choice', spot, at })}
       />
+
+      {menu && (
+        <FloatingPanel key={menu.step} at={menu.at} label="Ajouter sur la page" onClose={() => setMenu(null)}>
+          {renderMenu(menu)}
+        </FloatingPanel>
+      )}
 
       {confirm && (
         <ConfirmDialog message={confirm.message} choices={[confirm.choice]} onCancel={() => setConfirm(null)} />
@@ -457,23 +476,32 @@ export function ReadingSheetEditor({
   )
 }
 
-const Toolbar = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.lg};
-  margin-bottom: ${({ theme }) => theme.spacing.lg};
-`
-
-const PanelSpace = styled.div`
+const MenuColumn = styled.div`
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: ${({ theme }) => theme.spacing.sm};
-  margin-bottom: ${({ theme }) => theme.spacing.lg};
 `
 
-const RemovedSections = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.md};
+const MenuItem = styled.button`
+  align-self: stretch;
+  padding: ${({ theme }) => `${theme.spacing.xs} ${theme.spacing.sm}`};
+  border: none;
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: ${({ theme }) => theme.surface.hover};
+  }
+
+  &:disabled {
+    opacity: ${({ theme }) => theme.opacity.disabled};
+    cursor: not-allowed;
+  }
 `
 
 const Photo = styled.div`

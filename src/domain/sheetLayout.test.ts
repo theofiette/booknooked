@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyReadingSheet } from './book'
-import { forgetPiece, keepOnPage, nextFastener, removePlace, resizePlace, setLook, setPlaces, stickerKey, topLevel } from './sheetLayout'
+import { forgetPiece, keepOnPage, nextFastener, placeNewPiece, removePlace, resizePlace, setLook, setPlaces, stickerKey, topLevel } from './sheetLayout'
 import { FASTENERS, type Fastener, type PiecePlace } from './types'
 
 const place: PiecePlace = { x: 0.2, y: 50, width: 0.5, height: 100, level: 1 }
@@ -37,6 +37,16 @@ describe('layout of a sheet', () => {
     expect(topLevel(sheet.places ?? {}, 'review')).toBe(5)
     expect(topLevel(sheet.places ?? {}, 'tag:t')).toBe(4)
     expect(topLevel({}, 'review')).toBe(1)
+  })
+
+  it('glues a new piece where the user clicked, on top, without moving the others', () => {
+    const saved = setPlaces(emptyReadingSheet(), { review: { ...place, y: 80, level: 3 } })
+    const spot = { x: 0.9, y: 200, places: { review: place, quotes: { ...place, y: 300 } } }
+    expect(placeNewPiece(saved, 'new', spot, 0.4).places).toEqual({
+      review: { ...place, y: 80, level: 3 },
+      quotes: { ...place, y: 300 },
+      new: { x: 0.6, y: 200, width: 0.4, level: 4 },
+    })
   })
 
   it('changes the color and the fastener separately', () => {

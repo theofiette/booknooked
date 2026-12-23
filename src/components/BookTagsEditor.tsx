@@ -428,10 +428,7 @@ const Panel = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.lg};
-  padding: ${({ theme }) => theme.spacing.md};
-  background: ${({ theme }) => theme.surface.windowSolid};
-  border: 1px solid ${({ theme }) => theme.line.soft};
-  border-radius: ${({ theme }) => theme.radii.control};
+  padding: ${({ theme }) => theme.spacing.xs};
 `
 
 const PanelTop = styled.div`

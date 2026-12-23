@@ -1,16 +1,21 @@
 import { applyBookChanges } from '../domain/book'
 import { addSheetImage, removeSheetImage } from '../domain/readingSheet'
-import type { StoredImage } from '../domain/types'
+import type { ReadingSheet, StoredImage } from '../domain/types'
 import { db } from './database'
 
 /**
  * Glues a new picture on a book's reading sheet. The picture itself goes
  * into its own table, so that reading the books stays fast.
- * In: the book id and the picture as a data address ('data:image/…').
+ * In: the book id, the picture as a data address ('data:image/…') and,
+ * if needed, a function that places it on the sheet, given its id.
  * Out: the new picture's id. Effects: database, in one transaction. Throws
  * if the book does not exist.
  */
-export async function addImage(bookId: string, dataUrl: string): Promise<string> {
+export async function addImage(
+  bookId: string,
+  dataUrl: string,
+  arrange: (sheet: ReadingSheet, id: string) => ReadingSheet = (sheet) => sheet,
+): Promise<string> {
   return db.transaction('rw', db.books, db.images, async () => {
     const book = await db.books.get(bookId)
     if (!book) {
@@ -18,7 +23,8 @@ export async function addImage(bookId: string, dataUrl: string): Promise<string>
     }
     const id = crypto.randomUUID()
     await db.images.add({ id, bookId, dataUrl })
-    await db.books.put(applyBookChanges(book, { sheet: addSheetImage(book.sheet, id) }, new Date().toISOString()))
+    const sheet = arrange(addSheetImage(book.sheet, id), id)
+    await db.books.put(applyBookChanges(book, { sheet }, new Date().toISOString()))
     return id
   })
 }

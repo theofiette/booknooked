@@ -394,7 +394,8 @@ export const theme = {
     focusOffset: '2px',
     iconStroke: 1.5, // thin line of the icons
     // Notebook: a dense collage, where each paper overlaps the previous one.
-    stickerRowMinHeight: '36px', // tags not glued on the page
+    stickerRowMinHeight: '40px', // tags not glued on the page
+    stampSpace: '110px', // kept free on its right for the « LU » stamp
     blockFrame: '12px', // edge that moves a text of a paper: half a ruled line
     blockMinWidth: 80, // narrowest text of a paper, in pixels
     ruledLine: 24, // distance between two lines of the ruled paper, in pixels
@@ -402,9 +403,12 @@ export const theme = {
     cornerSize: '20px', // resize corner of a paper
     dragScrollEdge: 60, // edge that scrolls the page during a drag, in pixels
     frontLevel: 100000, // above every piece of the page
-    newPictureWidth: '45%', // picture not moved yet, share of the page
+    newPieceWidth: 0.45, // new paper or picture, share of the page
     photoPadding: '10px 10px 6px',
-    pagePadding: '30px 26px 40px',
+    pagePadding: '26px 26px 40px',
+    pageFreeSpace: '120px', // always empty below the pieces, to click on
+    floatingPanelMaxWidth: '640px',
+    floatingPanelEdge: 16, // gap kept with the edges of the window, in pixels
     paperWidths: ['96%', '92%', '88%', '94%', '90%'],
     paperPadding: '18px 20px 24px',
     ruledPadding: '31px 20px 24px 42px', // the text sits on the lines, drawn every 24px from the top
