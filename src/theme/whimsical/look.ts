@@ -124,7 +124,11 @@ const dragonOnWool: StickerPlace = {
 /** Stickers of each page. Rights: see stickers/SOURCES.md. */
 export const pageStickers: Readonly<Partial<Record<AppPath, readonly StickerPlace[]>>> = {
   '/': [moon, heather, dragonOnWool],
-  '/livres': [moon, heather, dragonOnWool],
+  '/livres': [
+    { image: colombes, width: 150, top: '-30px', right: '4px', transform: 'rotate(4deg)', needs: always },
+    { image: rose, width: 112, bottom: '38px', left: '-44px', transform: 'rotate(-8deg)', needs: always },
+    { image: enveloppe, width: 140, left: 'calc(100% + 52px)', transform: 'translateY(-50%) rotate(6deg)', ...onWool },
+  ],
   '/chronologie': [
     { image: colombes, width: 176, top: '-30px', right: '4px', transform: 'rotate(4deg)', needs: always },
     { image: glycine, width: 96, top: '78px', left: '-34px', transform: 'rotate(4deg)', needs: always },
