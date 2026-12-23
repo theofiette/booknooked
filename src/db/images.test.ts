@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { addBook, deleteBook, getBook } from './books'
 import { db, openDatabase } from './database'
-import { addImage, deleteImage, getImage, listImages } from './images'
+import { addImage, deleteImage, listImages } from './images'
 
 const PICTURE = 'data:image/jpeg;base64,AAAA'
 
@@ -17,13 +17,6 @@ describe('pictures of a reading sheet', () => {
     const imageId = await addImage(id, PICTURE)
     expect((await getBook(id))?.sheet.images).toEqual([{ id: imageId, caption: '' }])
     expect(await listImages(id)).toEqual([{ id: imageId, bookId: id, dataUrl: PICTURE }])
-  })
-
-  it('reads one picture', async () => {
-    const { id } = await addBook({ title: 'A', authors: [] })
-    const imageId = await addImage(id, PICTURE)
-    expect(await getImage(imageId)).toEqual({ id: imageId, bookId: id, dataUrl: PICTURE })
-    expect(await getImage('nope')).toBeUndefined()
   })
 
   it('saves nothing for an unknown book', async () => {

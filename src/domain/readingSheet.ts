@@ -2,25 +2,12 @@
 // domain/sheetLayout.ts. Pure functions: every change returns a new sheet.
 
 import { forgetPiece } from './sheetLayout'
-import {
-  BUILT_IN_SECTIONS,
-  type BuiltInSection,
-  type CustomSection,
-  type PaperKind,
-  type Quote,
-  type ReadingSheet,
-} from './types'
+import { BUILT_IN_SECTIONS, type BuiltInSection, type CustomSection, type Quote, type ReadingSheet } from './types'
 
 /** French title of each built-in section. */
 export const BUILT_IN_SECTION_TITLES: Readonly<Record<BuiltInSection, string>> = {
   review: 'Avis',
   quotes: 'Citations',
-}
-
-/** Usual paper of each built-in section; the user's own ones are plain and pastel. */
-export const SECTION_PAPERS: Readonly<Record<BuiltInSection, PaperKind>> = {
-  review: 'ruled',
-  quotes: 'kraft',
 }
 
 /** A section as displayed: a built-in one, or a custom one. */
@@ -59,6 +46,20 @@ export function sectionOrder(sheet: ReadingSheet): string[] {
     }
   }
   return order
+}
+
+/**
+ * Tells whether nothing was put in a sheet yet.
+ * In: a sheet. Out: true without any written text, quote or picture; empty
+ * papers and tags do not count. Effects: none.
+ */
+export function isSheetEmpty(sheet: ReadingSheet): boolean {
+  return (
+    sheet.review.trim() === '' &&
+    sheet.quotes.length === 0 &&
+    sheet.customSections.every((s) => s.content.trim() === '') &&
+    (sheet.images ?? []).length === 0
+  )
 }
 
 /**

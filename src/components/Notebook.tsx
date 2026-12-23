@@ -60,7 +60,7 @@ export function NotebookPaper({
  * be missing or unknown) and the rank of the usual pastel, if any. Out: a CSS
  * color. Effects: none.
  */
-export function paperColor(theme: AppTheme, kind: PaperKind, key: string | undefined, tint: number | undefined): string {
+function paperColor(theme: AppTheme, kind: PaperKind, key: string | undefined, tint: number | undefined): string {
   if (key !== undefined && Object.hasOwn(theme.paper.colors, key)) {
     return theme.paper.colors[key as keyof AppTheme['paper']['colors']]
   }

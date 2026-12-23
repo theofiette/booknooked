@@ -209,8 +209,6 @@ export const theme = {
       kraft: kraftPrint,
     },
     sampleGridSize: '8px 8px',
-    // The ruled paper, at the size of the preview of a sheet (book grid).
-    peekRuled: `linear-gradient(90deg, transparent 14px, ${fade(ink.marginRed, 0.45)} 14px 15px, transparent 15px), repeating-linear-gradient(180deg, transparent 0 15px, ${penLineStrong} 15px 16px)`,
     // Color of each paper before the user chooses one.
     colorOf: { tint: cream.ruled, grid: cream.grid, ruled: cream.ruled, kraft: cream.kraft },
     // Colors offered for a paper. Data stores only the keys.
@@ -250,7 +248,7 @@ export const theme = {
     paper: 'drop-shadow(0 1px 0 rgba(0, 0, 0, 0.06)) drop-shadow(0 4px 5px rgba(0, 0, 0, 0.12))',
     paperLifted: 'drop-shadow(0 2px 0 rgba(0, 0, 0, 0.06)) drop-shadow(0 12px 12px rgba(0, 0, 0, 0.22))',
     pin: '1px 3px 3px rgba(0, 0, 0, 0.35)',
-    peek: '0 1px 4px rgba(0, 0, 0, 0.25)', // sheet sliding out of a book
+    peek: '0 1px 4px rgba(0, 0, 0, 0.3)', // sheet sliding out of a book
     tape: '0 1px 2px rgba(0, 0, 0, 0.1)',
   },
   fonts: {
@@ -277,7 +275,6 @@ export const theme = {
     title: 1.1,
     body: 1.5,
     paper: '24px', // matches the lines of the ruled paper
-    peek: '16px', // same, on the preview of a sheet
   },
   letterSpacing: {
     label: '2px',
@@ -317,7 +314,7 @@ export const theme = {
   },
   transforms: {
     coverLifted: 'translateY(-8px) rotate(-1.5deg)',
-    peekOut: 'translateY(-64px)', // sheet sliding out of a book
+    peekOut: 'translateY(-72px)', // sheet sliding out of a book
     // The spine is upside down (its text reads upwards): down is up.
     spineLifted: 'translateY(8px)',
     stamp: 'rotate(-8deg)',
@@ -351,12 +348,10 @@ export const theme = {
     bookGridColumnMin: '140px', // narrowest column of the book grid
     modalMaxWidth: '640px', // confirmations
     gridTitleLines: 2, // lines of a title in the book grid before it is cut
-    // Preview of the reading sheet, sliding out of a book of the grid.
-    peekInset: '8px', // narrower than the cover, on each side
-    peekPaperHeight: '110px', // the bottom stays behind the cover
-    peekPadding: '4px 6px 0 8px',
-    peekRuledMargin: '20px', // text on the right of the red line
-    peekPhotoPadding: '5px 5px 0',
+    // Miniature of the reading sheet, sliding out of a book of the grid.
+    // Numbers are pixels, used in computations.
+    peekInset: 5, // narrower than the cover, on each side
+    peekHeight: 130, // the bottom stays behind the cover
     coverAspectRatio: '2 / 3', // every cover, real or fake
     controlHeight: '42px', // text fields and menus
     textAreaMinHeight: '120px',

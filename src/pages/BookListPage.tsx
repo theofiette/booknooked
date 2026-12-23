@@ -131,7 +131,13 @@ export function BookListPage() {
       />
 
       {shown.length > 0 ? (
-        <BookGrid books={shown} showRating={state.sort === 'rating'} onSelect={openBook} />
+        <BookGrid
+          books={shown}
+          showRating={state.sort === 'rating'}
+          tags={tags}
+          categories={categories}
+          onSelect={openBook}
+        />
       ) : hasActiveFilters(state.filters) ? (
         <Message role="status">Aucun livre ne correspond à ces filtres.</Message>
       ) : (
