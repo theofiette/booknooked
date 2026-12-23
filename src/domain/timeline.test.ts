@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createBook } from './book'
-import { moveBook, moveId, positionUpdates, timelineColumns, zoneOf } from './timeline'
+import { dropPreview, moveBook, moveId, positionUpdates, timelineColumns, zoneOf } from './timeline'
 import type { Book, BookStatus } from './types'
 
 function book(id: string, status: BookStatus, createdAt: string, position?: number): Book {
@@ -109,5 +109,25 @@ describe('positionUpdates', () => {
 
   it('changes nothing when positions are already 0, 1, 2', () => {
     expect(positionUpdates(['a', 'b', 'c'], (id) => ['a', 'b', 'c'].indexOf(id))).toEqual([])
+  })
+})
+
+describe('dropPreview', () => {
+  const columns = { queue: ['a', 'b', 'c'], wanted: ['x'] }
+
+  it('puts the book at the place of the one under it', () => {
+    expect(dropPreview(columns, 'a', 'c').queue).toEqual(['b', 'c', 'a'])
+    expect(dropPreview(columns, 'c', 'a').queue).toEqual(['c', 'a', 'b'])
+  })
+
+  it('puts the book at the end when the list itself is under it', () => {
+    expect(dropPreview(columns, 'a', 'queue').queue).toEqual(['b', 'c', 'a'])
+  })
+
+  it('changes nothing over itself, another list, the timeline or nothing', () => {
+    for (const over of ['a', 'x', 'wanted', 'band', undefined]) {
+      expect(dropPreview(columns, 'a', over)).toEqual(columns)
+    }
+    expect(dropPreview(columns, 'unknown', 'a')).toEqual(columns)
   })
 })
