@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createBook } from './book'
-import { bandMonths, bandSpan, edgeScroll, monthLabel, placeOnRows, spanLabel, type BandSpan } from './readingBand'
+import { bandMonths, bandSpan, booksInTheWay, edgeScroll, monthLabel, placeOnRows, spanLabel, type BandSpan } from './readingBand'
 import { dayToNumber, numberToDay } from './readingDates'
 import type { Book } from './types'
 
@@ -90,5 +90,29 @@ describe('edgeScroll', () => {
     expect(edgeScroll(875, 100, 900, 50)).toBe(0.5)
     expect(edgeScroll(0, 100, 900, 50)).toBe(-1)
     expect(edgeScroll(1200, 100, 900, 50)).toBe(1)
+  })
+})
+
+describe('chosen rows', () => {
+  const span = (title: string, start: number, end: number, bandRow?: number): BandSpan => ({
+    book: book(title, bandRow === undefined ? {} : { bandRow }),
+    start,
+    end,
+  })
+  const rows = (spans: BandSpan[]) => Object.fromEntries(placeOnRows(spans, 5).map((s) => [s.book.title, s.row]))
+
+  it('keeps the chosen row and puts the others around it', () => {
+    expect(rows([span('A', 0, 9), span('B', 2, 8, 0), span('C', 3, 4, 3)])).toEqual({ A: 1, B: 0, C: 3 })
+  })
+
+  it('moves a book whose chosen row is taken to the highest free row', () => {
+    expect(rows([span('A', 0, 9, 1), span('B', 2, 8, 1)])).toEqual({ A: 1, B: 0 })
+  })
+
+  it('finds only the books that chose the row on the same days', () => {
+    const others = [span('same', 8, 12, 1), span('close', 14, 14, 1), span('later', 20, 22, 1), span('auto', 8, 12), span('other', 8, 12, 2)]
+    // « close » starts after the last day, but the short book needs 5 days on screen.
+    expect(booksInTheWay(others, span('new', 10, 10), 1, 5)).toEqual(['same', 'close'])
+    expect(booksInTheWay([span('new', 10, 10, 1)], span('new', 10, 10), 1, 5)).toEqual([])
   })
 })

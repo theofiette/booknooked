@@ -97,6 +97,7 @@ export interface Book {
   status: BookStatus
   queuePosition?: number // order in the timeline, only when status = 'a_lire' without startDate
   wantedPosition?: number // order in the wanted list, only when status = 'voulu'
+  bandRow?: number // row chosen on the horizontal timeline, 0 = top; absent = placed by the app
   // Reading dates, 'YYYY-MM-DD'. Planned or real depending on the status
   // (see domain/readingDates.ts); absent = not known, or not planned.
   startDate?: string

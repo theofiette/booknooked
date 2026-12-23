@@ -23,10 +23,11 @@ import styled from 'styled-components'
 import { bookPath } from '../app/routes'
 import { serifTitle } from '../theme/mixins'
 import { AddBookHeader } from '../components/AddBookHeader'
-import { BAND_ID, bookOfBandId, everyFrame, ReadingBand, type ReadingBandHandle } from '../components/ReadingBand'
+import { BAND_ID, bookOfBandId, everyFrame, ReadingBand, type BandDrop, type ReadingBandHandle } from '../components/ReadingBand'
 import { DraggedBook, DraggedTimelineRow, SortableTimelineRow } from '../components/TimelineBookRow'
-import { placeInTimeline, planReading, updateBook } from '../db/books'
-import { dayOf, dayToNumber, numberToDay } from '../domain/readingDates'
+import { placeInTimeline, placeOnBand, updateBook } from '../db/books'
+import { bandSpan } from '../domain/readingBand'
+import { dayOf, dayToNumber, moveDates, numberToDay } from '../domain/readingDates'
 import { dropPreview, moveBook, timelineColumns, zoneOf, type TimelineColumns, type TimelineZone } from '../domain/timeline'
 import type { Book, BookStatus } from '../domain/types'
 import { useBooks } from '../hooks/useBooks'
@@ -44,7 +45,8 @@ interface PendingColumns {
 // pointer: the horizontal timeline, or else the closest row of the closest
 // list (the list itself when it is empty). With the keyboard there is no
 // pointer: only the lists can be reached (dates are typed in the book
-// page). Effects: none.
+// page). A book already started stays on the timeline: no list accepts it.
+// Effects: none.
 const bandFirst: CollisionDetection = (args) => {
   const { pointerCoordinates: pointer, droppableContainers, droppableRects } = args
   const lists = droppableContainers.filter((c) => c.id !== BAND_ID)
@@ -54,6 +56,9 @@ const bandFirst: CollisionDetection = (args) => {
   const band = droppableRects.get(BAND_ID)
   if (band && gap(pointer.x, band.left, band.right) === 0 && gap(pointer.y, band.top, band.bottom) === 0) {
     return [{ id: BAND_ID }]
+  }
+  if (args.active.data.current?.bandOnly === true) {
+    return []
   }
   const closest = (targets: DroppableContainer[], distance: (rect: { left: number; right: number; top: number; height: number }) => number) =>
     targets
@@ -83,10 +88,11 @@ function listOfRow(target: DroppableContainer): unknown {
   return typeof sortable === 'object' && sortable !== null && 'containerId' in sortable ? sortable.containerId : undefined
 }
 
-/** Days under the pointer during a drag with the mouse or a finger. */
+/** Days and row under the pointer during a drag with the mouse or a finger. */
 interface DragPointer {
   grabbedDay: string // where the drag began
   day: string // now
+  row: number // now, 0 = top
 }
 
 // TimelinePage
@@ -96,7 +102,7 @@ interface DragPointer {
 // side by side, « TBR », the books to read without a date, in order, and
 // « Voulus », the wanted books in the order chosen by the user. A book is dragged by its
 // grip: inside a list to change its order, onto the timeline to plan its
-// start, from « Voulus » into « TBR » and back. A planned book is
+// start and choose its row, from « Voulus » into « TBR » and back. A planned book is
 // dragged along the timeline to change its dates, by the end of its bar to
 // choose its last day, or down into a list to erase them. « Commencer »
 // sets a book to « en_cours », starting today; « Terminer », to « lu ».
@@ -132,13 +138,18 @@ export function TimelinePage() {
       return
     }
     let x: number | null = null
+    let y = 0
     let awayFromEdges = false // see below
     const aim = () => {
       const day = x === null ? undefined : band.current?.dayAt(x)
-      setPointer((p) => (p && day !== undefined && p.day !== day ? { ...p, day } : p))
+      const row = band.current?.rowAt(y)
+      if (day !== undefined && row !== undefined) {
+        setPointer((p) => (p && (p.day !== day || p.row !== row) ? { ...p, day, row } : p))
+      }
     }
     const follow = (e: PointerEvent) => {
       x = e.clientX
+      y = e.clientY
       aim()
     }
     // Held near an edge, the timeline scrolls. The grips of « TBR » are
@@ -150,11 +161,10 @@ export function TimelinePage() {
         awayFromEdges = false
         return
       }
-      if (band.current?.scrollNear(x, awayFromEdges ? seconds : 0)) {
-        aim()
-      } else {
+      if (!band.current?.scrollNear(x, awayFromEdges ? seconds : 0)) {
         awayFromEdges = true
       }
+      aim() // the page itself may also have scrolled under the pointer
     })
     window.addEventListener('pointermove', follow)
     return () => {
@@ -178,7 +188,7 @@ export function TimelinePage() {
   const byId = new Map(loadedBooks.map((b) => [b.id, b]))
   const movedOnBand = activeId ? bookOfBandId(activeId) : undefined
   const activeBook = activeId ? byId.get(movedOnBand ?? activeId) : undefined
-  const dropDay = activeBook && overBand && pointer ? plannedStart(activeBook, movedOnBand !== undefined, pointer) : undefined
+  const drop = activeBook && overBand && pointer ? landing(activeBook, movedOnBand !== undefined, pointer, today) : undefined
 
   // Place numbers follow the drag: they show the order after a drop.
   const places = (activeId && overId ? dropPreview(columns, activeId, overId) : columns).queue
@@ -210,7 +220,7 @@ export function TimelinePage() {
   // Effects: shows the dragged copy; freezes the columns during the drag.
   function handleDragStart({ active, activatorEvent }: DragStartEvent) {
     const day = activatorEvent instanceof PointerEvent ? band.current?.dayAt(activatorEvent.clientX) : undefined
-    setPointer(day === undefined ? null : { grabbedDay: day, day })
+    setPointer(day === undefined ? null : { grabbedDay: day, day, row: 0 })
     setOverId(null)
     setSaveFailed(false)
     setActiveId(String(active.id))
@@ -247,15 +257,16 @@ export function TimelinePage() {
   // Effects: database: saves the new place of the book (or its return to
   // « voulu »); keeps the new order on screen until the database answers.
   function handleDragEnd({ active, over }: DragEndEvent) {
-    setActiveId(null)
-    setOverId(null)
+    setActiveId(null) // overId stays: a drop on the timeline is not animated
     const id = String(active.id)
     if (activeBook && over?.id === BAND_ID) {
-      if (dropDay !== undefined && dropDay !== activeBook.startDate) {
+      const day = drop?.movesDates ? numberToDay(drop.span.start) : undefined
+      if (drop && (drop.row !== activeBook.bandRow || (day !== undefined && day !== activeBook.startDate))) {
         // Out of its list on screen until the database answers.
         const without = (ids: string[]) => ids.filter((x) => x !== activeBook.id)
         setPending({ books: loadedBooks, columns: { queue: without(columns.queue), wanted: without(columns.wanted) } })
-        void saveDrop(() => planReading(activeBook.id, dropDay))
+        const inTheWay = band.current?.inTheWay(drop.span, drop.row) ?? []
+        void saveDrop(() => placeOnBand(activeBook.id, drop.row, inTheWay, day))
       }
       return
     }
@@ -387,7 +398,7 @@ export function TimelinePage() {
           ref={band}
           books={loadedBooks}
           today={today}
-          dropDay={dropDay}
+          drop={drop}
           onOpen={(b) => openBook(b)}
           onPlanEnd={planEnd}
           onStatus={(b, status) => void changeStatus(b, status)}
@@ -416,8 +427,11 @@ export function TimelinePage() {
             </TimelineList>
           </Section>
         </Lists>
-        <DragOverlay>
-          {activeBook && (overBand || movedOnBand !== undefined) && <DraggedBook book={activeBook} day={dropDay} />}
+        {/* Dropped on the timeline, the book is already in place: no flight back. */}
+        <DragOverlay dropAnimation={overBand ? null : undefined}>
+          {activeBook && (overBand || movedOnBand !== undefined) && (
+            <DraggedBook book={activeBook} day={drop?.movesDates ? numberToDay(drop.span.start) : undefined} />
+          )}
           {activeBook && !overBand && movedOnBand === undefined && (
             <DraggedTimelineRow
               book={activeBook}
@@ -431,17 +445,25 @@ export function TimelinePage() {
 }
 
 /**
- * Gives the start of a book dropped on the timeline.
- * In: the book, true if it was already on the timeline, and the days
- * under the pointer. Out: the day under the pointer for a book coming from
- * a list; for a book already there, its start moved by as many days as
- * the pointer. Effects: none.
+ * Tells where a book dragged over the timeline would land.
+ * In: the book, true if it was already on the timeline, what is under the
+ * pointer, and today. Out: its days and its row. A book coming from a list
+ * starts on the day under the pointer; a planned book already there moves
+ * by as many days as the pointer; a book already started keeps its days.
+ * Undefined if the book cannot be on the timeline. Effects: none.
  */
-function plannedStart(book: Book, onBand: boolean, { grabbedDay, day }: DragPointer): string {
-  if (!onBand || book.startDate === undefined) {
-    return day
+function landing(book: Book, onBand: boolean, { grabbedDay, day, row }: DragPointer, today: string): BandDrop | undefined {
+  const movesDates = book.status === 'voulu' || book.status === 'a_lire'
+  let moved = book
+  if (movesDates) {
+    const start =
+      onBand && book.startDate !== undefined
+        ? numberToDay(dayToNumber(book.startDate) + dayToNumber(day) - dayToNumber(grabbedDay))
+        : day
+    moved = { ...book, status: 'a_lire', ...moveDates(book, start) }
   }
-  return numberToDay(dayToNumber(book.startDate) + dayToNumber(day) - dayToNumber(grabbedDay))
+  const span = bandSpan(moved, today)
+  return span && { span, row, movesDates }
 }
 
 // TimelineList

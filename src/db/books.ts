@@ -133,26 +133,40 @@ export async function placeInTimeline(id: string, zone: TimelineZone, index: num
 }
 
 /**
- * Plans the reading of a book: puts it on the horizontal timeline, which
- * makes a wanted book « a_lire » and takes it out of its list. A plan that
- * already had an end keeps its length.
- * In: the book id and the first day. Out: the updated book. Effects:
- * database. Throws if the book does not exist, if the day is invalid, or
- * if its status is neither « voulu » nor « a_lire ».
+ * Puts a book on a row of the horizontal timeline.
+ * In: the book id; its row (0 = top); the ids of the books that chose the
+ * same row on the same days: they lose their choice, and the timeline
+ * places them again; and the first day of the reading, only to plan it: a
+ * wanted book then becomes « a_lire » and leaves its list, and a plan that
+ * already had an end keeps its length. Out: the updated book. Effects:
+ * database, all in one transaction. Throws if the book does not exist, if
+ * the day is invalid, or if a day is given and its status is neither
+ * « voulu » nor « a_lire ».
  */
-export async function planReading(id: string, startDate: string): Promise<Book> {
+export async function placeOnBand(
+  id: string,
+  row: number,
+  inTheWay: readonly string[],
+  startDate?: string,
+): Promise<Book> {
   return db.transaction('rw', db.books, async () => {
     const current = await db.books.get(id)
     if (!current) {
       throw new Error(`Book not found: ${id}`)
     }
-    if (current.status !== 'voulu' && current.status !== 'a_lire') {
-      throw new Error(`Book cannot be planned from status ${current.status}: ${id}`)
+    let planned = current
+    if (startDate !== undefined) {
+      if (current.status !== 'voulu' && current.status !== 'a_lire') {
+        throw new Error(`Book cannot be planned from status ${current.status}: ${id}`)
+      }
+      const { endDate } = moveDates(current, startDate)
+      planned = applyBookChanges(current, { status: 'a_lire', startDate, endDate }, new Date().toISOString())
+      checkDates(planned)
     }
-    const { endDate } = moveDates(current, startDate)
-    const updated = applyBookChanges(current, { status: 'a_lire', startDate, endDate }, new Date().toISOString())
-    checkDates(updated)
-    return saveInLists(current, updated)
+    for (const other of inTheWay) {
+      await db.books.update(other, { bandRow: undefined })
+    }
+    return saveInLists(current, { ...planned, bandRow: row })
   })
 }
 
@@ -249,6 +263,9 @@ async function saveInLists(before: Book, after: Book): Promise<Book> {
     return after
   }
   const saved = { ...after }
+  if (zoneOfBook(after)) {
+    delete saved.bandRow // no longer on the horizontal timeline
+  }
   delete saved.queuePosition
   delete saved.wantedPosition
   await db.books.put(saved)

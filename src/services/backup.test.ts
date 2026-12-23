@@ -116,6 +116,7 @@ describe('parseBackup', () => {
     ['a reading date that does not exist', { endDate: '2026-02-30' }],
     ['a missing title', { title: undefined }],
     ['a negative position', { queuePosition: -1 }],
+    ['a row that is not whole', { bandRow: 1.5 }],
     ['authors that are not texts', { authors: [3] }],
     ['a missing reading sheet', { sheet: null }],
     ['a place that is not a number', { sheet: { ...book.sheet, places: { review: { x: 'left', y: 0, level: 1 } } } }],

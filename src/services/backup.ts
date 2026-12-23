@@ -193,6 +193,7 @@ function hasBookFields(value: unknown): value is Omit<Book, 'sheet'> & { sheet?:
     isOptional(value.description, isString) &&
     isOptional(value.queuePosition, isPosition) &&
     isOptional(value.wantedPosition, isPosition) &&
+    isOptional(value.bandRow, isPosition) &&
     isOptional(value.startDate, isDay) &&
     isOptional(value.endDate, isDay) &&
     isOptional(value.rating, (r): r is number => isNumber(r) && isValidRating(r))
