@@ -5,7 +5,7 @@
 // Two levels:
 // - the primitives below: raw values, named by family. Never used outside
 //   this file;
-// - the exported theme: roles (surface.window, text.muted, paper.grid…).
+// - the exported theme: roles (surface.windowSolid, text.muted, paper.grid…).
 //   Components only know these names.
 
 import { drawFasteners } from './fasteners.ts'
@@ -58,19 +58,6 @@ function fade(hex: string, opacity: number): string {
   return `rgba(${channel(1)}, ${channel(3)}, ${channel(5)}, ${opacity})`
 }
 
-/**
- * Draws a wool tartan in pure CSS: crossed bands, thin cream lines and a
- * fine diagonal weave.
- * In: the main color and the color of the bands. Out: the value of a CSS
- * `background`. Effects: none.
- */
-function tartanBackground(base: string, band: string): string {
-  const stripes = (angle: string) =>
-    `repeating-linear-gradient(${angle}, ${fade(band, 0.45)} 0 14px, transparent 14px 46px, ${fade(tartan.cream, 0.18)} 46px 49px, transparent 49px 92px)`
-  const weave = 'repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.08) 0 2px, transparent 2px 4px)'
-  return `${stripes('90deg')}, ${stripes('0deg')}, ${weave}, ${base}`
-}
-
 const kraftPrint = 'repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.035) 0 2px, transparent 2px 5px)'
 
 /** Colors of the tags, also offered for the papers. */
@@ -87,15 +74,6 @@ const tagColors = {
 
 const penLine = 'rgba(90, 120, 140, 0.16)' // blue lines of the papers
 const penLineStrong = 'rgba(90, 120, 140, 0.25)'
-
-/** Every available tartan. To change the background of the app, change
- * `surface.plaid` below. */
-const tartans = {
-  forest: tartanBackground(tartan.forest, tartan.burgundy),
-  midnight: tartanBackground(tartan.midnight, tartan.burgundy),
-  rust: tartanBackground(tartan.rust, tartan.forest),
-  burgundy: tartanBackground(tartan.burgundy, tartan.midnight),
-} as const
 
 /**
  * Draws the torn bottom edge of a paper, as a CSS clip-path. The teeth keep
@@ -124,13 +102,12 @@ const shelf = { height: 212, board: 12 } as const
 
 export const theme = {
   surface: {
-    plaid: tartans.forest, // background of the whole app
-    app: tartan.forest, // plain color behind the plaid (installed app)
-    window: fade(cream.window, 0.94),
-    windowSolid: cream.window, // dialogs, dragged rows
+    app: tartan.forest, // plain color behind the wool (see theme/ambience.ts), also of the installed app
+    windowSolid: cream.window, // pages, dialogs, dragged rows
     windowEdge: 'rgba(255, 255, 255, 0.7)',
     control: 'rgba(255, 255, 255, 0.6)', // text fields and menus
     hover: fade(ink.main, 0.06),
+    selection: washed.mustard, // selected text
     segmented: fade(ink.main, 0.06), // track of the status selector
     segment: '#ffffff', // its active option
     bandCard: '#fbf9f4', // a book of the horizontal timeline: as light as the timeline, but opaque
@@ -142,10 +119,11 @@ export const theme = {
     muted: ink.secondary,
     error: ink.marginRed,
     success: '#4a5f3c',
-    onPlaid: cream.paper, // written directly on the tartan
+    onPlaid: cream.paper, // written directly on the wool
   },
   action: {
     background: ink.main,
+    hover: '#4a433c',
     text: cream.window,
   },
   line: {
@@ -164,6 +142,7 @@ export const theme = {
     sage: washed.sage,
     mustard: washed.mustard,
     slate: washed.slate,
+    blue: pastel.blue,
   },
   // Bars of the horizontal timeline, by book status.
   bandTint: {
@@ -275,6 +254,7 @@ export const theme = {
     brand: '28px',
     star: '28px', // rating stars
     icon: '18px',
+    addTab: '38px', // « + » of the navigation
   },
   fontWeights: {
     regular: 400,
@@ -305,12 +285,10 @@ export const theme = {
     window: '18px',
     notebook: '10px',
     tab: '0 14px 14px 0',
+    addTab: '0 28px 28px 0', // half its height: round
     cover: '2px 6px 6px 2px',
     spine: '2px',
     pill: '999px',
-  },
-  blur: {
-    window: 'blur(18px)',
   },
   opacity: {
     disabled: 0.5,
@@ -336,14 +314,20 @@ export const theme = {
   },
   layout: {
     appMinWidth: '1024px',
-    windowMargin: '44px', // plaid around the window
+    windowMargin: '44px', // wool around the window
     windowPadding: '40px 48px',
     navWidth: '232px',
-    navTop: '14px', // plaid above the name of the app
+    navTop: '14px', // wool above the name of the app
     navBottom: '28px', // window below the last tab: more than its rounded corner
+    addTabGap: '32px', // wool between the main tabs and the « + »
+    addTabWidth: '58px',
+    addTabActiveWidth: '66px', // also under the mouse
+    addTabHeight: '56px',
     tabWidth: '170px',
     tabActiveWidth: '186px',
+    tabHoverWidth: '178px',
     tabSmallWidth: '144px',
+    tabSmallHoverWidth: '152px',
     tabPadding: '14px 18px',
     contentMaxWidth: '760px', // search, add-a-book form, settings
     sheetAsideWidth: '230px', // left column of the book page

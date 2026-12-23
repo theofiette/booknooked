@@ -13,7 +13,7 @@ export const paths = {
 export type AppPath = (typeof paths)[keyof typeof paths]
 
 /** Color of a folder tab: a key of theme.tabTint. */
-export type TabTint = 'burgundy' | 'sage' | 'mustard' | 'slate'
+export type TabTint = 'burgundy' | 'sage' | 'mustard' | 'slate' | 'blue'
 
 export interface NavItem {
   path: AppPath
@@ -27,6 +27,10 @@ export const mainNav: readonly NavItem[] = [
   { path: paths.books, label: 'Mes livres', tint: 'mustard' },
   { path: paths.timeline, label: 'Chronologie', tint: 'sage' },
 ]
+
+// Tab of the add-a-book page, a little below the main ones. It only shows
+// a « + »; the label is its name for the mouse and for screen readers.
+export const addNav: NavItem = { path: paths.addBook, label: 'Ajouter un livre', tint: 'blue' }
 
 // Link shown apart, at the bottom of the sidebar.
 export const bottomNav: readonly NavItem[] = [

@@ -1,13 +1,15 @@
 import { NavLink } from 'react-router'
 import styled from 'styled-components'
-import { bottomNav, mainNav, paths, type NavItem, type TabTint } from '../app/routes'
+import { addNav, bottomNav, mainNav, paths, type NavItem, type TabTint } from '../app/routes'
+import { Icon } from './Icon'
 import { serifTitle } from '../theme/mixins'
 
 // Sidebar
 // Inputs: none (reads the route table).
 // Output: the always-visible navigation on the right: the name of the app
-// on the tartan, then one folder tab per page, sticking out of the window,
-// with « Réglages » apart at the bottom. The tab of the current page looks
+// on the wool, then one folder tab per page, sticking out of the window,
+// with a small round « + » (add a book) a little below the others and
+// « Réglages » apart at the bottom. The tab of the current page looks
 // like an open folder: color of the window, longer, in bold.
 // Effects: navigation when a link is clicked.
 export function Sidebar() {
@@ -15,6 +17,9 @@ export function Sidebar() {
     <Nav aria-label="Navigation principale">
       <Brand to={paths.home}>BookNooked</Brand>
       <TabList items={mainNav} />
+      <AddTab to={addNav.path} $tint={addNav.tint} $small aria-label={addNav.label} title={addNav.label}>
+        <Icon name="add" />
+      </AddTab>
       <Spacer />
       <TabList items={bottomNav} small />
     </Nav>
@@ -84,6 +89,12 @@ const Tab = styled(NavLink)<{ $tint: TabTint; $small: boolean }>`
   color: ${({ theme }) => theme.text.main};
   text-decoration: none;
   white-space: nowrap;
+  transition: width ${({ theme }) => theme.motion.fade};
+
+  /* The folder comes out a little under the mouse. */
+  &:hover {
+    width: ${({ theme, $small }) => ($small ? theme.layout.tabSmallHoverWidth : theme.layout.tabHoverWidth)};
+  }
 
   /* Drawn inside: the tab touches the window on its left. */
   &:focus-visible {
@@ -93,8 +104,26 @@ const Tab = styled(NavLink)<{ $tint: TabTint; $small: boolean }>`
   /* NavLink adds the "active" class on the link of the current page. */
   &.active {
     width: ${({ theme }) => theme.layout.tabActiveWidth};
-    background: ${({ theme }) => theme.surface.window};
+    background: ${({ theme }) => theme.surface.windowSolid};
     font-weight: ${({ theme }) => theme.fontWeights.bold};
+  }
+`
+
+// Half a circle that sticks out of the window, with a large « + ».
+const AddTab = styled(Tab)`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: ${({ theme }) => theme.layout.addTabWidth};
+  height: ${({ theme }) => theme.layout.addTabHeight};
+  margin-top: ${({ theme }) => theme.layout.addTabGap};
+  padding: 0;
+  border-radius: ${({ theme }) => theme.radii.addTab};
+  font-size: ${({ theme }) => theme.fontSizes.addTab};
+
+  &:hover,
+  &.active {
+    width: ${({ theme }) => theme.layout.addTabActiveWidth};
   }
 `
 
