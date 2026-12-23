@@ -72,9 +72,6 @@ export function HomePage() {
           <Icon name="forward" />
         </YearButton>
       </Header>
-      {books && shelf?.books.length === 0 && (
-        <Empty>Aucun livre terminé en {shelf.year} pour l’instant.</Empty>
-      )}
     </Frame>
   )
 }
@@ -141,16 +138,4 @@ const YearButton = styled(IconButton)`
   &:disabled {
     opacity: ${overlay.buttonOff};
   }
-`
-
-const Empty = styled.p`
-  position: absolute;
-  top: ${overlay.emptyTop};
-  right: 0;
-  left: 0;
-  max-width: ${overlay.emptyMaxWidth};
-  margin: 0 auto;
-  text-align: center;
-  text-shadow: ${overlay.textShadow};
-  pointer-events: none;
 `
