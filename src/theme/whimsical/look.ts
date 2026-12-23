@@ -7,17 +7,23 @@ import corner from './ornaments/coin.svg'
 import side from './ornaments/frise-cote.svg'
 import row from './ornaments/frise.svg'
 import bruyere from './stickers/bruyere.webp'
+import chateau from './stickers/chateau.webp'
 import cle from './stickers/cle.webp'
 import colombes from './stickers/colombes.webp'
+import couronne from './stickers/couronne.webp'
 import digitale from './stickers/digitale.webp'
 import dragon from './stickers/dragon.webp'
 import enveloppe from './stickers/enveloppe.webp'
+import etoiles from './stickers/etoiles.webp'
+import faisans from './stickers/faisans.webp'
 import glycine from './stickers/glycine.webp'
+import lapin from './stickers/lapin.webp'
 import licorne from './stickers/licorne.webp'
 import lune from './stickers/lune.webp'
 import papillonBleu from './stickers/papillon-bleu.webp'
 import papillonCorail from './stickers/papillon-corail.webp'
 import rose from './stickers/rose.webp'
+import soleil from './stickers/soleil.webp'
 
 const gold = '#a57c34'
 const parchment = '#e6d8ae'
@@ -124,7 +130,11 @@ const dragonOnWool: StickerPlace = {
 /** Stickers of each page. Rights: see stickers/SOURCES.md. */
 export const pageStickers: Readonly<Partial<Record<AppPath, readonly StickerPlace[]>>> = {
   '/': [moon, heather, dragonOnWool],
-  '/livres': [moon, heather, dragonOnWool],
+  '/livres': [
+    { image: soleil, width: 124, top: '-38px', right: '4px', transform: 'rotate(6deg)', needs: always },
+    { image: lapin, width: 112, bottom: '44px', left: '-42px', transform: 'rotate(-6deg)', needs: always },
+    { image: chateau, width: 172, left: 'calc(100% + 34px)', transform: 'translateY(-50%) rotate(3deg)', ...onWool },
+  ],
   '/chronologie': [
     { image: colombes, width: 176, top: '-30px', right: '4px', transform: 'rotate(4deg)', needs: always },
     { image: glycine, width: 96, top: '78px', left: '-34px', transform: 'rotate(4deg)', needs: always },
@@ -133,12 +143,12 @@ export const pageStickers: Readonly<Partial<Record<AppPath, readonly StickerPlac
   '/ajouter': [
     { image: digitale, width: 110, top: '-30px', right: '40px', transform: 'rotate(10deg)', needs: '(min-width: 1200px)' },
     { image: rose, width: 150, bottom: '42px', left: '-30px', transform: 'rotate(-8deg)', needs: always },
-    { image: papillonCorail, width: 104, bottom: '64px', right: '66px', transform: 'rotate(10deg)', needs: always },
+    { image: etoiles, width: 104, bottom: '58px', right: '62px', transform: 'rotate(6deg)', needs: always },
     { image: cle, width: 120, left: 'calc(100% + 60px)', transform: 'translateY(-50%) rotate(-12deg)', ...onWool },
   ],
   '/reglages': [
-    moon,
-    heather,
+    { image: couronne, width: 108, top: '-44px', right: '8px', transform: 'rotate(12deg)', needs: always },
+    { image: faisans, width: 114, bottom: '44px', left: '-60px', transform: 'rotate(-4deg)', needs: always },
     { image: licorne, width: 220, bottom: '46px', right: '66px', transform: 'none', maxWidth: 'calc(50vw - 500px)', needs: '(min-width: 1240px)' },
     { image: enveloppe, width: 140, left: 'calc(100% + 52px)', transform: 'translateY(-50%) rotate(6deg)', ...onWool },
   ],
