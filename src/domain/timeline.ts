@@ -125,6 +125,26 @@ export function moveBook(columns: TimelineColumns, id: string, to: TimelineZone,
   return { queue: columns.queue.filter((x) => x !== id), wanted: moveId(columns.wanted, id, toIndex) }
 }
 
+/**
+ * Gives the lists as they would be if the dragged book were dropped now.
+ * In: the columns, the id of the dragged book and the id under it: a list
+ * or a book, undefined for none. Out: the columns with the book at the
+ * place of the one under it, or at the end of its list when the list itself
+ * is under it; the same columns if the target is in another list or if
+ * the book is in none. Effects: none.
+ */
+export function dropPreview(columns: TimelineColumns, id: string, overId: string | undefined): TimelineColumns {
+  const zone = zoneOf(columns, id)
+  if (zone === undefined || overId === undefined) {
+    return columns
+  }
+  if (overId === zone) {
+    return { ...columns, [zone]: moveId(columns[zone], id, columns[zone].length - 1) }
+  }
+  const index = columns[zone].indexOf(overId)
+  return index < 0 ? columns : { ...columns, [zone]: moveId(columns[zone], id, index) }
+}
+
 /** New position of one book in a list. */
 export interface PositionUpdate {
   id: string

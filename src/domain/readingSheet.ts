@@ -52,6 +52,17 @@ export function missingPapers(sheet: ReadingSheet): SheetPaper[] {
 }
 
 /**
+ * Tells whether nothing was put in a sheet yet.
+ * In: a sheet. Out: true without any written text or picture; empty papers
+ * and tags do not count. Effects: none.
+ */
+export function isSheetEmpty(sheet: ReadingSheet): boolean {
+  return (
+    sheet.papers.every((p) => p.blocks.every((b) => b.text.trim() === '')) && (sheet.images ?? []).length === 0
+  )
+}
+
+/**
  * Adds a paper with one empty block, after the others.
  * In: a sheet, the title and the paper's id. Out: a new sheet; unchanged
  * if the trimmed title is empty or the id already there. Effects: none.

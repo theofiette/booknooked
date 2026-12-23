@@ -33,7 +33,7 @@ export const BOOK_SORTS: readonly { key: BookSortKey; label: string }[] = [
 /** Combined filters: a book must match every filter that is set. */
 export interface BookFilters {
   tagIds: string[] // the book must have ALL of them (validated decision)
-  author: string // part of an author's name; '' = any author
+  search: string // part of the title or of an author's name; '' = any book
 }
 
 /** Everything the list page keeps in its address. */
@@ -59,7 +59,7 @@ export function defaultBookListState(): BookListState {
  * In: nothing. Out: empty filters. Effects: none.
  */
 export function emptyFilters(): BookFilters {
-  return { tagIds: [], author: '' }
+  return { tagIds: [], search: '' }
 }
 
 /**
@@ -68,7 +68,7 @@ export function emptyFilters(): BookFilters {
  * Effects: none.
  */
 export function hasActiveFilters(filters: BookFilters): boolean {
-  return filters.tagIds.length > 0 || filters.author.trim() !== ''
+  return filters.tagIds.length > 0 || filters.search.trim() !== ''
 }
 
 /**
@@ -83,18 +83,15 @@ export function isInTab(book: Book, tab: BookListTab): boolean {
 /**
  * Tells whether a book passes every filter.
  * In: the book and the filters. Out: true if it has all the chosen tags
- * and an author containing the typed text (case, accents and spaces
- * ignored). Effects: none.
+ * and the typed text is in its title or in the name of one of its authors
+ * (case, accents and spaces ignored). Effects: none.
  */
 export function matchesFilters(book: Book, filters: BookFilters): boolean {
   if (!filters.tagIds.every((id) => book.tagIds.includes(id))) {
     return false
   }
-  const author = normalizeForComparison(filters.author)
-  if (author !== '' && !book.authors.some((a) => normalizeForComparison(a).includes(author))) {
-    return false
-  }
-  return true
+  const search = normalizeForComparison(filters.search)
+  return [book.title, ...book.authors].some((text) => normalizeForComparison(text).includes(search))
 }
 
 /**
@@ -186,7 +183,7 @@ export function formatRating(rating: number): string {
 const PARAMS = {
   tab: 'statut',
   tags: 'tags',
-  author: 'auteur',
+  search: 'recherche',
   sort: 'tri',
 } as const
 
@@ -212,7 +209,7 @@ export function parseBookListState(params: URLSearchParams): BookListState {
   if (tags) {
     state.filters.tagIds = [...new Set(tags.split(',').filter((id) => id !== ''))]
   }
-  state.filters.author = params.get(PARAMS.author) ?? ''
+  state.filters.search = params.get(PARAMS.search) ?? ''
   return state
 }
 
@@ -229,8 +226,8 @@ export function serializeBookListState(state: BookListState): URLSearchParams {
   if (state.filters.tagIds.length > 0) {
     params.set(PARAMS.tags, state.filters.tagIds.join(','))
   }
-  if (state.filters.author !== '') {
-    params.set(PARAMS.author, state.filters.author)
+  if (state.filters.search !== '') {
+    params.set(PARAMS.search, state.filters.search)
   }
   if (state.sort !== DEFAULT_SORT) {
     params.set(PARAMS.sort, state.sort)

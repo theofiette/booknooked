@@ -1,25 +1,27 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useId, type FormEvent } from 'react'
 import styled from 'styled-components'
 import { isSearchable, type BookSearchQuery } from '../services/googleBooks'
 import { Button } from './Button'
 import { Field, Input } from './Field'
 
 // BookSearchForm
-// Inputs: initialQuery, the text shown when the form appears; searching,
-// true while a search runs (disables the button); onSearch, called with
-// the query when the user submits a title and/or an author.
+// Inputs: query, the typed title and author; onChange, called with the
+// new query on every keystroke; searching, true while a search runs
+// (disables the button); onSearch, called with the query when the user
+// submits a title and/or an author.
 // Output: the "Titre" and "Auteur" fields and the "Rechercher" button.
-// Effects: none besides calling onSearch.
+// Effects: none besides calling onChange and onSearch.
 export function BookSearchForm({
-  initialQuery,
+  query,
+  onChange,
   searching,
   onSearch,
 }: {
-  initialQuery: BookSearchQuery
+  query: BookSearchQuery
+  onChange: (query: BookSearchQuery) => void
   searching: boolean
   onSearch: (query: BookSearchQuery) => void
 }) {
-  const [query, setQuery] = useState(initialQuery)
   const titleId = useId()
   const authorId = useId()
 
@@ -38,7 +40,7 @@ export function BookSearchForm({
         <Input
           id={titleId}
           value={query.title}
-          onChange={(e) => setQuery({ ...query, title: e.target.value })}
+          onChange={(e) => onChange({ ...query, title: e.target.value })}
           autoFocus
         />
       </Field>
@@ -46,7 +48,7 @@ export function BookSearchForm({
         <Input
           id={authorId}
           value={query.author}
-          onChange={(e) => setQuery({ ...query, author: e.target.value })}
+          onChange={(e) => onChange({ ...query, author: e.target.value })}
         />
       </Field>
       <Button type="submit" disabled={searching || !isSearchable(query)}>

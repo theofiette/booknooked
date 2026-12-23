@@ -5,7 +5,12 @@ import styled, { css } from 'styled-components'
 // Inputs: the usual <button> props (children, onClick, type, disabled…).
 // Output: the app's main action button (filled accent color).
 // Effects: none besides calling the given handlers.
+// As tall as a text field, so that both line up side by side.
 const mainActionStyle = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: ${({ theme }) => theme.layout.controlHeight};
   padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
   border: none;
   border-radius: ${({ theme }) => theme.radii.control};
@@ -23,6 +28,17 @@ export const Button = styled.button`
     opacity: ${({ theme }) => theme.opacity.disabled};
     cursor: not-allowed;
   }
+`
+
+// OutlineButton
+// Inputs: the usual <button> props.
+// Output: a quieter button, outlined instead of filled, for the action that
+// stands beside a main one. Same size as Button.
+// Effects: none besides calling the given handlers.
+export const OutlineButton = styled(Button)`
+  background: none;
+  box-shadow: inset 0 0 0 1px ${({ theme }) => theme.line.strong};
+  color: ${({ theme }) => theme.text.main};
 `
 
 // TextButton

@@ -90,6 +90,19 @@ export function placeOnRows(spans: readonly BandSpan[], minDays: number): Placed
 }
 
 /**
+ * Tells how fast the timeline scrolls while a drag is held near its left
+ * or right edge.
+ * In: the position of the pointer, those of the two edges, and the width of
+ * the zone that scrolls along each edge, all in pixels. Out: from -1 (full
+ * speed to the left) to 1 (full speed to the right), 0 away from the
+ * edges; past an edge, full speed. Effects: none.
+ */
+export function edgeScroll(x: number, left: number, right: number, zone: number): number {
+  const depth = x < left + zone ? x - (left + zone) : Math.max(0, x - (right - zone))
+  return Math.max(-1, Math.min(1, depth / zone))
+}
+
+/**
  * Names a month in French.
  * In: a day of the month. Out: e.g. 'décembre 2026'. Effects: none.
  */

@@ -137,6 +137,10 @@ describe('bookInputFromSource', () => {
       status: 'voulu',
     })
   })
+
+  it('takes the status chosen above the results', () => {
+    expect(bookInputFromSource({ title: 'Dune', authors: [] }, 'lu').status).toBe('lu')
+  })
 })
 
 describe('bookFormFromBook / bookFormToChanges', () => {

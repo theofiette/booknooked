@@ -1,6 +1,8 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { readLibrary, replaceLibrary } from '../db/library'
+import { bookCount, importQuestion, lastExportText } from '../domain/backupMessages'
 import type { BackupFile } from '../domain/types'
+import { useBooks } from '../hooks/useBooks'
 import {
   backupFileName,
   buildBackup,
@@ -8,7 +10,8 @@ import {
   InvalidBackupError,
   parseBackup,
 } from '../services/backup'
-import { Button } from './Button'
+import { loadLastExport, saveLastExport } from '../services/lastExport'
+import { Button, OutlineButton } from './Button'
 import { ConfirmDialog } from './ConfirmDialog'
 import { SettingsActions, SettingsSection, SettingsText } from './SettingsSection'
 
@@ -18,37 +21,35 @@ interface Result {
   error: boolean
 }
 
-/**
- * Writes a number of books in French.
- * In: the count. Out: « 0 livre », « 1 livre », « 53 livres ». Effects: none.
- */
-function bookCount(count: number): string {
-  return `${count} livre${count > 1 ? 's' : ''}`
-}
-
 // BackupSettings
 // Inputs: none.
 // Output: the « Sauvegarde » section: a button that downloads the whole
-// library as a dated JSON file, and one that picks such a file. A valid
-// file asks for a confirmation before replacing everything; an invalid
+// library as a dated JSON file, the date of the last export, and a button
+// that picks such a file. A valid file asks for a confirmation before replacing everything; an invalid
 // one shows a message and changes nothing.
 // Effects: database (reads everything; replaces everything on import);
-// downloads a file; reads the chosen file.
+// downloads a file; reads the chosen file; localStorage (last export).
 export function BackupSettings() {
   const fileInput = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<BackupFile | null>(null)
   const [busy, setBusy] = useState(false)
+  const [lastExport, setLastExport] = useState(() => loadLastExport())
+  const currentCount = useBooks()?.length
   const [result, setResult] = useState<Result | null>(null)
 
   // exportLibrary
   // In: nothing. Out: nothing. Effects: reads the database, downloads the
-  // file; shows a message if it fails.
+  // file, saves the date of the export; shows the result.
   async function exportLibrary() {
     setBusy(true)
     setResult(null)
     try {
       const now = new Date()
-      downloadBackup(buildBackup(await readLibrary(), now), backupFileName(now))
+      const library = await readLibrary()
+      downloadBackup(buildBackup(library, now), backupFileName(now))
+      saveLastExport(now)
+      setLastExport(now)
+      setResult({ text: `Sauvegarde téléchargée : ${bookCount(library.books.length)}.`, error: false })
     } catch (error) {
       console.error('Could not export the library', error)
       setResult({ text: 'L’export a échoué. Réessayer.', error: true })
@@ -107,13 +108,14 @@ export function BackupSettings() {
       <SettingsText>
         Les livres sont gardés seulement dans ce navigateur. Un export régulier évite de les perdre.
       </SettingsText>
+      <SettingsText>{lastExportText(lastExport)}</SettingsText>
       <SettingsActions>
         <Button type="button" disabled={busy} onClick={() => void exportLibrary()}>
           Exporter les données
         </Button>
-        <Button type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
+        <OutlineButton type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
           Importer une sauvegarde
-        </Button>
+        </OutlineButton>
         <input
           ref={fileInput}
           type="file"
@@ -130,7 +132,7 @@ export function BackupSettings() {
       )}
       {pending && (
         <ConfirmDialog
-          message={`Remplacer toute la bibliothèque par cette sauvegarde du ${new Date(pending.exportedAt).toLocaleDateString('fr-FR')} (${bookCount(pending.books.length)}) ? Les données actuelles seront effacées.`}
+          message={importQuestion(pending.exportedAt, pending.books.length, currentCount)}
           choices={[{ label: 'Remplacer', onChoose: () => void importBackup(pending) }]}
           onCancel={() => setPending(null)}
         />

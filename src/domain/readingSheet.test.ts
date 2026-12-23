@@ -5,6 +5,7 @@ import {
   addPaper,
   addSheetImage,
   blockPlaces,
+  isSheetEmpty,
   missingPapers,
   placeBlocks,
   removeBlock,
@@ -105,5 +106,26 @@ describe('pictures', () => {
     sheet = removeSheetImage({ ...sheet, places: { i1: { x: 0, y: 0, level: 1 } } }, 'i1')
     expect(sheet.images).toEqual([{ id: 'i2', caption: '' }])
     expect(sheet.places).toEqual({})
+  })
+})
+
+describe('isSheetEmpty', () => {
+  const paper = (text: string) => ({ id: 'c', title: 'Lieux', blocks: [{ id: 'b1', text: '' }, { id: 'b2', text }] })
+
+  it('is true without any content, even with papers and tags on the page', () => {
+    expect(isSheetEmpty({ summary: 'Résumé', papers: [] })).toBe(true)
+    expect(
+      isSheetEmpty({
+        summary: '',
+        papers: [...startingPapers(), paper(' \n')],
+        images: [],
+        places: { 'tag:t': { x: 0, y: 0, level: 1 } },
+      }),
+    ).toBe(true)
+  })
+
+  it('is false as soon as a text or a picture is there', () => {
+    expect(isSheetEmpty({ summary: '', papers: [paper('Bath')] })).toBe(false)
+    expect(isSheetEmpty({ summary: '', papers: [], images: [{ id: 'i', caption: '' }] })).toBe(false)
   })
 })

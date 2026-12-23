@@ -4,7 +4,8 @@ import type { HTMLAttributes } from 'react'
 import styled from 'styled-components'
 import type { Book } from '../domain/types'
 import { BookCover } from './BookCover'
-import { Button } from './Button'
+import { TextButton } from './Button'
+import { DayTag } from './DayTag'
 import { Icon } from './Icon'
 
 /** What a timeline row shows besides the book itself. */
@@ -57,19 +58,26 @@ export function DraggedTimelineRow({ book, place }: { book: Book; place?: number
 }
 
 // DraggedBook
-// Inputs: book, the book being dragged on the horizontal timeline.
+// Inputs: book, the book being dragged on the horizontal timeline; day, the
+// day it would start if dropped now, if any.
 // Output: its cover alone, following the pointer, so that the days under
-// it stay visible.
+// it stay visible, with the day aimed at just above.
 // Effects: none.
-export function DraggedBook({ book }: { book: Book }) {
-  return <BookCover url={book.coverUrl} title={book.title} size="thumb" />
+export function DraggedBook({ book, day }: { book: Book; day: string | undefined }) {
+  return (
+    <FloatingCover>
+      {day !== undefined && <DayTag day={day} />}
+      <BookCover url={book.coverUrl} title={book.title} size="thumb" />
+    </FloatingCover>
+  )
 }
 
 // TimelineRowContent
 // Inputs: the row options; handleRef and handleProps, given by dnd-kit to
 // turn the grip into the drag handle (absent on the dragged copy).
 // Output: the grip, the place number, the cover, the title (a button that
-// opens the book page), the authors and, in the timeline, « Commencer ».
+// opens the book page), the authors and, under them in « TBR »,
+// « Commencer ».
 // Effects: none besides calling the callbacks.
 function TimelineRowContent({
   book,
@@ -95,12 +103,12 @@ function TimelineRowContent({
           {book.title}
         </TitleButton>
         <Muted>{book.authors.join(', ') || 'Auteur inconnu'}</Muted>
+        {onStart && (
+          <StartButton type="button" aria-label={`Commencer ${book.title}`} onClick={() => onStart(book)}>
+            Commencer
+          </StartButton>
+        )}
       </Text>
-      {onStart && (
-        <Button type="button" onClick={() => onStart(book)}>
-          Commencer
-        </Button>
-      )}
     </Row>
   )
 }
@@ -118,10 +126,16 @@ const Floating = styled.div`
   cursor: grabbing;
 `
 
+const FloatingCover = styled.div`
+  position: relative;
+  width: fit-content;
+  cursor: grabbing;
+`
+
 const Row = styled.div`
   display: flex;
   align-items: center;
-  gap: ${({ theme }) => theme.spacing.md};
+  gap: ${({ theme }) => theme.spacing.sm};
   padding: ${({ theme }) => theme.spacing.sm};
 `
 
@@ -183,4 +197,10 @@ const Muted = styled.span`
   color: ${({ theme }) => theme.text.muted};
   text-overflow: ellipsis;
   white-space: nowrap;
+`
+
+const StartButton = styled(TextButton)`
+  align-self: flex-start;
+  margin-top: ${({ theme }) => theme.spacing.xs};
+  font-size: ${({ theme }) => theme.fontSizes.small};
 `

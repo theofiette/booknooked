@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createBook } from './book'
-import { bandMonths, bandSpan, monthLabel, placeOnRows, spanLabel, type BandSpan } from './readingBand'
+import { bandMonths, bandSpan, edgeScroll, monthLabel, placeOnRows, spanLabel, type BandSpan } from './readingBand'
 import { dayToNumber, numberToDay } from './readingDates'
 import type { Book } from './types'
 
@@ -75,5 +75,20 @@ describe('labels', () => {
     expect(label({ status: 'en_cours', startDate: '2026-12-02' })).toBe('Depuis le 2 déc.')
     expect(label({ status: 'en_cours' })).toBe('En cours')
     expect(label({ status: 'lu', endDate: '2026-05-04' })).toBe('4 mai')
+  })
+})
+
+describe('edgeScroll', () => {
+  it('is still away from the edges', () => {
+    expect(edgeScroll(500, 100, 900, 50)).toBe(0)
+    expect(edgeScroll(150, 100, 900, 50)).toBe(0)
+    expect(edgeScroll(850, 100, 900, 50)).toBe(0)
+  })
+
+  it('goes faster closer to an edge, up to full speed', () => {
+    expect(edgeScroll(125, 100, 900, 50)).toBe(-0.5)
+    expect(edgeScroll(875, 100, 900, 50)).toBe(0.5)
+    expect(edgeScroll(0, 100, 900, 50)).toBe(-1)
+    expect(edgeScroll(1200, 100, 900, 50)).toBe(1)
   })
 })

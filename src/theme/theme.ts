@@ -133,6 +133,7 @@ export const theme = {
     hover: fade(ink.main, 0.06),
     segmented: fade(ink.main, 0.06), // track of the status selector
     segment: '#ffffff', // its active option
+    bandCard: '#fbf9f4', // a book of the horizontal timeline: as light as the timeline, but opaque
     dropZone: fade(washed.sage, 0.3), // timeline list while a book is over it
     backdrop: fade(tartan.forest, 0.55), // behind a dialog
   },
@@ -151,6 +152,7 @@ export const theme = {
     soft: fade(ink.main, 0.22),
     strong: ink.main,
     today: ink.marginRed, // current day on the timeline
+    planned: ink.secondary, // dashed bar of a planned reading
   },
   rating: {
     full: ink.main,
@@ -163,7 +165,7 @@ export const theme = {
     mustard: washed.mustard,
     slate: washed.slate,
   },
-  // Strips of paper of the horizontal timeline, by book status.
+  // Bars of the horizontal timeline, by book status.
   bandTint: {
     voulu: 'transparent',
     a_lire: fade(cream.window, 0.6),
@@ -255,6 +257,7 @@ export const theme = {
     // Used as `filter`, so the shadow follows the torn and notched edges.
     paper: 'drop-shadow(0 1px 0 rgba(0, 0, 0, 0.06)) drop-shadow(0 4px 5px rgba(0, 0, 0, 0.12))',
     paperLifted: 'drop-shadow(0 2px 0 rgba(0, 0, 0, 0.06)) drop-shadow(0 12px 12px rgba(0, 0, 0, 0.22))',
+    peek: '0 1px 4px rgba(0, 0, 0, 0.3)', // sheet sliding out of a book
     tape: '0 1px 2px rgba(0, 0, 0, 0.1)',
   },
   fonts: {
@@ -280,6 +283,7 @@ export const theme = {
   lineHeights: {
     title: 1.1,
     body: 1.5,
+    band: 1.25, // three lines beside a cover on the horizontal timeline
     paper: '24px', // matches the lines of the ruled paper
   },
   letterSpacing: {
@@ -320,6 +324,7 @@ export const theme = {
   },
   transforms: {
     coverLifted: 'translateY(-8px) rotate(-1.5deg)',
+    peekOut: 'translateY(-50px)', // sheet sliding out of a book
     // The spine is upside down (its text reads upwards): down is up.
     spineLifted: 'translateY(8px)',
     stamp: 'rotate(-8deg)',
@@ -340,7 +345,7 @@ export const theme = {
     tabActiveWidth: '186px',
     tabSmallWidth: '144px',
     tabPadding: '14px 18px',
-    contentMaxWidth: '760px', // search, add-a-book form, timeline, settings
+    contentMaxWidth: '760px', // search, add-a-book form, settings
     sheetAsideWidth: '230px', // left column of the book page
     summaryLines: 8, // lines of the publisher's summary before it is cut
     ringsWidth: '26px',
@@ -354,6 +359,11 @@ export const theme = {
     bookGridColumnMin: '140px', // narrowest column of the book grid
     modalMaxWidth: '640px', // confirmations
     gridTitleLines: 2, // lines of a title in the book grid before it is cut
+    // Miniature of the reading sheet, sliding out of a book of the grid.
+    // Numbers are pixels, used in computations.
+    peekInset: 5, // narrower than the cover, on each side
+    peekHeight: 130, // the bottom stays behind the cover
+    peekMaxTilt: 2, // in degrees, to the left or to the right
     coverAspectRatio: '2 / 3', // every cover, real or fake
     controlHeight: '42px', // text fields and menus
     textAreaMinHeight: '120px',
@@ -368,12 +378,20 @@ export const theme = {
     // Horizontal timeline. Numbers are pixels, used in computations.
     bandDayWidth: 10,
     bandBookMinWidth: 210, // room for a cover and the start of a title
-    bandRowHeight: 74, // a book and the gap below it
-    bandBookHeight: '64px',
+    bandRowHeight: 88, // a book and the gap below it
+    bandBookHeight: '76px', // the cover and title, a gap, then the bar
+    bandCardHeight: '64px', // the cover and title alone
+    bandBarHeight: '9px', // bar as long as the reading
     bandMinRows: 3,
     bandHeaderHeight: '56px',
     bandTicks: [5, 10, 15, 20, 25], // days written under each month
     bandMarkWidth: '2px', // line of today and of the drop day
+    bandScrollSpeed: 900, // at the very edge, during a drag, in pixels per second
+    bandHandleSize: '20px', // area to grab at the end of a planned reading
+    bandGripWidth: '5px', // its visible part
+    bandGripHeight: '17px',
+    bandActionLeft: '48px', // « Commencer » and « Terminer », under the dates
+    bandActionBottom: '15px',
     // Bookcase of the home page. Numbers are pixels, used in computations.
     shelfHeight: shelf.height,
     shelfBoardHeight: shelf.board,
@@ -398,7 +416,7 @@ export const theme = {
     ruledLine: 24, // distance between two lines of the ruled paper, in pixels
     pieceMinWidth: 150, // narrowest paper or picture, in pixels
     cornerSize: '20px', // resize corner of a paper
-    dragScrollEdge: 60, // edge that scrolls the page during a drag, in pixels
+    dragScrollEdge: 60, // edge that scrolls the page or the timeline during a drag, in pixels
     frontLevel: 100000, // above every piece of the page
     newPieceWidth: 0.45, // new paper or picture, share of the page
     photoPadding: '10px 10px 6px',
