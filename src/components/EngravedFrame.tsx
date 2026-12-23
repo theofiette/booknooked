@@ -25,6 +25,7 @@ export function EngravedFrame({ of }: { of: FrameKind }) {
 
 const Frame = styled.div<{ $kind: FrameKind }>`
   position: absolute;
+  isolation: isolate; /* its inner line stays under the stickers */
   inset: ${({ $kind }) => frames[$kind].margin};
   display: grid;
   grid-template: ${({ $kind }) => `${frames[$kind].band} minmax(0, 1fr) ${frames[$kind].band} / ${frames[$kind].band} minmax(0, 1fr) ${frames[$kind].band}`};

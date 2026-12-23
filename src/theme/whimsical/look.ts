@@ -210,6 +210,7 @@ export const tags = {
     '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="26" viewBox="-11 0 32 26"><circle cx="15" cy="15" r="5" fill="#c9a974" stroke="#8a6c3c"/><circle cx="15" cy="15" r="2.5" fill="#f5ecd6"/><path d="M15 15C4 4-4 7-9 1M15 15C5 12-2 17-10 11" fill="none" stroke="#a88a58" stroke-width="1.6" stroke-linecap="round"/></svg>',
   )}")`,
   stringPlace: { top: '1px', left: '-11px', width: '32px', height: '26px' },
+  stringRoom: '11px', // so that the string never lies on the tag before
   tornEdge: '#fffdf8',
   tornInset: '3px 4px',
   tornPadding: '8px 18px',

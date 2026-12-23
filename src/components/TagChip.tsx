@@ -123,6 +123,7 @@ const handmadeStyles: Readonly<Record<TagShape, (color: string) => ReturnType<ty
   square: () => css`
     -webkit-mask: none;
     mask: none;
+    margin-left: ${handmade.stringRoom};
     padding: ${handmade.labelPadding};
     border-radius: ${handmade.labelRadius};
     outline: ${handmade.seam};

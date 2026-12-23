@@ -574,6 +574,16 @@ const Corner = styled.button`
   }
 `
 
+// Tags are close to each other: the one under the pointer comes to the
+// front, so that its « remove » button is never behind another tag.
+const stickerStyles = css`
+  touch-action: none;
+
+  &:hover {
+    z-index: ${({ theme }) => theme.layout.frontLevel} !important;
+  }
+`
+
 const Piece = styled.section<{
   $placed: boolean
   $right: boolean
@@ -610,7 +620,7 @@ const Piece = styled.section<{
         `
       : css`
           filter: ${$dragged ? theme.shadows.paperLifted : theme.shadows.paper};
-          ${$kind === 'sticker' ? 'touch-action: none;' : `transform: ${pickAt(theme.transforms.papers, $tilt)};`}
+          ${$kind === 'sticker' ? stickerStyles : `transform: ${pickAt(theme.transforms.papers, $tilt)};`}
         `}
 
   &:hover > ${Corner} {
