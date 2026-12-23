@@ -143,7 +143,12 @@ async function buildRoom(
   const grain = { value: 0 }
   const develop = new ShaderPass(
     new THREE.ShaderMaterial({
-      uniforms: { tDiffuse: { value: null }, toneMappingExposure: { value: finish.exposure }, t: grain },
+      uniforms: {
+        tDiffuse: { value: null },
+        toneMappingExposure: { value: finish.exposure },
+        shade: { value: finish.shade },
+        t: grain,
+      },
       toneMapped: false,
       vertexShader: finishVertex,
       fragmentShader: finishDrawing,

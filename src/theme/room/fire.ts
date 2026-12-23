@@ -51,9 +51,7 @@ export function createLamps(): { objects: THREE.Group; fire: THREE.PointLight } 
   }
   const fire = new THREE.PointLight(lamps.fire.color, lamps.fire.power, 9, 1.7)
   fire.position.set(places.fire.x - 0.1, 0.62, 1.1)
-  const night = new THREE.PointLight(lamps.night.color, lamps.night.power, 3.2, 1.6)
-  night.position.set(places.window.x + 0.05, 2.35, -0.15)
-  objects.add(fire, night)
+  objects.add(fire)
   return { objects, fire }
 }
 

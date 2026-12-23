@@ -31,6 +31,15 @@ export function yearShelves(books: readonly Book[], currentYear: number): YearSh
 }
 
 /**
+ * Reads the year of the home page from its address.
+ * In: the text of the address, or null when there is none. Out: the year,
+ * or undefined when the text is not a year of four digits. Effects: none.
+ */
+export function parseYear(text: string | null): number | undefined {
+  return text !== null && /^\d{4}$/.test(text) ? Number(text) : undefined
+}
+
+/**
  * Orders two read books: by end date, then by title.
  * In: two books. Out: a negative, zero or positive number. Effects: none.
  */
