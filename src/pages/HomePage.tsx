@@ -15,8 +15,8 @@ import { overlay } from '../theme/room/look'
 // from a book finds it again; absent = the current year.
 // Output: the home page (#/), the first one shown: a 3D reading room that
 // fills the window, its shelves holding the books finished during one
-// year. The arrows go through the years with books. A click on a book opens
-// its page.
+// year. The arrows go through the years with books; an arrow only shows
+// when there is a year on its side. A click on a book opens its page.
 // Effects: database (live reads); navigation (address updates, book page).
 export function HomePage() {
   const books = useBooks()
@@ -135,7 +135,9 @@ const YearButton = styled(IconButton)`
     color: inherit;
   }
 
+  /* No year on this side: hidden, but its room is kept so that the title
+     stays in the center. */
   &:disabled {
-    opacity: ${overlay.buttonOff};
+    visibility: hidden;
   }
 `
