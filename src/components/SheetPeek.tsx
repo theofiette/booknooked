@@ -53,7 +53,8 @@ function ignore(): void {}
 // PeekFrame
 // Inputs: children, the miniature. Output: its place behind the cover,
 // hidden until the card slides it out (see BookGrid). Lets the pointer
-// through. Effects: none.
+// through. No background: what is behind shows through the holes of the
+// binding. Effects: none.
 export const PeekFrame = styled.div`
   position: absolute;
   z-index: -1;
@@ -63,7 +64,6 @@ export const PeekFrame = styled.div`
   height: ${({ theme }) => theme.layout.peekHeight}px;
   overflow: hidden;
   border-radius: ${({ theme }) => theme.radii.spine};
-  background: ${({ theme }) => theme.paper.page};
   box-shadow: ${({ theme }) => theme.shadows.peek};
   visibility: hidden;
   pointer-events: none;

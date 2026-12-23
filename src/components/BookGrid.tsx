@@ -65,20 +65,25 @@ function BookCard({
   onSelect: (book: Book) => void
 }) {
   const item = useRef<HTMLLIElement>(null)
-  // Width the sheet has on the book's page, in pixels, measured when the
-  // card is reached; null while the sheet is put away: it is not drawn.
-  const [sheetWidth, setSheetWidth] = useState<number | null>(null)
+  // The sheet while it is out: the width it has on the book's page, in
+  // pixels, and its tilt, in degrees; null while it is put away: it is not
+  // drawn.
+  const [sheetOut, setSheetOut] = useState<{ width: number; tilt: number } | null>(null)
   const theme = useTheme()
   const rating = showRating ? effectiveRating(book) : undefined
   const hasSheet = !isSheetEmpty(book.sheet)
 
   // takeOut
   // In: nothing. Out: nothing. Effects: draws the sheet, as wide as on the
-  // book's page: this grid, less the left column and the gap beside it.
+  // book's page (this grid, less the left column and the gap beside it) and
+  // with a new random tilt. Does nothing if it is already out.
   function takeOut() {
     const page = item.current?.parentElement?.clientWidth
-    if (hasSheet && page !== undefined) {
-      setSheetWidth(page - Number.parseFloat(theme.layout.sheetAsideWidth) - Number.parseFloat(theme.spacing.xl))
+    if (hasSheet && page !== undefined && sheetOut === null) {
+      setSheetOut({
+        width: page - Number.parseFloat(theme.layout.sheetAsideWidth) - Number.parseFloat(theme.spacing.xl),
+        tilt: (Math.random() * 2 - 1) * theme.layout.peekMaxTilt,
+      })
     }
   }
 
@@ -87,14 +92,15 @@ function BookCard({
       {hasSheet && (
         <PeekFrame
           inert
+          style={{ rotate: `${sheetOut?.tilt ?? 0}deg` }}
           onTransitionEnd={(e) => {
             // Back behind the cover: no longer needed.
             if (e.target === e.currentTarget && getComputedStyle(e.currentTarget).visibility === 'hidden') {
-              setSheetWidth(null)
+              setSheetOut(null)
             }
           }}
         >
-          {sheetWidth !== null && <SheetPeek book={book} tags={tags} categories={categories} pageWidth={sheetWidth} />}
+          {sheetOut && <SheetPeek book={book} tags={tags} categories={categories} pageWidth={sheetOut.width} />}
         </PeekFrame>
       )}
       <Card type="button" onClick={() => onSelect(book)}>
