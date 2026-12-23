@@ -142,6 +142,7 @@ export const theme = {
     sage: washed.sage,
     mustard: washed.mustard,
     slate: washed.slate,
+    blue: pastel.blue,
   },
   // Bars of the horizontal timeline, by book status.
   bandTint: {
@@ -316,6 +317,7 @@ export const theme = {
     navWidth: '232px',
     navTop: '14px', // wool above the name of the app
     navBottom: '28px', // window below the last tab: more than its rounded corner
+    addTabGap: '32px', // wool between the main tabs and « + Ajouter »
     tabWidth: '170px',
     tabActiveWidth: '186px',
     tabHoverWidth: '178px',

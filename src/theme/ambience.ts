@@ -34,12 +34,12 @@ export const backdropLayers = [
  * goes from the farthest embers to the nearest. */
 export const embers = {
   color: '255, 206, 120', // red, green, blue
-  count: 90, // for a window of 1440 × 900
-  size: [0.7, 1.8],
+  count: 130, // for a window of 1440 × 900
+  size: [0.9, 2.1],
   rise: [14, 42],
   sway: 18, // widest move from side to side
-  opacity: [0.2, 0.5],
+  opacity: [0.4, 0.75],
   halo: 3, // size of the glow around an ember, 1 = none
-  twinkle: 0.5, // 0 = steady, 1 = goes out completely
+  twinkle: 0.35, // 0 = steady, 1 = goes out completely
   level: 1, // above the window and the tabs
 } as const

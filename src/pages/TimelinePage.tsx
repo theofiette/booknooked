@@ -22,7 +22,7 @@ import { useNavigate } from 'react-router'
 import styled from 'styled-components'
 import { bookPath } from '../app/routes'
 import { serifTitle } from '../theme/mixins'
-import { AddBookHeader } from '../components/AddBookHeader'
+import { PageTitle } from '../components/PageTitle'
 import { BAND_ID, bookOfBandId, everyFrame, ReadingBand, type BandDrop, type ReadingBandHandle } from '../components/ReadingBand'
 import { DraggedBook, DraggedTimelineRow, SortableTimelineRow } from '../components/TimelineBookRow'
 import { placeInTimeline, placeOnBand, updateBook } from '../db/books'
@@ -176,7 +176,7 @@ export function TimelinePage() {
   if (!books) {
     return (
       <Page>
-        <AddBookHeader title="Chronologie" />
+        <PageTitle>Chronologie</PageTitle>
         <Muted role="status">Chargement…</Muted>
       </Page>
     )
@@ -371,7 +371,7 @@ export function TimelinePage() {
 
   return (
     <Page>
-      <AddBookHeader title="Chronologie" />
+      <PageTitle>Chronologie</PageTitle>
       {saveFailed && <ErrorText role="alert">La modification a échoué. Réessayer.</ErrorText>}
       <DndContext
         sensors={sensors}

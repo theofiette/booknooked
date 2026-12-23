@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookPath, bottomNav, mainNav, paths } from './routes'
+import { addNav, bookPath, bottomNav, mainNav, paths } from './routes'
 
 describe('routes', () => {
   it('uses the addresses from the project file', () => {
@@ -22,13 +22,12 @@ describe('routes', () => {
     expect(bottomNav.map((item) => item.path)).toEqual(['/reglages'])
   })
 
-  it('leaves the add-a-book page out of the sidebar', () => {
-    // It opens from « Mes livres » and « Chronologie ».
-    expect([...mainNav, ...bottomNav].map((item) => item.path)).not.toContain(paths.addBook)
+  it('keeps the add-a-book page in a tab of its own', () => {
+    expect(addNav.map((item) => item.path)).toEqual([paths.addBook])
   })
 
   it('has a unique label for each sidebar link', () => {
-    const labels = [...mainNav, ...bottomNav].map((item) => item.label)
+    const labels = [...mainNav, ...addNav, ...bottomNav].map((item) => item.label)
     expect(new Set(labels).size).toBe(labels.length)
   })
 

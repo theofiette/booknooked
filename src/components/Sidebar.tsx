@@ -1,13 +1,14 @@
 import { NavLink } from 'react-router'
 import styled from 'styled-components'
-import { bottomNav, mainNav, paths, type NavItem, type TabTint } from '../app/routes'
+import { addNav, bottomNav, mainNav, paths, type NavItem, type TabTint } from '../app/routes'
 import { serifTitle } from '../theme/mixins'
 
 // Sidebar
 // Inputs: none (reads the route table).
 // Output: the always-visible navigation on the right: the name of the app
 // on the wool, then one folder tab per page, sticking out of the window,
-// with « Réglages » apart at the bottom. The tab of the current page looks
+// with « + Ajouter » a little below the others and « Réglages » apart at
+// the bottom. The tab of the current page looks
 // like an open folder: color of the window, longer, in bold.
 // Effects: navigation when a link is clicked.
 export function Sidebar() {
@@ -15,6 +16,9 @@ export function Sidebar() {
     <Nav aria-label="Navigation principale">
       <Brand to={paths.home}>BookNooked</Brand>
       <TabList items={mainNav} />
+      <AddTab>
+        <TabList items={addNav} />
+      </AddTab>
       <Spacer />
       <TabList items={bottomNav} small />
     </Nav>
@@ -72,6 +76,10 @@ const List = styled.ul`
   margin: 0;
   padding: 0;
   list-style: none;
+`
+
+const AddTab = styled.div`
+  margin-top: ${({ theme }) => theme.layout.addTabGap};
 `
 
 const Tab = styled(NavLink)<{ $tint: TabTint; $small: boolean }>`
