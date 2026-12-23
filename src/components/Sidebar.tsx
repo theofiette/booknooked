@@ -6,7 +6,7 @@ import { serifTitle } from '../theme/mixins'
 // Sidebar
 // Inputs: none (reads the route table).
 // Output: the always-visible navigation on the right: the name of the app
-// on the tartan, then one folder tab per page, sticking out of the window,
+// on the wool, then one folder tab per page, sticking out of the window,
 // with « Réglages » apart at the bottom. The tab of the current page looks
 // like an open folder: color of the window, longer, in bold.
 // Effects: navigation when a link is clicked.

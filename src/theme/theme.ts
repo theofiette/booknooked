@@ -5,7 +5,7 @@
 // Two levels:
 // - the primitives below: raw values, named by family. Never used outside
 //   this file;
-// - the exported theme: roles (surface.window, text.muted, paper.grid…).
+// - the exported theme: roles (surface.windowSolid, text.muted, paper.grid…).
 //   Components only know these names.
 
 import { drawFasteners } from './fasteners.ts'
@@ -58,19 +58,6 @@ function fade(hex: string, opacity: number): string {
   return `rgba(${channel(1)}, ${channel(3)}, ${channel(5)}, ${opacity})`
 }
 
-/**
- * Draws a wool tartan in pure CSS: crossed bands, thin cream lines and a
- * fine diagonal weave.
- * In: the main color and the color of the bands. Out: the value of a CSS
- * `background`. Effects: none.
- */
-function tartanBackground(base: string, band: string): string {
-  const stripes = (angle: string) =>
-    `repeating-linear-gradient(${angle}, ${fade(band, 0.45)} 0 14px, transparent 14px 46px, ${fade(tartan.cream, 0.18)} 46px 49px, transparent 49px 92px)`
-  const weave = 'repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.08) 0 2px, transparent 2px 4px)'
-  return `${stripes('90deg')}, ${stripes('0deg')}, ${weave}, ${base}`
-}
-
 const kraftPrint = 'repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.035) 0 2px, transparent 2px 5px)'
 
 /** Colors of the tags, also offered for the papers. */
@@ -87,15 +74,6 @@ const tagColors = {
 
 const penLine = 'rgba(90, 120, 140, 0.16)' // blue lines of the papers
 const penLineStrong = 'rgba(90, 120, 140, 0.25)'
-
-/** Every available tartan. To change the background of the app, change
- * `surface.plaid` below. */
-const tartans = {
-  forest: tartanBackground(tartan.forest, tartan.burgundy),
-  midnight: tartanBackground(tartan.midnight, tartan.burgundy),
-  rust: tartanBackground(tartan.rust, tartan.forest),
-  burgundy: tartanBackground(tartan.burgundy, tartan.midnight),
-} as const
 
 /**
  * Draws the torn bottom edge of a paper, as a CSS clip-path. The teeth keep
@@ -124,10 +102,8 @@ const shelf = { height: 212, board: 12 } as const
 
 export const theme = {
   surface: {
-    plaid: tartans.forest, // background of the whole app
-    app: tartan.forest, // plain color behind the plaid (installed app)
-    window: fade(cream.window, 0.94),
-    windowSolid: cream.window, // dialogs, dragged rows
+    app: tartan.forest, // plain color behind the wool (see theme/ambience.ts), also of the installed app
+    windowSolid: cream.window, // pages, dialogs, dragged rows
     windowEdge: 'rgba(255, 255, 255, 0.7)',
     control: 'rgba(255, 255, 255, 0.6)', // text fields and menus
     hover: fade(ink.main, 0.06),
@@ -143,7 +119,7 @@ export const theme = {
     muted: ink.secondary,
     error: ink.marginRed,
     success: '#4a5f3c',
-    onPlaid: cream.paper, // written directly on the tartan
+    onPlaid: cream.paper, // written directly on the wool
   },
   action: {
     background: ink.main,
@@ -311,9 +287,6 @@ export const theme = {
     spine: '2px',
     pill: '999px',
   },
-  blur: {
-    window: 'blur(18px)',
-  },
   opacity: {
     disabled: 0.5,
     dragSource: 0.4, // place left by a book being dragged
@@ -338,10 +311,10 @@ export const theme = {
   },
   layout: {
     appMinWidth: '1024px',
-    windowMargin: '44px', // plaid around the window
+    windowMargin: '44px', // wool around the window
     windowPadding: '40px 48px',
     navWidth: '232px',
-    navTop: '14px', // plaid above the name of the app
+    navTop: '14px', // wool above the name of the app
     navBottom: '28px', // window below the last tab: more than its rounded corner
     tabWidth: '170px',
     tabActiveWidth: '186px',

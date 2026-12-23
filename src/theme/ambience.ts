@@ -1,41 +1,45 @@
-// Ambience of the app: the fabric behind the window and the light on
-// it. One place for every page, home page included.
+// Ambience of the app: the fabric behind the window, the light on it and
+// the embers in the air. One place for every page, home page included: a
+// change here shows everywhere. Apart from theme.ts, because vite.config.ts
+// reads that one and cannot load pictures.
 
-import burgundy from './textures/tartan-bordeaux.webp'
-import herringbone from './textures/chevrons-foret.webp'
-import forest from './textures/tartan-foret.webp'
-import night from './textures/tartan-nuit.webp'
 import folds from './textures/plis.webp'
+import wool from './textures/chevrons-foret.webp'
 
-export type FabricName = 'forest' | 'night' | 'burgundy' | 'herringbone'
+/** Layers of the background, from front to back, as in CSS `background`.
+ * 'overlay' multiplies dark colors, so the wool stays deep under the light.
+ * Both pictures are woven by tools/weave.py. */
+export const backdropLayers = [
+  // Corners in the shade.
+  {
+    image: 'radial-gradient(ellipse 90% 90% at 65% 35%, transparent 45%, rgba(8, 8, 14, 0.45) 100%)',
+    size: '100% 100%',
+    blend: 'normal',
+  },
+  // Warm light of a lamp, at the top right.
+  {
+    image:
+      'radial-gradient(ellipse 60% 90% at 94% 10%, rgba(255, 206, 140, 0.55), rgba(255, 190, 120, 0.22) 50%, transparent 80%)',
+    size: '100% 100%',
+    blend: 'overlay',
+  },
+  // Soft folds of a blanket: middle grey leaves the wool as it is.
+  { image: `url(${folds})`, size: '100% 100%', blend: 'overlay' },
+  // Green wool with a herringbone. The picture is twice as large as shown,
+  // to stay sharp on a Mac's screen.
+  { image: `url(${wool})`, size: '400px', blend: 'normal' },
+] as const
 
-/** What surrounds the pages. */
-export interface Ambience {
-  fabric: FabricName | 'current' // 'current' = the tartan drawn in CSS
-  light: boolean // warm light at the top right, darker corners
-}
-
-/** Choice of the app: change it here, every page follows. */
-export const ambience: Ambience = { fabric: 'forest', light: true }
-
-/** Textures woven by tools/weave.py: picture and size on screen. They are
- * twice as large as shown, to stay sharp on a Mac's screen. */
-export const fabrics: Record<FabricName, { image: string; size: string }> = {
-  forest: { image: forest, size: '400px' },
-  night: { image: night, size: '400px' },
-  burgundy: { image: burgundy, size: '400px' },
-  herringbone: { image: herringbone, size: '400px' },
-}
-
-/** Grey picture of soft folds: middle grey leaves the fabric as it is. */
-export const foldsImage = folds
-
-/** Where the pattern starts: no cream line crosses the name of the app. */
-export const fabricPosition = 'right 67px top 0'
-
-/** Corners in the shade, then the warm light of a lamp at the top right.
- * The light is blended with the fabric: it brightens the wool's own color. */
-export const lightLayers = {
-  shade: 'radial-gradient(ellipse 90% 90% at 65% 35%, transparent 45%, rgba(8, 8, 14, 0.45) 100%)',
-  lamp: 'radial-gradient(ellipse 60% 90% at 94% 10%, rgba(255, 206, 140, 0.55), rgba(255, 190, 120, 0.22) 50%, transparent 80%)',
-}
+/** Golden embers. Sizes in pixels, speeds in pixels per second. Each pair
+ * goes from the farthest embers to the nearest. */
+export const embers = {
+  color: '255, 206, 120', // red, green, blue
+  count: 90, // for a window of 1440 × 900
+  size: [0.7, 1.8],
+  rise: [14, 42],
+  sway: 18, // widest move from side to side
+  opacity: [0.2, 0.5],
+  halo: 3, // size of the glow around an ember, 1 = none
+  twinkle: 0.5, // 0 = steady, 1 = goes out completely
+  level: 1, // above the window and the tabs
+} as const

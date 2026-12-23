@@ -1,11 +1,10 @@
 """Weaves the fabric textures of the background (src/theme/textures/).
 
-Each texture is computed thread by thread, like on a real loom: a list of
-colored threads (the sett) is used for the warp and for the weft, and the
-twill rule says which of the two is on top at each crossing. Hence the
-true tartan mixes of colors and the diagonal grain. Every texture tiles.
+The wool is computed thread by thread, like on a real loom: the twill rule
+says which of the warp and the weft is on top at each crossing. The texture
+tiles. Run it again only to change the fabric; it needs numpy and Pillow.
 
-Usage: python3 tools/weave.py <output folder>
+Usage: python3 tools/weave.py src/theme/textures
 """
 import sys
 import numpy as np
@@ -13,18 +12,7 @@ from PIL import Image
 
 P = 5  # texture pixels per thread (shown at half size: 2.5 px on screen)
 
-COLORS = {
-    'forest': '#2c3f2d', 'moss': '#3c5138', 'burgundy': '#74262a', 'cream': '#cfc09a',
-    'midnight': '#1d2a40', 'ink': '#121a28', 'pine': '#1c2a20', 'slate': '#3b4d69', 'rust': '#96602f',
-    'wine': '#571c22', 'night': '#22304a',
-}
-
-# Threads of half a pattern, then mirrored, as in a traditional tartan.
-SETTS = {
-    'tartan-foret': [('forest', 26), ('pine', 8), ('burgundy', 14), ('pine', 4), ('forest', 10), ('cream', 2), ('forest', 16)],
-    'tartan-nuit': [('midnight', 26), ('ink', 8), ('burgundy', 12), ('ink', 4), ('midnight', 12), ('cream', 2), ('midnight', 16)],
-    'tartan-bordeaux': [('wine', 26), ('burgundy', 10), ('forest', 14), ('pine', 4), ('burgundy', 8), ('cream', 2), ('wine', 16)],
-}
+COLORS = {'moss': '#3c5138', 'pine': '#1c2a20'}
 
 
 def rgb(name):
@@ -40,7 +28,7 @@ def smooth_noise(rng, h, w, sy, sx):
     return (n / n.std()).astype(np.float32)
 
 
-def weave(threads, seed, herringbone=0, weft=None):
+def weave(threads, seed, weft, herringbone):
     rng = np.random.default_rng(seed)
     n = len(threads)
     size = n * P
@@ -50,15 +38,13 @@ def weave(threads, seed, herringbone=0, weft=None):
     wy = y + smooth_noise(rng, size, size, 3, 22) * 0.55
     ix, iy = np.floor(wx / P).astype(int) % n, np.floor(wy / P).astype(int) % n
     u, v = (wx / P) % 1 - 0.5, (wy / P) % 1 - 0.5
-    # 2/2 twill. For a herringbone the diagonal turns back regularly.
-    step = ix
-    if herringbone:
-        k = ix % (2 * herringbone)
-        step = np.where(k < herringbone, k, 2 * herringbone - 1 - k)
+    # 2/2 twill, whose diagonal turns back regularly.
+    k = ix % (2 * herringbone)
+    step = np.where(k < herringbone, k, 2 * herringbone - 1 - k)
     phase = (step + iy) % 4
     warp_up = phase < 2
     palette = np.stack([rgb(t) for t in threads])
-    weft_palette = np.stack([rgb(t) for t in weft or threads])
+    weft_palette = np.stack([rgb(t) for t in weft])
     # Every thread has its own dye.
     dye_x, dye_y = 1 + rng.normal(0, 0.06, n), 1 + rng.normal(0, 0.06, n)
     color = np.where(warp_up[..., None], palette[ix] * dye_x[ix][..., None], weft_palette[iy] * dye_y[iy][..., None])
@@ -83,11 +69,6 @@ def weave(threads, seed, herringbone=0, weft=None):
     return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
 
 
-def sett(name):
-    half = [c for c, k in SETTS[name] for _ in range(k)]
-    return half + half[::-1]
-
-
 def folds(w, h):
     """Soft folds of a blanket: a grey picture stretched over the window."""
     rng = np.random.default_rng(4)
@@ -101,8 +82,6 @@ def folds(w, h):
 
 if __name__ == '__main__':
     out = sys.argv[1]
-    for i, name in enumerate(SETTS):
-        weave(sett(name), 10 + i).save(f'{out}/{name}.webp', quality=72, method=6)
     # Herringbone: a light warp and a dark weft, so that the zigzag shows.
     weave(['moss'] * 160, 30, herringbone=10, weft=['pine'] * 160).save(f'{out}/chevrons-foret.webp', quality=72, method=6)
     folds(480, 300).save(f'{out}/plis.webp', quality=80, method=6)
