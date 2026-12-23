@@ -41,6 +41,15 @@ export async function deleteImage(bookId: string, id: string): Promise<void> {
 }
 
 /**
+ * Reads one picture.
+ * In: its id. Out: the picture, or undefined if it does not exist.
+ * Effects: none (read only).
+ */
+export async function getImage(id: string): Promise<StoredImage | undefined> {
+  return db.images.get(id)
+}
+
+/**
  * Reads the pictures of a book.
  * In: the book id. Out: its pictures, in no particular order. Effects:
  * none (read only).

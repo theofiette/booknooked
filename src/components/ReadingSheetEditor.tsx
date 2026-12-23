@@ -11,6 +11,7 @@ import {
   removeCustomSection,
   removeQuote,
   restoreBuiltInSection,
+  SECTION_PAPERS,
   setImageCaption,
   updateCustomSection,
   updateQuote,
@@ -18,7 +19,7 @@ import {
 } from '../domain/readingSheet'
 import { setLook, stickerKey } from '../domain/sheetLayout'
 import { tagAppearance } from '../domain/tagAppearance'
-import type { Book, BuiltInSection, PaperKind, ReadingSheet, Tag, TagCategory } from '../domain/types'
+import type { Book, PaperKind, ReadingSheet, Tag, TagCategory } from '../domain/types'
 import { useImages } from '../hooks/useImages'
 import { preparePicture, UnreadablePictureError } from '../services/pictures'
 import { AutoSaveTextArea } from './AutoSaveTextArea'
@@ -35,12 +36,6 @@ import { NotebookPaper, PaperHeading } from './Notebook'
 import { PaperChoice } from './PaperChoice'
 import { SheetBoard, type BoardPiece } from './SheetBoard'
 import { TagChip } from './TagChip'
-
-/** Usual paper of each built-in section; the user's own ones are plain and pastel. */
-const SECTION_PAPERS: Readonly<Record<BuiltInSection, PaperKind>> = {
-  review: 'ruled',
-  quotes: 'kraft',
-}
 
 /** A confirmation waiting for the user's answer. */
 interface PendingConfirm {
