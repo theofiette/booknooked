@@ -13,7 +13,6 @@ export const overlay = {
   gap: '14px',
   button: 'rgba(20, 13, 9, 0.5)',
   buttonHover: 'rgba(20, 13, 9, 0.8)',
-  buttonOff: 0.35,
   buttonSize: '44px',
   iconSize: '20px',
   // Shade behind the title when the books come under it.
