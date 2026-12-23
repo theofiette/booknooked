@@ -28,7 +28,7 @@ import { capsLabel, serifTitle } from '../theme/mixins'
 
 // BookPage
 // Inputs: the book id, read from the address (#/livres/:id).
-// Output: the book page: « Retour aux livres »; in a column on the left,
+// Output: the book page: « Retour »; in a column on the left,
 // the cover, title and authors, status, reading dates (planned or real), then
 // half-star rating for a book read
 // (« lu ») only; the book's information (pages, language, publication
@@ -39,7 +39,8 @@ import { capsLabel, serifTitle } from '../theme/mixins'
 // and « Supprimer ce livre ». A message replaces the page when the book does not exist.
 // Effects: database (live read of the book, the library and the tags;
 // every change is saved at once); navigation to the list, as it was left,
-// from « Retour aux livres » and after a delete.
+// or to the add-a-book page when the book was opened from it, from
+// « Retour » and after a delete.
 export function BookPage() {
   const { id = '' } = useParams()
   const lookup = useBook(id)
@@ -55,7 +56,7 @@ export function BookPage() {
       <>
         <PageTitle>Livre introuvable</PageTitle>
         <p>
-          Ce livre n’est pas (ou plus) dans la bibliothèque. <Link {...back}>Retour aux livres</Link>
+          Ce livre n’est pas (ou plus) dans la bibliothèque. <Link {...back}>Retour</Link>
         </p>
       </>
     )
@@ -160,7 +161,7 @@ function BookDetails({
     <Page>
       <div>
         <BackLink {...back}>
-          <Icon name="back" /> Retour aux livres
+          <Icon name="back" /> Retour
         </BackLink>
       </div>
       {form ? (

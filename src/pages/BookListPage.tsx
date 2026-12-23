@@ -79,7 +79,7 @@ export function BookListPage() {
   // In: the book the user clicked. Out: nothing.
   // Effects: navigation. Notes the place of the list on its own history
   // entry (for the browser's « back »), then opens the book's page, with
-  // the same note (for « Retour aux livres »).
+  // the same note (for « Retour »).
   function openBook(book: Book) {
     const left: ListPlace = { scroll: pageRef.current?.closest('main')?.scrollTop ?? 0, tagsOpen }
     const query = serializeBookListState(state).toString()

@@ -1,5 +1,5 @@
-// What the book list hands over to a book's page, so that coming back
-// (browser's « back » or « Retour aux livres ») finds the list as it was.
+// What the book list, or the add-a-book page, hands over to a book's page,
+// so that coming back (browser's « back » or « Retour ») finds it as it was.
 // Kept in the router's `state`: data attached to one entry of the browser
 // history, invisible in the address. Pure functions, no React.
 
@@ -15,6 +15,11 @@ export interface ListPlace {
 export interface BookPageState {
   listSearch: string // query of the list's address, e.g. '?statut=lu'; may be ''
   place: ListPlace
+}
+
+/** State of a book's page opened from the add-a-book page. */
+export interface AddedBookPageState {
+  addSearch: string // query of that page's address, e.g. '?titre=dune'; may be ''
 }
 
 /**
@@ -38,12 +43,16 @@ export function parseListPlace(state: unknown): ListPlace | undefined {
 }
 
 /**
- * Computes where « Retour aux livres » leads.
- * In: the state of the book's page, of unknown origin. Out: the address
- * and the state of the list as it was left; the plain list when the book
- * was not opened from it. Effects: none.
+ * Computes where « Retour » leads.
+ * In: the state of the book's page, of unknown origin. Out: the address of
+ * the add-a-book page with its search, when the book was opened from it;
+ * else the address and the state of the list as it was left, or the plain
+ * list when the book was opened from elsewhere. Effects: none.
  */
 export function listReturn(state: unknown): { to: string; state?: ListPlace } {
+  if (isRecord(state) && typeof state.addSearch === 'string') {
+    return { to: paths.addBook + state.addSearch }
+  }
   if (!isRecord(state) || typeof state.listSearch !== 'string') {
     return { to: paths.books }
   }

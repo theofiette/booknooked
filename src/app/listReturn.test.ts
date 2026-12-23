@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { listReturn, parseListPlace, type BookPageState } from './listReturn'
+import { listReturn, parseListPlace, type AddedBookPageState, type BookPageState } from './listReturn'
 
 const place = { scroll: 700, tagsOpen: true }
 
@@ -20,6 +20,12 @@ describe('listReturn', () => {
   it('leads back to the list as it was left', () => {
     const state: BookPageState = { listSearch: '?statut=lu&tri=title', place }
     expect(listReturn(state)).toEqual({ to: '/livres?statut=lu&tri=title', state: place })
+  })
+
+  it('leads back to the search of the add-a-book page', () => {
+    const state: AddedBookPageState = { addSearch: '?titre=dune&statut=lu' }
+    expect(listReturn(state)).toEqual({ to: '/ajouter?titre=dune&statut=lu' })
+    expect(listReturn({ addSearch: '' })).toEqual({ to: '/ajouter' })
   })
 
   it('leads to the plain list when the book was opened from elsewhere', () => {

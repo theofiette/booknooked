@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import styled from 'styled-components'
+import type { AddedBookPageState } from '../app/listReturn'
 import { bookPath } from '../app/routes'
 import { BookForm } from '../components/BookForm'
 import { BookSearchForm } from '../components/BookSearchForm'
@@ -117,6 +118,10 @@ export function AddBookPage() {
     setParams(serializeAddBookState({ ...query, status }), { replace: true })
   }, [query, status, setParams])
 
+  // Handed to a book's page, so that its « Retour » finds this search.
+  const address = serializeAddBookState({ ...query, status }).toString()
+  const bookState: AddedBookPageState = { addSearch: address === '' ? '' : `?${address}` }
+
   // runSearch
   // In: the query typed by the user. Out: nothing.
   // Effects: network; shows the search as running, then its results.
@@ -223,7 +228,7 @@ export function AddBookPage() {
       return (
         <AddedStatus>
           {undoFailed.has(id) && <ErrorText role="alert">L’annulation a échoué. Réessayer.</ErrorText>}
-          <ExistingLink to={bookPath(addedId)}>
+          <ExistingLink to={bookPath(addedId)} state={bookState}>
             <Icon name="check" /> Ajouté
           </ExistingLink>
           <TextButton type="button" onClick={() => void undoAdd(result)}>
@@ -234,7 +239,11 @@ export function AddBookPage() {
     }
     const existing = books ? findDuplicate(result, books) : undefined
     if (existing) {
-      return <ExistingLink to={bookPath(existing.id)}>Déjà dans la bibliothèque</ExistingLink>
+      return (
+        <ExistingLink to={bookPath(existing.id)} state={bookState}>
+          Déjà dans la bibliothèque
+        </ExistingLink>
+      )
     }
     if (addFailed.has(id)) {
       return <ErrorText role="alert">L’ajout a échoué. Réessayer.</ErrorText>
@@ -250,7 +259,7 @@ export function AddBookPage() {
     setSaveFailed(false)
     try {
       const book = await addBook(bookFormToInput(values))
-      navigate(bookPath(book.id))
+      navigate(bookPath(book.id), { state: bookState })
     } catch (error) {
       // A duplicate is already shown by the live check; anything else is
       // reported to the user.
@@ -281,6 +290,7 @@ export function AddBookPage() {
           values={form}
           onChange={setForm}
           duplicate={duplicate}
+          duplicateLinkState={bookState}
           saving={saving || books === undefined}
           onSubmit={(values) => void save(values)}
         />
