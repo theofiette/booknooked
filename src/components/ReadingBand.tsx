@@ -1,7 +1,7 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core'
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type Ref } from 'react'
 import styled, { useTheme } from 'styled-components'
-import { bandMonths, bandSpan, edgeScroll, monthLabel, placeOnRows, spanLabel, type BandSpan, type PlacedSpan } from '../domain/readingBand'
+import { bandMonths, bandSpan, booksInTheWay, edgeScroll, monthLabel, placeOnRows, spanLabel, type BandSpan, type PlacedSpan } from '../domain/readingBand'
 import { dayToNumber, numberToDay } from '../domain/readingDates'
 import { STATUS_LABELS } from '../domain/status'
 import type { Book, BookStatus } from '../domain/types'
@@ -19,6 +19,12 @@ export interface ReadingBandHandle {
   /** In: a horizontal position in the browser window, in pixels.
    * Out: the day drawn there, 'YYYY-MM-DD'. Effects: none. */
   dayAt: (clientX: number) => string | undefined
+  /** In: a vertical position in the window. Out: the row drawn there, the
+   * closest one if it is outside. Effects: none. */
+  rowAt: (clientY: number) => number
+  /** In: a book's days and a row. Out: the ids of the books that must leave
+   * this row for it. Effects: none. */
+  inTheWay: (span: BandSpan, row: number) => string[]
   /** In: a horizontal position in the window and the seconds since the last
    * call. Out: true if the position is near an edge. Effects: scrolls the
    * timeline towards that edge. */
@@ -26,6 +32,13 @@ export interface ReadingBandHandle {
   /** In: nothing. Out: nothing. Effects: remembers the days shown, for the
    * next time the timeline appears. */
   keepPlace: () => void
+}
+
+/** Where a dragged book would land. */
+export interface BandDrop {
+  span: BandSpan
+  row: number
+  movesDates: boolean // false for a book already started: only its row changes
 }
 
 /** Left edge to show again when the timeline comes back, in days since
@@ -55,23 +68,23 @@ interface Resize {
 }
 
 // ReadingBand
-// Inputs: books, the whole library; today, the current day; dropDay, the
-// day under the book being dragged, if any; onOpen, called when the user
+// Inputs: books, the whole library; today, the current day; drop, where
+// the book being dragged would land, if it is over the timeline; onOpen, called when the user
 // clicks a book; onPlanEnd, called with a planned book and its new last
 // day, gives false if the save failed; onStatus, called by « Commencer »
 // and « Terminer » with the new status; ref, see ReadingBandHandle.
 // Output: the horizontal timeline (« frise »): the months side by side,
 // scrolled with the mouse or with the buttons above, a red line on today,
 // and each dated book from its first to its last day, on as many rows as
-// needed. A planned book can be dragged to other days, and the end of its
-// bar pulled to choose its last day (Échap to cancel).
+// needed. A book can be dragged to another row, which it then keeps; a
+// planned one, also to other days. The end of a planned book's bar is pulled to choose its last day (Échap to cancel).
 // Effects: scrolls itself when it appears, to today or to the place kept
 // before a book was opened, and registers itself
 // as a drop target with dnd-kit; the page saves the drops.
 export function ReadingBand({
   books,
   today,
-  dropDay,
+  drop,
   onOpen,
   onPlanEnd,
   onStatus,
@@ -79,7 +92,7 @@ export function ReadingBand({
 }: {
   books: readonly Book[]
   today: string
-  dropDay: string | undefined
+  drop: BandDrop | undefined
   onOpen: (book: Book) => void
   onPlanEnd: (book: Book, end: string) => Promise<boolean>
   onStatus: (book: Book, status: BookStatus) => void
@@ -89,16 +102,20 @@ export function ReadingBand({
   const dayWidth = theme.layout.bandDayWidth
   const scroller = useRef<HTMLDivElement | null>(null)
   const track = useRef<HTMLDivElement>(null)
+  const rowList = useRef<HTMLUListElement>(null)
   const { setNodeRef, isOver } = useDroppable({ id: BAND_ID })
   const [resize, setResize] = useState<Resize | null>(null)
   const [cutMonth, setCutMonth] = useState<number | null>(null)
 
   const spans = books.map((b) => bandSpan(b, today)).filter((s): s is BandSpan => s !== undefined)
   const months = bandMonths(spans, today)
-  const placed = placeOnRows(spans, Math.ceil(theme.layout.bandBookMinWidth / dayWidth))
+  const minDays = Math.ceil(theme.layout.bandBookMinWidth / dayWidth)
+  const placed = placeOnRows(spans, minDays)
   const firstDay = months[0]?.start ?? dayToNumber(today)
   const dayCount = months.reduce((sum, m) => sum + m.length, 0)
-  const rowCount = placed.reduce<number>((max, p) => Math.max(max, p.row + 1), theme.layout.bandMinRows)
+  const usedRows = placed.reduce((max, p) => Math.max(max, p.row + 1), 0)
+  // One more row during a drag, to put a book under all the others.
+  const rowCount = Math.max(theme.layout.bandMinRows, usedRows + (drop ? 1 : 0))
   const todayLeft = (dayToNumber(today) - firstDay) * dayWidth
   // The book whose end is dragged, with the end aimed at. It keeps its row,
   // so that nothing jumps under the pointer; dropped once the save shows.
@@ -117,6 +134,11 @@ export function ReadingBand({
       const index = Math.floor((clientX - track.current.getBoundingClientRect().left) / dayWidth)
       return numberToDay(firstDay + Math.max(0, Math.min(index, dayCount - 1)))
     },
+    rowAt(clientY) {
+      const top = rowList.current?.getBoundingClientRect().top ?? 0
+      return Math.max(0, Math.min(Math.floor((clientY - top) / theme.layout.bandRowHeight), rowCount - 1))
+    },
+    inTheWay: (span, row) => booksInTheWay(spans, span, row, minDays),
     scrollNear(clientX, seconds) {
       const element = scroller.current
       if (!element) {
@@ -299,8 +321,8 @@ export function ReadingBand({
             <MonthLine key={month.start} style={{ left: (month.start - firstDay) * dayWidth }} />
           ))}
           <Today style={{ left: todayLeft }} title="Aujourd’hui" />
-          {dropDay && <DropMark style={{ left: (dayToNumber(dropDay) - firstDay) * dayWidth }} />}
-          <Rows style={{ height: rowCount * theme.layout.bandRowHeight }}>
+          {drop?.movesDates && <DropMark style={{ left: (drop.span.start - firstDay) * dayWidth }} />}
+          <Rows ref={rowList} style={{ height: rowCount * theme.layout.bandRowHeight }}>
             {placed.map((span) => (
               <BandBook
                 key={span.book.id}
@@ -312,6 +334,16 @@ export function ReadingBand({
                 onPull={(e) => setResize({ book: span.book, grabX: e.clientX, end: numberToDay(span.end) })}
               />
             ))}
+            {drop && (
+              <Landing
+                aria-hidden="true"
+                style={{
+                  left: (drop.span.start - firstDay) * dayWidth,
+                  top: drop.row * theme.layout.bandRowHeight,
+                  width: Math.max(drop.span.end - drop.span.start + 1, minDays) * dayWidth,
+                }}
+              />
+            )}
           </Rows>
         </Track>
       </Scroller>
@@ -326,7 +358,8 @@ export function ReadingBand({
 // « Terminer » (book being read), shown under the mouse or with the
 // keyboard; onPull, called when the pointer takes the end of the bar.
 // Output: the cover, title and dates of the book on plain paper, and under
-// them a thin bar as long as the reading, in the color of its status. Only a planned book (« TBR ») can be dragged:
+// them a thin bar as long as the reading, in the color of its status. It can be
+// dragged to another row, but only a planned book (« TBR ») to other days:
 // moving a real date by accident would falsify the past. With the
 // keyboard, the dates are changed in the book page.
 // Effects: none besides calling the callbacks.
@@ -348,7 +381,7 @@ function BandBook({
   const theme = useTheme()
   const { book, start, end, row } = span
   const planned = book.status === 'a_lire'
-  const { setNodeRef, listeners, isDragging } = useDraggable({ id: bandBookId(book.id), disabled: !planned })
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: bandBookId(book.id), data: { bandOnly: !planned } })
   const { bandDayWidth, bandRowHeight } = theme.layout
   const next = NEXT_STEP[book.status]
   return (
@@ -364,7 +397,7 @@ function BandBook({
       <BookButton
         ref={setNodeRef}
         type="button"
-        $movable={planned}
+        $planned={planned}
         title={book.title}
         aria-label={`${book.title}, ${STATUS_LABELS[book.status]}, ${spanLabel(span)}`}
         onPointerDown={listeners?.onPointerDown as React.PointerEventHandler | undefined}
@@ -536,7 +569,7 @@ const Strip = styled.span<{ $status: Book['status'] }>`
 `
 
 // Its plain paper hides the month lines and the line of today behind the text.
-const BookButton = styled.button<{ $movable: boolean }>`
+const BookButton = styled.button<{ $planned: boolean }>`
   position: relative;
   display: flex;
   align-items: center;
@@ -551,8 +584,9 @@ const BookButton = styled.button<{ $movable: boolean }>`
   color: inherit;
   font: inherit;
   text-align: left;
-  cursor: ${({ $movable }) => ($movable ? 'grab' : 'pointer')};
-  touch-action: ${({ $movable }) => ($movable ? 'none' : 'auto')};
+  cursor: grab;
+  /* A book already started only moves up and down: a finger still scrolls sideways. */
+  touch-action: ${({ $planned }) => ($planned ? 'none' : 'pan-x')};
 `
 
 // With an action, the text goes to the top to leave a line for it.
@@ -619,4 +653,15 @@ const EndHandle = styled.span`
     background: ${({ theme }) => theme.line.planned};
     content: '';
   }
+`
+
+// Place where the dragged book would land.
+const Landing = styled.li`
+  position: absolute;
+  z-index: 1;
+  height: ${({ theme }) => theme.layout.bandBookHeight};
+  border: ${({ theme }) => theme.layout.dropZoneBorderWidth} dashed ${({ theme }) => theme.line.strong};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ theme }) => theme.surface.dropZone};
+  pointer-events: none;
 `

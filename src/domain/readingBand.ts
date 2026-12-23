@@ -74,19 +74,58 @@ export function bandMonths(spans: readonly BandSpan[], today: string): BandMonth
 /**
  * Gives each book a row, so that two books never overlap.
  * In: the spans, and the number of days the shortest one takes on screen
- * (room for its cover and title). Out: the spans from the earliest start,
- * each on the highest free row. Effects: none.
+ * (room for its cover and title). Out: the spans from the earliest start.
+ * A book keeps the row chosen by the user (bandRow); the others, and a
+ * book whose chosen row is already taken on those days, go to the highest
+ * free row. Effects: none.
  */
 export function placeOnRows(spans: readonly BandSpan[], minDays: number): PlacedSpan[] {
-  const freeFrom: number[] = [] // for each row, the first free day
-  return [...spans]
-    .sort((a, b) => a.start - b.start || a.end - b.end || a.book.title.localeCompare(b.book.title, 'fr'))
-    .map((span) => {
-      const found = freeFrom.findIndex((day) => day <= span.start)
-      const row = found >= 0 ? found : freeFrom.length
-      freeFrom[row] = Math.max(span.end + 1, span.start + minDays)
-      return { ...span, row }
-    })
+  const sorted = [...spans].sort(
+    (a, b) => a.start - b.start || a.end - b.end || a.book.title.localeCompare(b.book.title, 'fr'),
+  )
+  const rows: BandSpan[][] = [] // the spans already on each row
+  const isFree = (span: BandSpan, row: number) => !(rows[row] ?? []).some((s) => overlap(s, span, minDays))
+  const rowOf = new Map<BandSpan, number>()
+  const place = (span: BandSpan, row: number) => {
+    ;(rows[row] ??= []).push(span)
+    rowOf.set(span, row)
+  }
+  for (const span of sorted) {
+    const chosen = span.book.bandRow
+    if (chosen !== undefined && isFree(span, chosen)) {
+      place(span, chosen)
+    }
+  }
+  return sorted.map((span) => {
+    if (!rowOf.has(span)) {
+      let row = 0
+      while (!isFree(span, row)) {
+        row += 1
+      }
+      place(span, row)
+    }
+    return { ...span, row: rowOf.get(span) ?? 0 }
+  })
+}
+
+/**
+ * Finds the books that must leave a row to make room for another one.
+ * In: every span, the span to put there, its row, and the days the
+ * shortest book takes on screen. Out: the ids of the other books that chose
+ * this row and share days with it. Effects: none.
+ */
+export function booksInTheWay(spans: readonly BandSpan[], span: BandSpan, row: number, minDays: number): string[] {
+  return spans
+    .filter((s) => s.book.id !== span.book.id && s.book.bandRow === row && overlap(s, span, minDays))
+    .map((s) => s.book.id)
+}
+
+/** Tells whether two books would touch on the same row. In: their spans and
+ * the days the shortest one takes on screen. Out: true or false. Effects:
+ * none. */
+function overlap(a: BandSpan, b: BandSpan, minDays: number): boolean {
+  const after = (s: BandSpan) => Math.max(s.end + 1, s.start + minDays)
+  return a.start < after(b) && b.start < after(a)
 }
 
 /**

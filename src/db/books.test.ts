@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { addBlock, setBlockText } from '../domain/readingSheet'
-import { addBook, deleteBook, DuplicateBookError, editReadingSheet, getBook, listBooks, placeInTimeline, planReading, setBookTag, updateBook } from './books'
+import { addBook, deleteBook, DuplicateBookError, editReadingSheet, getBook, listBooks, placeInTimeline, placeOnBand, setBookTag, updateBook } from './books'
 import { dayOf } from '../domain/readingDates'
 import { db, openDatabase } from './database'
 
@@ -396,7 +396,7 @@ describe('reading dates', () => {
   it('takes a planned book out of its list and puts it back without its dates', async () => {
     const a = await addBook({ title: 'A', authors: [], status: 'a_lire' })
     await addBook({ title: 'B', authors: [], status: 'a_lire' })
-    expect(await planReading(a.id, '2027-01-05')).toMatchObject({ status: 'a_lire', startDate: '2027-01-05' })
+    expect(await placeOnBand(a.id, 0, [], '2027-01-05')).toMatchObject({ status: 'a_lire', startDate: '2027-01-05' })
     expect((await getBook(a.id))?.queuePosition).toBeUndefined()
     expect((await queue()).find(([title]) => title === 'B')).toEqual(['B', 0])
     const back = await placeInTimeline(a.id, 'queue', 0)
@@ -406,9 +406,9 @@ describe('reading dates', () => {
 
   it('plans a wanted book, moves its plan and sends it back to the wanted list', async () => {
     const { id } = await addBook({ title: 'A', authors: [] })
-    await planReading(id, '2027-01-05')
+    await placeOnBand(id, 0, [], '2027-01-05')
     await updateBook(id, { endDate: '2027-01-08' })
-    expect(await planReading(id, '2027-02-01')).toMatchObject({ startDate: '2027-02-01', endDate: '2027-02-04' })
+    expect(await placeOnBand(id, 0, [], '2027-02-01')).toMatchObject({ startDate: '2027-02-01', endDate: '2027-02-04' })
     const back = await placeInTimeline(id, 'wanted', 0)
     expect(back).toMatchObject({ status: 'voulu', wantedPosition: 0 })
     expect(back.endDate).toBeUndefined()
@@ -416,12 +416,43 @@ describe('reading dates', () => {
 
   it('puts a book back in the list when its planned start is erased', async () => {
     const { id } = await addBook({ title: 'A', authors: [], status: 'a_lire' })
-    await planReading(id, '2027-01-05')
+    await placeOnBand(id, 0, [], '2027-01-05')
     expect((await updateBook(id, { startDate: undefined })).queuePosition).toBe(0)
   })
 
   it('refuses to plan a book already started', async () => {
     const { id } = await addBook({ title: 'A', authors: [], status: 'en_cours' })
-    await expect(planReading(id, '2027-01-05')).rejects.toThrow('cannot be planned')
+    await expect(placeOnBand(id, 0, [], '2027-01-05')).rejects.toThrow('cannot be planned')
+  })
+})
+
+describe('placeOnBand', () => {
+  it('keeps the chosen row of a started book, without touching its dates', async () => {
+    const { id } = await addBook({ title: 'A', authors: [], status: 'en_cours' })
+    const before = await getBook(id)
+    const after = await placeOnBand(id, 2, [])
+    expect(after).toEqual({ ...before, bandRow: 2 })
+    expect(await getBook(id)).toEqual(after)
+  })
+
+  it('takes the choice away from the books in the way only', async () => {
+    const [a, b, c] = await Promise.all(['A', 'B', 'C'].map((title) => addBook({ title, authors: [], status: 'lu' })))
+    if (!a || !b || !c) {
+      throw new Error('books not added')
+    }
+    await placeOnBand(b.id, 1, [])
+    await placeOnBand(c.id, 1, [])
+    await placeOnBand(a.id, 1, [b.id])
+    expect((await getBook(a.id))?.bandRow).toBe(1)
+    expect((await getBook(b.id))?.bandRow).toBeUndefined()
+    expect((await getBook(c.id))?.bandRow).toBe(1)
+  })
+
+  it('forgets the row when the book leaves the timeline', async () => {
+    const { id } = await addBook({ title: 'A', authors: [] })
+    await placeOnBand(id, 3, [], '2027-01-05')
+    expect((await placeInTimeline(id, 'queue', 0)).bandRow).toBeUndefined()
+    await placeOnBand(id, 3, [], '2027-01-05')
+    expect((await updateBook(id, { status: 'voulu' })).bandRow).toBeUndefined()
   })
 })
