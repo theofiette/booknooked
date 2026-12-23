@@ -94,6 +94,8 @@ export interface StickerPlace {
   width: number // in pixels
   transform: string
   needs: string // media query: the sticker is hidden in a smaller window
+  maxWidth?: string // the sticker shrinks to fit a narrow window
+  maxHeight?: string // the same, in a low window
   top?: string
   right?: string
   bottom?: string
@@ -101,12 +103,12 @@ export interface StickerPlace {
 }
 
 const always = '(min-width: 0)'
-const wide = '(min-width: 1360px)' // stickers over the page itself
 
 /** On the wool, halfway between the « + » tab and « Réglages ». */
 const onWool = {
   top: 'calc((100% + 250px) / 2)',
-  needs: '(min-height: 760px) and (min-width: 1101px)', // no room beside the tabs of a narrow window
+  maxHeight: 'calc(100vh - 534px)', // smaller in a low window, clear of the tabs
+  needs: '(min-height: 590px) and (min-width: 1101px)', // no room beside the tabs of a narrow window
 } as const
 
 const moon: StickerPlace = {
@@ -129,15 +131,15 @@ export const pageStickers: Readonly<Partial<Record<AppPath, readonly StickerPlac
     { image: papillonBleu, width: 168, left: 'calc(100% + 36px)', transform: 'translateY(-50%) rotate(8deg)', ...onWool },
   ],
   '/ajouter': [
-    { image: digitale, width: 110, top: '-30px', right: '40px', transform: 'rotate(10deg)', needs: wide },
-    { image: rose, width: 150, bottom: '42px', left: '-30px', transform: 'rotate(-8deg)', needs: wide },
-    { image: papillonCorail, width: 104, bottom: '64px', right: '66px', transform: 'rotate(10deg)', needs: wide },
+    { image: digitale, width: 110, top: '-30px', right: '40px', transform: 'rotate(10deg)', needs: '(min-width: 1200px)' },
+    { image: rose, width: 150, bottom: '42px', left: '-30px', transform: 'rotate(-8deg)', needs: always },
+    { image: papillonCorail, width: 104, bottom: '64px', right: '66px', transform: 'rotate(10deg)', needs: always },
     { image: cle, width: 120, left: 'calc(100% + 60px)', transform: 'translateY(-50%) rotate(-12deg)', ...onWool },
   ],
   '/reglages': [
     moon,
     heather,
-    { image: licorne, width: 220, bottom: '46px', right: '66px', transform: 'none', needs: wide },
+    { image: licorne, width: 220, bottom: '46px', right: '66px', transform: 'none', maxWidth: 'calc(50vw - 500px)', needs: '(min-width: 1240px)' },
     { image: enveloppe, width: 140, left: 'calc(100% + 52px)', transform: 'translateY(-50%) rotate(6deg)', ...onWool },
   ],
 }
