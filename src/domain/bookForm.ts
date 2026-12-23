@@ -148,12 +148,12 @@ function optionalText(text: string): string | undefined {
 /**
  * Builds the input of addBook straight from book data, without the form:
  * a click on a search result saves the book as is.
- * In: the source (e.g. a search result). Out: the same input the form
- * would give unchanged: trimmed fields, lowercase language, status
- * « voulu ». Effects: none.
+ * In: the source (e.g. a search result) and the status of the new book
+ * (« voulu » by default). Out: the same input the form would give
+ * unchanged: trimmed fields, lowercase language. Effects: none.
  */
-export function bookInputFromSource(source: BookFormSource): NewBookInput {
-  return bookFormToInput(bookFormFromSource(source))
+export function bookInputFromSource(source: BookFormSource, status: BookStatus = DEFAULT_STATUS): NewBookInput {
+  return bookFormToInput({ ...bookFormFromSource(source), status })
 }
 
 /**

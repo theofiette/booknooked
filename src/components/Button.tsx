@@ -5,7 +5,12 @@ import styled, { css } from 'styled-components'
 // Inputs: the usual <button> props (children, onClick, type, disabled…).
 // Output: the app's main action button (filled accent color).
 // Effects: none besides calling the given handlers.
+// As tall as a text field, so that both line up side by side.
 const mainActionStyle = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: ${({ theme }) => theme.layout.controlHeight};
   padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
   border: none;
   border-radius: ${({ theme }) => theme.radii.control};

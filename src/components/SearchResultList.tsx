@@ -3,13 +3,15 @@ import styled from 'styled-components'
 import { publicationYear } from '../domain/book'
 import type { BookSearchResult } from '../services/googleBooks'
 import { BookCover } from './BookCover'
+import { Icon } from './Icon'
 
 // SearchResultList
 // Inputs: results, the books found; canSelect, tells whether a result can
 // still be clicked (not when it is already in the library or being
 // saved); renderStatus, the line shown under a result (e.g. « Ajouté »,
 // or nothing); onSelect, called with the book the user clicks.
-// Output: one row per book: cover, title, authors, year and status line.
+// Output: one row per book: cover, title, authors, year, then
+// « + Ajouter » if it can be clicked, and the status line.
 // Effects: none besides calling onSelect.
 export function SearchResultList({
   results,
@@ -26,9 +28,10 @@ export function SearchResultList({
     <List>
       {results.map((result) => {
         const status = renderStatus(result)
+        const selectable = canSelect(result)
         return (
           <Item key={result.googleBooksId}>
-            <Row type="button" disabled={!canSelect(result)} onClick={() => onSelect(result)}>
+            <Row type="button" disabled={!selectable} onClick={() => onSelect(result)}>
               <BookCover url={result.coverUrl} title={result.title} size="thumb" />
               <Text>
                 <Title>{result.title}</Title>
@@ -37,6 +40,11 @@ export function SearchResultList({
                   <Muted>{publicationYear(result.publishedDate)}</Muted>
                 )}
               </Text>
+              {selectable && (
+                <AddHint>
+                  <Icon name="add" /> Ajouter
+                </AddHint>
+              )}
             </Row>
             {status && <Status>{status}</Status>}
           </Item>
@@ -88,6 +96,7 @@ const Row = styled.button`
 
 const Text = styled.span`
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -102,7 +111,19 @@ const Muted = styled.span`
   font-size: ${({ theme }) => theme.fontSizes.small};
 `
 
+const AddHint = styled.span`
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.xs};
+  align-self: center;
+  font-size: ${({ theme }) => theme.fontSizes.small};
+  text-decoration: underline;
+`
+
+// Same inner margin as the row, so it lines up with « + Ajouter ».
 const Status = styled.span`
   flex-shrink: 0;
+  padding-right: ${({ theme }) => theme.spacing.sm};
   font-size: ${({ theme }) => theme.fontSizes.small};
 `

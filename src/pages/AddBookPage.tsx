@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import styled from 'styled-components'
 import { bookPath } from '../app/routes'
 import { BookForm } from '../components/BookForm'
 import { BookSearchForm } from '../components/BookSearchForm'
 import { TextButton } from '../components/Button'
+import { Field, Select } from '../components/Field'
 import { Icon } from '../components/Icon'
 import { PageTitle } from '../components/PageTitle'
 import { SearchResultList } from '../components/SearchResultList'
-import { addBook, DuplicateBookError } from '../db/books'
+import { addBook, deleteBook, DuplicateBookError } from '../db/books'
+import { parseAddBookState, serializeAddBookState } from '../domain/addBookState'
 import {
   bookFormToInput,
   bookInputFromSource,
@@ -17,9 +19,12 @@ import {
   type BookFormValues,
 } from '../domain/bookForm'
 import { findDuplicate } from '../domain/duplicates'
+import { isBookStatus, STATUS_LABELS } from '../domain/status'
+import { BOOK_STATUSES, type BookStatus } from '../domain/types'
 import { useBooks } from '../hooks/useBooks'
 import { useOnVisible } from '../hooks/useOnVisible'
 import {
+  isSearchable,
   loadMoreBooks,
   mergeResults,
   searchBooks,
@@ -42,52 +47,83 @@ type SearchState =
   | { kind: 'error' }
 
 // AddBookPage
-// Inputs: none.
+// Inputs: the last search and the chosen status, read from the address
+// (#/ajouter?titre=dune&statut=lu), so « back » restores them.
 // Output: the add-a-book page (#/ajouter). First a Google Books search
 // (title and/or author) with its results, 20 more each time the user
 // scrolls to the bottom (100 at most), and a "Saisie manuelle" link.
-// A click on a result saves that book at once (status « voulu ») and
-// marks it « Ajouté », so several books can be added in a row; manual
-// entry shows the empty book form. A book already in the library cannot
+// A click on a result saves that book at once, with the status chosen in
+// « Ajouter en » (« voulu » at first), and marks it « Ajouté », a link to
+// its page, with « Annuler » beside it, so several books can be added in
+// a row; manual entry shows the book form, with the typed title and
+// author. A book already in the library cannot
 // be added again.
 // Effects: network (Google Books search); database (reads every book to
-// detect duplicates, adds books); navigation to the new book's page after
-// a manual entry.
+// detect duplicates, adds books, deletes one on « Annuler »); navigation
+// (address updates, new book's page after a manual entry).
 export function AddBookPage() {
   const navigate = useNavigate()
   const books = useBooks()
-  const [query, setQuery] = useState<BookSearchQuery>({ title: '', author: '' })
-  const [search, setSearch] = useState<SearchState>({ kind: 'idle' })
+  const [params, setParams] = useSearchParams()
+  // The address is only a copy of the state, read once when the page opens.
+  const [initial] = useState(() => parseAddBookState(params))
+  const [query, setQuery] = useState<BookSearchQuery>({ title: initial.title, author: initial.author })
+  const [typed, setTyped] = useState<BookSearchQuery>(query) // not searched yet
+  const [status, setStatus] = useState<BookStatus>(initial.status)
+  const statusId = useId()
+  const [search, setSearch] = useState<SearchState>({ kind: isSearchable(query) ? 'loading' : 'idle' })
   const [form, setForm] = useState<BookFormValues | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
   const pending = useRef<AbortController | null>(null)
-  // Search results added during this visit, and those being saved or
-  // whose save failed, by Google Books id.
-  const [added, setAdded] = useState<ReadonlySet<string>>(new Set())
+  // Search results added during this visit, with the id of the new book,
+  // and those being saved or whose save failed, by Google Books id.
+  const [added, setAdded] = useState<ReadonlyMap<string, string>>(new Map())
   const [adding, setAdding] = useState<ReadonlySet<string>>(new Set())
   const [addFailed, setAddFailed] = useState<ReadonlySet<string>>(new Set())
+  const [undoFailed, setUndoFailed] = useState<ReadonlySet<string>>(new Set())
 
-  // Cancels a running search when the page closes.
-  useEffect(() => () => pending.current?.abort(), [])
-
-  // runSearch
-  // In: the query typed by the user. Out: nothing.
-  // Effects: network; cancels the previous search; updates the results.
-  async function runSearch(nextQuery: BookSearchQuery) {
+  // loadFirstPage
+  // In: a searchable query. Out: nothing.
+  // Effects: network; cancels the previous search; updates the results
+  // when the answer arrives.
+  function loadFirstPage(nextQuery: BookSearchQuery) {
     pending.current?.abort()
     const controller = new AbortController()
     pending.current = controller
+    searchBooks(nextQuery, { signal: controller.signal }).then(
+      (page) =>
+        setSearch({ kind: 'done', results: page.results, lastPage: page, loadingMore: false, moreFailed: false }),
+      () => {
+        if (!controller.signal.aborted) {
+          setSearch({ kind: 'error' })
+        }
+      },
+    )
+  }
+
+  // Runs the search found in the address when the page opens, and cancels
+  // a running search when it closes.
+  useEffect(() => {
+    if (isSearchable(initial)) {
+      loadFirstPage({ title: initial.title, author: initial.author })
+    }
+    return () => pending.current?.abort()
+  }, [initial])
+
+  // Copies the search and the status into the address, replacing the
+  // current history entry instead of adding one per search.
+  useEffect(() => {
+    setParams(serializeAddBookState({ ...query, status }), { replace: true })
+  }, [query, status, setParams])
+
+  // runSearch
+  // In: the query typed by the user. Out: nothing.
+  // Effects: network; shows the search as running, then its results.
+  function runSearch(nextQuery: BookSearchQuery) {
     setQuery(nextQuery)
     setSearch({ kind: 'loading' })
-    try {
-      const page = await searchBooks(nextQuery, { signal: controller.signal })
-      setSearch({ kind: 'done', results: page.results, lastPage: page, loadingMore: false, moreFailed: false })
-    } catch {
-      if (!controller.signal.aborted) {
-        setSearch({ kind: 'error' })
-      }
-    }
+    loadFirstPage(nextQuery)
   }
 
   // loadMore
@@ -133,15 +169,15 @@ export function AddBookPage() {
 
   // addResult
   // In: the search result the user clicked. Out: nothing.
-  // Effects: database (adds the book as is, status « voulu »); the result
+  // Effects: database (adds the book as is, with the chosen status); the result
   // then shows « Ajouté » and the user stays on the search.
   async function addResult(result: BookSearchResult) {
     const id = result.googleBooksId
     setAdding((s) => new Set(s).add(id))
     setAddFailed((s) => without(s, id))
     try {
-      await addBook(bookInputFromSource(result))
-      setAdded((s) => new Set(s).add(id))
+      const book = await addBook(bookInputFromSource(result, status))
+      setAdded((m) => new Map(m).set(id, book.id))
     } catch (error) {
       // A duplicate shows as « Déjà dans la bibliothèque » by itself.
       if (!(error instanceof DuplicateBookError)) {
@@ -153,20 +189,47 @@ export function AddBookPage() {
     }
   }
 
+  // undoAdd
+  // In: a search result added during this visit. Out: nothing.
+  // Effects: database (deletes the book, without confirmation: it was just
+  // added, nothing is written in it yet); the result can be added again.
+  async function undoAdd(result: BookSearchResult) {
+    const id = result.googleBooksId
+    const bookId = added.get(id)
+    if (bookId === undefined) {
+      return
+    }
+    setUndoFailed((s) => without(s, id))
+    try {
+      await deleteBook(bookId)
+      setAdded((m) => new Map([...m].filter(([key]) => key !== id)))
+    } catch (error) {
+      console.error('Could not remove the book', error)
+      setUndoFailed((s) => new Set(s).add(id))
+    }
+  }
+
   // resultStatus
   // In: a search result. Out: the line shown next to it: « Ajout… »,
-  // « Ajouté », a link to the book already in the library, an error, or
-  // nothing. Effects: none.
+  // « Ajouté » (a link to the new book) with « Annuler », a link to the
+  // book already in the library, an error, or nothing. Effects: none.
   function resultStatus(result: BookSearchResult) {
     const id = result.googleBooksId
     if (adding.has(id)) {
       return 'Ajout…'
     }
-    if (added.has(id)) {
+    const addedId = added.get(id)
+    if (addedId !== undefined) {
       return (
-        <>
-          <Icon name="check" /> Ajouté
-        </>
+        <AddedStatus>
+          {undoFailed.has(id) && <ErrorText role="alert">L’annulation a échoué. Réessayer.</ErrorText>}
+          <ExistingLink to={bookPath(addedId)}>
+            <Icon name="check" /> Ajouté
+          </ExistingLink>
+          <TextButton type="button" onClick={() => void undoAdd(result)}>
+            Annuler
+          </TextButton>
+        </AddedStatus>
       )
     }
     const existing = books ? findDuplicate(result, books) : undefined
@@ -227,20 +290,27 @@ export function AddBookPage() {
   }
 
   const manualEntry = (
-    <TextButton type="button" onClick={() => openForm(emptyBookForm())}>
+    <TextButton
+      type="button"
+      onClick={() => openForm({ ...emptyBookForm(), title: typed.title.trim(), authors: typed.author.trim() })}
+    >
       Saisie manuelle
     </TextButton>
   )
+
+  // Without results, the message below offers manual entry itself.
+  const nothingFound = search.kind === 'error' || (search.kind === 'done' && search.results.length === 0)
 
   return (
     <Page>
       <PageTitle>Ajouter un livre</PageTitle>
       <BookSearchForm
-        initialQuery={query}
+        query={typed}
+        onChange={setTyped}
         searching={search.kind === 'loading'}
-        onSearch={(q) => void runSearch(q)}
+        onSearch={runSearch}
       />
-      <Message>Livre introuvable ? {manualEntry}</Message>
+      {!nothingFound && <Message>Livre introuvable ? {manualEntry}</Message>}
 
       {search.kind === 'loading' && <Message role="status">Recherche en cours…</Message>}
       {search.kind === 'error' && (
@@ -259,6 +329,25 @@ export function AddBookPage() {
           {search.lastPage.mode === 'relaxed' && (
             <Message role="status">Aucun résultat exact : voici les livres les plus proches.</Message>
           )}
+          <StatusChoice>
+            <Field label="Ajouter en" htmlFor={statusId}>
+              <Select
+                id={statusId}
+                value={status}
+                onChange={(e) => {
+                  if (isBookStatus(e.target.value)) {
+                    setStatus(e.target.value)
+                  }
+                }}
+              >
+                {BOOK_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {STATUS_LABELS[s]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </StatusChoice>
           <SearchResultList
             results={search.results}
             canSelect={(result) =>
@@ -305,7 +394,21 @@ const Message = styled.p`
   color: ${({ theme }) => theme.text.muted};
 `
 
+// As wide as its content, not as the page.
+const StatusChoice = styled.div`
+  align-self: flex-start;
+`
+
+const AddedStatus = styled.span`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.md};
+`
+
 const ExistingLink = styled(Link)`
+  display: inline-flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.xs};
   color: ${({ theme }) => theme.text.main};
 `
 

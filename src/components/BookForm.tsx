@@ -23,7 +23,8 @@ import { Field, Input, Select, TextArea } from './Field'
 // Output: every field of the book (prefilled or empty), the starting
 // status when adding, and "Enregistrer". When a duplicate exists, the
 // button is disabled and a message links to the existing book. Errors
-// appear after the first save attempt.
+// appear after the first save attempt. When adding, the cursor starts in
+// the title.
 // Effects: navigation when the "existing book" link is clicked.
 export function BookForm({
   values,
@@ -85,7 +86,12 @@ export function BookForm({
         <BookCover url={values.coverUrl.trim() || undefined} title={values.title} size="preview" />
         <Fields>
           <Field label="Titre" htmlFor={ids.title} error={errors.title}>
-            <Input id={ids.title} value={values.title} onChange={(e) => update('title', e.target.value)} />
+            <Input
+              id={ids.title}
+              value={values.title}
+              onChange={(e) => update('title', e.target.value)}
+              autoFocus={mode === 'add'}
+            />
           </Field>
           <Field label="Auteurs (séparés par des virgules)" htmlFor={ids.authors}>
             <Input
