@@ -1,12 +1,13 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core'
-import { useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type Ref } from 'react'
 import styled, { useTheme } from 'styled-components'
-import { bandMonths, bandSpan, dayLabel, monthLabel, placeOnRows, spanLabel, type BandSpan, type PlacedSpan } from '../domain/readingBand'
+import { bandMonths, bandSpan, edgeScroll, monthLabel, placeOnRows, spanLabel, type BandSpan, type PlacedSpan } from '../domain/readingBand'
 import { dayToNumber, numberToDay } from '../domain/readingDates'
 import { STATUS_LABELS } from '../domain/status'
-import type { Book } from '../domain/types'
+import type { Book, BookStatus } from '../domain/types'
 import { BookCover } from './BookCover'
 import { TextButton } from './Button'
+import { DayTag } from './DayTag'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
 
@@ -18,29 +19,70 @@ export interface ReadingBandHandle {
   /** In: a horizontal position in the browser window, in pixels.
    * Out: the day drawn there, 'YYYY-MM-DD'. Effects: none. */
   dayAt: (clientX: number) => string | undefined
+  /** In: a horizontal position in the window and the seconds since the last
+   * call. Out: true if the position is near an edge. Effects: scrolls the
+   * timeline towards that edge. */
+  scrollNear: (clientX: number, seconds: number) => boolean
+  /** In: nothing. Out: nothing. Effects: remembers the days shown, for the
+   * next time the timeline appears. */
+  keepPlace: () => void
+}
+
+/** Left edge to show again when the timeline comes back, in days since
+ * 1970; null = show today. Lives as long as the window. */
+let keptPlace: number | null = null
+
+/** Gives the kept place, only once. In: nothing. Out: the left edge to
+ * show, or null. Effects: forgets it. */
+function takeKeptPlace(): number | null {
+  const place = keptPlace
+  keptPlace = null
+  return place
+}
+
+/** Keeps the place. In: the left edge, in days. Out: nothing. Effects:
+ * replaces the kept place. */
+function setKeptPlace(day: number): void {
+  keptPlace = day
+}
+
+/** End of a planned reading being dragged, or being saved. */
+interface Resize {
+  book: Book
+  grabX: number // where the pointer took the handle
+  end: string // last day aimed at
+  saving?: readonly Book[] // after the drop: the books before the save
 }
 
 // ReadingBand
 // Inputs: books, the whole library; today, the current day; dropDay, the
 // day under the book being dragged, if any; onOpen, called when the user
-// clicks a book; ref, gives the page the day at a position (dayAt).
+// clicks a book; onPlanEnd, called with a planned book and its new last
+// day, gives false if the save failed; onStatus, called by « Commencer »
+// and « Terminer » with the new status; ref, see ReadingBandHandle.
 // Output: the horizontal timeline (« frise »): the months side by side,
 // scrolled with the mouse or with the buttons above, a red line on today,
 // and each dated book from its first to its last day, on as many rows as
-// needed. A planned book can be dragged to other days.
-// Effects: scrolls itself to today when it appears, and registers itself
+// needed. A planned book can be dragged to other days, and the end of its
+// bar pulled to choose its last day (Échap to cancel).
+// Effects: scrolls itself when it appears, to today or to the place kept
+// before a book was opened, and registers itself
 // as a drop target with dnd-kit; the page saves the drops.
 export function ReadingBand({
   books,
   today,
   dropDay,
   onOpen,
+  onPlanEnd,
+  onStatus,
   ref,
 }: {
   books: readonly Book[]
   today: string
   dropDay: string | undefined
   onOpen: (book: Book) => void
+  onPlanEnd: (book: Book, end: string) => Promise<boolean>
+  onStatus: (book: Book, status: BookStatus) => void
   ref?: Ref<ReadingBandHandle>
 }) {
   const theme = useTheme()
@@ -48,6 +90,8 @@ export function ReadingBand({
   const scroller = useRef<HTMLDivElement | null>(null)
   const track = useRef<HTMLDivElement>(null)
   const { setNodeRef, isOver } = useDroppable({ id: BAND_ID })
+  const [resize, setResize] = useState<Resize | null>(null)
+  const [cutMonth, setCutMonth] = useState<number | null>(null)
 
   const spans = books.map((b) => bandSpan(b, today)).filter((s): s is BandSpan => s !== undefined)
   const months = bandMonths(spans, today)
@@ -56,10 +100,16 @@ export function ReadingBand({
   const dayCount = months.reduce((sum, m) => sum + m.length, 0)
   const rowCount = placed.reduce<number>((max, p) => Math.max(max, p.row + 1), theme.layout.bandMinRows)
   const todayLeft = (dayToNumber(today) - firstDay) * dayWidth
+  // The book whose end is dragged, with the end aimed at. It keeps its row,
+  // so that nothing jumps under the pointer; dropped once the save shows.
+  const aimed =
+    resize && (resize.saving === undefined || resize.saving === books)
+      ? bandSpan({ ...resize.book, endDate: resize.end }, today)
+      : undefined
 
   // Tells the page which day is drawn at a position: the track moves with
   // the scroll, so its own place on screen is enough.
-  useImperativeHandle(ref, () => ({
+  const handle: ReadingBandHandle = {
     dayAt(clientX) {
       if (!track.current) {
         return undefined
@@ -67,9 +117,93 @@ export function ReadingBand({
       const index = Math.floor((clientX - track.current.getBoundingClientRect().left) / dayWidth)
       return numberToDay(firstDay + Math.max(0, Math.min(index, dayCount - 1)))
     },
-  }))
+    scrollNear(clientX, seconds) {
+      const element = scroller.current
+      if (!element) {
+        return false
+      }
+      const { left, right } = element.getBoundingClientRect()
+      const speed = edgeScroll(clientX, left, right, theme.layout.dragScrollEdge)
+      element.scrollLeft += speed * theme.layout.bandScrollSpeed * seconds
+      return speed !== 0
+    },
+    keepPlace() {
+      setKeptPlace(firstDay + (scroller.current?.scrollLeft ?? 0) / dayWidth)
+    },
+  }
+  useImperativeHandle(ref, () => handle)
 
-  // When the timeline appears, shows today. Later, if an older book adds
+  // The end of a bar follows the pointer, also while the timeline scrolls
+  // under a pointer held at its edge. The latest functions are read through
+  // a ref: listeners stay the same during the whole gesture.
+  const latest = useRef({ handle, resize, books, onPlanEnd })
+  useLayoutEffect(() => {
+    latest.current = { handle, resize, books, onPlanEnd }
+  })
+  const pulling = resize !== null && resize.saving === undefined
+  useEffect(() => {
+    if (!pulling) {
+      return
+    }
+    let x: number | null = null // unknown until the pointer moves
+    let grabbedDay: number | null = null
+    const aim = () => {
+      const { resize: current, handle: band } = latest.current
+      if (!current || x === null) {
+        return
+      }
+      const first = dayToNumber(current.book.startDate ?? today)
+      if (grabbedDay === null) {
+        grabbedDay = dayToNumber(band.dayAt(current.grabX) ?? today)
+      }
+      const moved = dayToNumber(band.dayAt(x) ?? today) - grabbedDay
+      const end = numberToDay(Math.max(first, dayToNumber(current.book.endDate ?? numberToDay(first)) + moved))
+      if (end !== current.end) {
+        setResize({ ...current, end })
+      }
+    }
+    const follow = (e: PointerEvent) => {
+      x = e.clientX
+      aim()
+    }
+    const drop = () => {
+      const { resize: current, books: before, onPlanEnd: save } = latest.current
+      if (!current || current.end === (current.book.endDate ?? current.book.startDate)) {
+        setResize(null)
+        return
+      }
+      setResize({ ...current, saving: before })
+      void save(current.book, current.end).then((saved) => {
+        if (!saved) {
+          setResize(null)
+        }
+      })
+    }
+    const cancel = () => setResize(null)
+    const cancelWithKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        cancel()
+      }
+    }
+    const stop = everyFrame((seconds) => {
+      if (x !== null && latest.current.handle.scrollNear(x, seconds)) {
+        aim()
+      }
+    })
+    window.addEventListener('pointermove', follow)
+    window.addEventListener('pointerup', drop)
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('keydown', cancelWithKey)
+    return () => {
+      stop()
+      window.removeEventListener('pointermove', follow)
+      window.removeEventListener('pointerup', drop)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('keydown', cancelWithKey)
+    }
+  }, [pulling, today])
+
+  // When the timeline appears, shows the kept place, or today. Later, if an older book adds
   // months on the left, shifts the scroll so that nothing seems to move.
   const shownFirstDay = useRef<number | null>(null)
   useLayoutEffect(() => {
@@ -78,12 +212,31 @@ export function ReadingBand({
       return
     }
     if (shownFirstDay.current === null) {
-      element.scrollLeft = todayLeft - element.clientWidth / 3
+      const kept = takeKeptPlace()
+      element.scrollLeft = kept === null ? todayLeft - element.clientWidth / 3 : (kept - firstDay) * dayWidth
     } else {
       element.scrollLeft += (shownFirstDay.current - firstDay) * dayWidth
     }
     shownFirstDay.current = firstDay
   }, [firstDay, todayLeft, dayWidth])
+
+  // hideCutMonth
+  // In: nothing. Out: nothing. Effects: hides the name of the month at the
+  // left edge once too few of its days are left to show it whole.
+  function hideCutMonth() {
+    const element = scroller.current
+    const names = track.current?.querySelectorAll<HTMLElement>('[data-month]')
+    if (!element || !names) {
+      return
+    }
+    const index = months.findIndex((m) => (m.start + m.length - firstDay) * dayWidth > element.scrollLeft)
+    const month = months[index]
+    const name = names[index]
+    if (month && name) {
+      const room = (month.start + month.length - firstDay) * dayWidth - element.scrollLeft
+      setCutMonth(room < name.offsetWidth ? month.start : null)
+    }
+  }
 
   // scrollTo
   // In: the wanted horizontal scroll. Out: nothing. Effects: scrolls the
@@ -125,12 +278,15 @@ export function ReadingBand({
           setNodeRef(element)
         }}
         $over={isOver}
+        onScroll={hideCutMonth}
       >
         <Track ref={track} style={{ width: dayCount * dayWidth }}>
           <Months>
             {months.map((month) => (
               <Month key={month.start} style={{ width: month.length * dayWidth }}>
-                <MonthName>{monthLabel(month.start)}</MonthName>
+                <MonthName data-month $hidden={cutMonth === month.start}>
+                  {monthLabel(month.start)}
+                </MonthName>
                 {theme.layout.bandTicks.map((day) => (
                   <Tick key={day} aria-hidden="true" style={{ left: (day - 1) * dayWidth }}>
                     {day}
@@ -143,12 +299,18 @@ export function ReadingBand({
             <MonthLine key={month.start} style={{ left: (month.start - firstDay) * dayWidth }} />
           ))}
           <Today style={{ left: todayLeft }} title="Aujourd’hui" />
-          {dropDay && (
-            <DropMark style={{ left: (dayToNumber(dropDay) - firstDay) * dayWidth }}>{dayLabel(dayToNumber(dropDay))}</DropMark>
-          )}
+          {dropDay && <DropMark style={{ left: (dayToNumber(dropDay) - firstDay) * dayWidth }} />}
           <Rows style={{ height: rowCount * theme.layout.bandRowHeight }}>
             {placed.map((span) => (
-              <BandBook key={span.book.id} span={span} firstDay={firstDay} onOpen={onOpen} />
+              <BandBook
+                key={span.book.id}
+                span={aimed?.book.id === span.book.id ? { ...span, ...aimed } : span}
+                firstDay={firstDay}
+                pulling={pulling && aimed?.book.id === span.book.id}
+                onOpen={onOpen}
+                onStatus={onStatus}
+                onPull={(e) => setResize({ book: span.book, grabX: e.clientX, end: numberToDay(span.end) })}
+              />
             ))}
           </Rows>
         </Track>
@@ -159,18 +321,36 @@ export function ReadingBand({
 
 // BandBook
 // Inputs: span, the book, its days and its row; firstDay, the first day
-// drawn; onOpen, called on a click.
-// Output: a strip of paper as long as the reading, with the cover, title
-// and dates of the book. Only a planned book (« TBR ») can be dragged:
+// drawn; pulling, true while the end of its bar is dragged; onOpen, called
+// on a click; onStatus, called by « Commencer » (planned book) or
+// « Terminer » (book being read), shown under the mouse or with the
+// keyboard; onPull, called when the pointer takes the end of the bar.
+// Output: the cover, title and dates of the book on plain paper, and under
+// them a thin bar as long as the reading, in the color of its status. Only a planned book (« TBR ») can be dragged:
 // moving a real date by accident would falsify the past. With the
 // keyboard, the dates are changed in the book page.
-// Effects: none besides calling onOpen.
-function BandBook({ span, firstDay, onOpen }: { span: PlacedSpan; firstDay: number; onOpen: (book: Book) => void }) {
+// Effects: none besides calling the callbacks.
+function BandBook({
+  span,
+  firstDay,
+  pulling,
+  onOpen,
+  onStatus,
+  onPull,
+}: {
+  span: PlacedSpan
+  firstDay: number
+  pulling: boolean
+  onOpen: (book: Book) => void
+  onStatus: (book: Book, status: BookStatus) => void
+  onPull: (event: ReactPointerEvent) => void
+}) {
   const theme = useTheme()
   const { book, start, end, row } = span
   const planned = book.status === 'a_lire'
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: bandBookId(book.id), disabled: !planned })
   const { bandDayWidth, bandRowHeight } = theme.layout
+  const next = NEXT_STEP[book.status]
   return (
     <Item
       style={{
@@ -191,13 +371,52 @@ function BandBook({ span, firstDay, onOpen }: { span: PlacedSpan; firstDay: numb
         onClick={() => onOpen(book)}
       >
         <BookCover url={book.coverUrl} title={book.title} size="band" />
-        <Text>
+        <Text $withAction={next !== undefined}>
           <Name>{book.title}</Name>
           <Dates>{spanLabel(span)}</Dates>
         </Text>
       </BookButton>
+      {next && (
+        <Action type="button" aria-label={`${next.label} ${book.title}`} onClick={() => onStatus(book, next.status)}>
+          {next.label}
+        </Action>
+      )}
+      {planned && (
+        <EndHandle
+          aria-hidden="true"
+          onPointerDown={(e) => {
+            if (e.button === 0) {
+              e.preventDefault() // no text selection during the drag
+              onPull(e)
+            }
+          }}
+        >
+          {pulling && <DayTag day={numberToDay(end)} />}
+        </EndHandle>
+      )}
     </Item>
   )
+}
+
+/** Next step of a book, offered on the timeline. */
+const NEXT_STEP: Partial<Record<BookStatus, { label: string; status: BookStatus }>> = {
+  a_lire: { label: 'Commencer', status: 'en_cours' },
+  en_cours: { label: 'Terminer', status: 'lu' },
+}
+
+/**
+ * Runs a function on every frame drawn by the browser.
+ * In: the function, called with the seconds since the previous frame.
+ * Out: a function that stops it. Effects: starts the loop.
+ */
+export function everyFrame(run: (seconds: number) => void): () => void {
+  let before = performance.now()
+  let frame = requestAnimationFrame(function step(now) {
+    run(Math.max(0, now - before) / 1000)
+    before = now
+    frame = requestAnimationFrame(step)
+  })
+  return () => cancelAnimationFrame(frame)
 }
 
 /**
@@ -256,8 +475,9 @@ const MonthLine = styled.div`
   border-left: 1px solid ${({ theme }) => theme.line.soft};
 `
 
-// Stays visible while its month is on screen.
-const MonthName = styled.span`
+// Stays visible while its month is on screen, as long as it fits whole.
+const MonthName = styled.span<{ $hidden: boolean }>`
+  visibility: ${({ $hidden }) => ($hidden ? 'hidden' : 'visible')};
   position: sticky;
   left: 0;
   display: inline-block;
@@ -287,10 +507,7 @@ const DropMark = styled.div`
   z-index: 1;
   top: 0;
   bottom: 0;
-  padding: ${({ theme }) => theme.spacing.xs};
   border-left: ${({ theme }) => theme.layout.bandMarkWidth} dashed ${({ theme }) => theme.line.strong};
-  font-weight: ${({ theme }) => theme.fontWeights.bold};
-  white-space: nowrap;
   pointer-events: none;
 `
 
@@ -307,15 +524,18 @@ const Item = styled.li<{ $faded: boolean }>`
   opacity: ${({ theme, $faded }) => ($faded ? theme.opacity.dragSource : 1)};
 `
 
-// The paper covers the exact days of the reading; the title may go past it.
+// The bar covers the exact days of the reading; the title above may go past it.
 const Strip = styled.span<{ $status: Book['status'] }>`
   position: absolute;
-  inset: 0;
-  border: 1px ${({ $status }) => ($status === 'a_lire' ? 'dashed' : 'solid')} ${({ theme }) => theme.line.soft};
-  border-radius: ${({ theme }) => theme.radii.sm};
+  inset: auto 0 0;
+  height: ${({ theme }) => theme.layout.bandBarHeight};
+  border: 1px ${({ $status }) => ($status === 'a_lire' ? 'dashed' : 'solid')}
+    ${({ theme, $status }) => ($status === 'a_lire' ? theme.line.planned : theme.line.soft)};
+  border-radius: ${({ theme }) => theme.radii.pill};
   background: ${({ theme, $status }) => theme.bandTint[$status]};
 `
 
+// Its plain paper hides the month lines and the line of today behind the text.
 const BookButton = styled.button<{ $movable: boolean }>`
   position: relative;
   display: flex;
@@ -323,10 +543,11 @@ const BookButton = styled.button<{ $movable: boolean }>`
   gap: ${({ theme }) => theme.spacing.sm};
   min-width: 100%;
   width: ${({ theme }) => theme.layout.bandBookMinWidth}px;
-  height: 100%;
+  height: ${({ theme }) => theme.layout.bandCardHeight};
   padding: ${({ theme }) => theme.spacing.xs};
   border: none;
-  background: none;
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ theme }) => theme.surface.bandCard};
   color: inherit;
   font: inherit;
   text-align: left;
@@ -334,10 +555,13 @@ const BookButton = styled.button<{ $movable: boolean }>`
   touch-action: ${({ $movable }) => ($movable ? 'none' : 'auto')};
 `
 
-const Text = styled.span`
+// With an action, the text goes to the top to leave a line for it.
+const Text = styled.span<{ $withAction: boolean }>`
   display: flex;
   flex-direction: column;
+  align-self: ${({ $withAction }) => ($withAction ? 'flex-start' : 'center')};
   min-width: 0;
+  line-height: ${({ theme }) => theme.lineHeights.band};
 `
 
 const Name = styled.span`
@@ -356,4 +580,43 @@ const Dates = styled.span`
   font-size: ${({ theme }) => theme.fontSizes.small};
   text-overflow: ellipsis;
   white-space: nowrap;
+`
+
+// Shown under the mouse, with the keyboard, and always on a touch screen.
+const Action = styled(TextButton)`
+  position: absolute;
+  bottom: ${({ theme }) => theme.layout.bandActionBottom};
+  left: ${({ theme }) => theme.layout.bandActionLeft};
+  font-size: ${({ theme }) => theme.fontSizes.small};
+  line-height: ${({ theme }) => theme.lineHeights.band};
+
+  @media (hover: hover) {
+    opacity: 0;
+
+    ${Item}:hover &,
+    ${Item}:focus-within & {
+      opacity: 1;
+    }
+  }
+`
+
+// Centered on the end of the bar; larger than its visible grip.
+const EndHandle = styled.span`
+  position: absolute;
+  right: calc(${({ theme }) => theme.layout.bandHandleSize} / -2);
+  bottom: calc((${({ theme }) => theme.layout.bandBarHeight} - ${({ theme }) => theme.layout.bandHandleSize}) / 2);
+  display: grid;
+  place-items: center;
+  width: ${({ theme }) => theme.layout.bandHandleSize};
+  height: ${({ theme }) => theme.layout.bandHandleSize};
+  cursor: ew-resize;
+  touch-action: none;
+
+  &::after {
+    width: ${({ theme }) => theme.layout.bandGripWidth};
+    height: ${({ theme }) => theme.layout.bandGripHeight};
+    border-radius: ${({ theme }) => theme.radii.pill};
+    background: ${({ theme }) => theme.line.planned};
+    content: '';
+  }
 `
