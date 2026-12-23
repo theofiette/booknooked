@@ -4,6 +4,7 @@ import { Backdrop } from '../components/Backdrop'
 import { EMBER_FREE, Embers } from '../components/Embers'
 import { Sidebar } from '../components/Sidebar'
 import { fadeIn } from '../theme/mixins'
+import { overlay } from '../theme/room/look'
 
 // AppLayout
 // Inputs: none; the current page comes from the router through <Outlet />.
@@ -43,6 +44,12 @@ const Window = styled.div`
   border-radius: ${({ theme }) => theme.radii.window};
   background: ${({ theme }) => theme.surface.windowSolid};
   box-shadow: ${({ theme }) => theme.shadows.window};
+
+  /* The room of the home page goes up to the edge, without a light line. */
+  &:has([data-full-window]) {
+    border-color: ${overlay.background};
+    background: ${overlay.background};
+  }
 `
 
 const Main = styled.main`

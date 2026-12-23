@@ -1,32 +1,30 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import styled from 'styled-components'
 import { bookPath } from '../app/routes'
-import { Bookcase } from '../components/Bookcase'
 import { Icon } from '../components/Icon'
 import { IconButton } from '../components/IconButton'
+import { LibraryRoom } from '../components/LibraryRoom'
 import { PageTitle } from '../components/PageTitle'
 import { yearShelves } from '../domain/home'
 import { useBooks } from '../hooks/useBooks'
+import { overlay } from '../theme/room/look'
 
 // HomePage
 // Inputs: none.
-// Output: the home page (#/), the first one shown: the user's library for
-// one year, as a bookcase holding the books finished that year. It opens
-// on the current year; the arrows go through the years with books. A click
-// on a book opens its page.
+// Output: the home page (#/), the first one shown: a 3D reading room that
+// fills the window, its shelves holding the books finished during one
+// year. It opens on the current year; the arrows go through the years with
+// books. A click on a book opens its page.
 // Effects: database (live reads); navigation to the book page.
 export function HomePage() {
   const books = useBooks()
   const navigate = useNavigate()
   const [currentYear] = useState(() => new Date().getFullYear())
   const [chosenYear, setChosenYear] = useState(currentYear)
+  const [near, setNear] = useState(false)
+  const shelves = useMemo(() => yearShelves(books ?? [], currentYear), [books, currentYear])
 
-  if (!books) {
-    return <Muted role="status">Chargement…</Muted>
-  }
-
-  const shelves = yearShelves(books, currentYear)
   // The chosen year can disappear when its last book changes date.
   const found = shelves.findIndex((s) => s.year === chosenYear)
   const index = found >= 0 ? found : shelves.findIndex((s) => s.year === currentYear)
@@ -35,68 +33,115 @@ export function HomePage() {
   const after = shelves[index + 1]
 
   return (
-    <Page>
-      <Header>
-        <PageTitle>Bibliothèque {shelf?.year}</PageTitle>
-        <Years>
-          <IconButton
-            type="button"
-            aria-label="Année précédente"
-            title="Année précédente"
-            disabled={!before}
-            onClick={() => before && setChosenYear(before.year)}
-          >
-            <Icon name="back" />
-          </IconButton>
-          <IconButton
-            type="button"
-            aria-label="Année suivante"
-            title="Année suivante"
-            disabled={!after}
-            onClick={() => after && setChosenYear(after.year)}
-          >
-            <Icon name="forward" />
-          </IconButton>
-        </Years>
-      </Header>
-      {shelf && (
-        <Bookcase
-          key={shelf.year}
+    <Frame data-full-window>
+      {books && shelf && (
+        <LibraryRoom
           books={shelf.books}
           label={`Livres lus en ${shelf.year}`}
           onOpen={(book) => void navigate(bookPath(book.id))}
+          onNear={setNear}
         />
       )}
-      {shelf?.books.length === 0 && <Muted>Aucun livre terminé en {shelf.year} pour l’instant.</Muted>}
-    </Page>
+      <Header $near={near}>
+        <YearButton
+          type="button"
+          aria-label="Année précédente"
+          title="Année précédente"
+          disabled={!before}
+          onClick={() => before && setChosenYear(before.year)}
+        >
+          <Icon name="back" />
+        </YearButton>
+        <Title>Bibliothèque {shelf?.year}</Title>
+        <YearButton
+          type="button"
+          aria-label="Année suivante"
+          title="Année suivante"
+          disabled={!after}
+          onClick={() => after && setChosenYear(after.year)}
+        >
+          <Icon name="forward" />
+        </YearButton>
+      </Header>
+      {books && shelf?.books.length === 0 && (
+        <Empty>Aucun livre terminé en {shelf.year} pour l’instant.</Empty>
+      )}
+    </Frame>
   )
 }
 
-const Page = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.lg};
+// Fills the whole window of the pages, over its margins.
+const Frame = styled.div`
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: ${overlay.background};
+  color: ${overlay.text};
 
-  /* The title's own margin is replaced by the gap above. */
-  & h1 {
-    margin-bottom: 0;
+  & :focus-visible {
+    outline-color: ${overlay.text};
   }
 `
 
-const Header = styled.header`
+const Header = styled.header<{ $near: boolean }>`
+  position: absolute;
+  top: ${overlay.top};
+  right: 0;
+  left: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: ${({ theme }) => theme.spacing.md};
+  justify-content: center;
+  gap: ${overlay.gap};
+  isolation: isolate;
+  text-shadow: ${overlay.textShadow};
+  pointer-events: none;
+
+  /* Keeps the title readable when the books come under it. */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: ${overlay.veilInset};
+    z-index: -1;
+    background: ${overlay.veil};
+    opacity: ${({ $near }) => ($near ? 1 : 0)};
+    transition: opacity ${overlay.veilFade};
+  }
 `
 
-const Years = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.sm};
-  font-size: ${({ theme }) => theme.fontSizes.sectionTitle};
-`
-
-const Muted = styled.p`
+const Title = styled(PageTitle)`
+  min-width: ${overlay.titleMinWidth};
   margin: 0;
-  color: ${({ theme }) => theme.text.muted};
+  font-size: ${overlay.titleSize};
+  text-align: center;
+`
+
+const YearButton = styled(IconButton)`
+  width: ${overlay.buttonSize};
+  height: ${overlay.buttonSize};
+  border-radius: ${({ theme }) => theme.radii.pill};
+  background: ${overlay.button};
+  color: inherit;
+  font-size: ${overlay.iconSize};
+  pointer-events: auto;
+
+  &:hover:not(:disabled) {
+    background: ${overlay.buttonHover};
+    color: inherit;
+  }
+
+  &:disabled {
+    opacity: ${overlay.buttonOff};
+  }
+`
+
+const Empty = styled.p`
+  position: absolute;
+  top: ${overlay.emptyTop};
+  right: 0;
+  left: 0;
+  max-width: ${overlay.emptyMaxWidth};
+  margin: 0 auto;
+  text-align: center;
+  text-shadow: ${overlay.textShadow};
+  pointer-events: none;
 `
