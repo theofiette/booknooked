@@ -4,28 +4,30 @@
 
 import { isDay } from '../domain/readingDates'
 import { isValidRating } from '../domain/rating'
+import { QUOTES_PAPER, REVIEW_PAPER } from '../domain/readingSheet'
+import { convertOldSheet, type OldReadingSheet } from '../domain/oldSheet'
 import { isBookStatus } from '../domain/status'
 import {
-  BUILT_IN_SECTIONS,
   FASTENERS,
   PAPER_KINDS,
+  RETIRED_FASTENERS,
   SCHEMA_VERSION,
   TAG_SHAPES,
   type BackupFile,
   type Book,
-  type BuiltInSection,
-  type CustomSection,
   type Fastener,
   type PaperKind,
   type PieceLook,
   type PiecePlace,
-  type Quote,
   type ReadingSheet,
+  type RetiredFastener,
   type SheetImage,
+  type SheetPaper,
   type StoredImage,
   type Tag,
   type TagCategory,
   type TagShape,
+  type TextBlock,
 } from '../domain/types'
 
 /** Thrown when a file is not a usable BookNooked backup. */
@@ -75,7 +77,7 @@ export function backupFileName(now: Date): string {
 /**
  * Reads and checks the text of a backup file.
  * In: the file's text. Out: the backup. Effects: none. Throws
- * InvalidBackupError on invalid JSON, another app's file, another schema
+ * InvalidBackupError on invalid JSON, another app's file, an unknown schema
  * version, an id used twice in a table, or a single invalid item.
  * A tag id that matches no tag is accepted: the app ignores it, and
  * refusing it could make the user's only backup unusable.
@@ -90,7 +92,8 @@ export function parseBackup(text: string): BackupFile {
   if (!isRecord(value) || value.app !== 'booknooked') {
     throw new InvalidBackupError('Not a BookNooked backup')
   }
-  if (value.schemaVersion !== SCHEMA_VERSION) {
+  const old = value.schemaVersion === 1
+  if (!old && value.schemaVersion !== SCHEMA_VERSION) {
     throw new InvalidBackupError(`Unsupported schema version: ${String(value.schemaVersion)}`)
   }
   if (!isDate(value.exportedAt)) {
@@ -100,7 +103,9 @@ export function parseBackup(text: string): BackupFile {
     app: 'booknooked',
     schemaVersion: SCHEMA_VERSION,
     exportedAt: value.exportedAt,
-    books: checkTable(value.books, 'books', isBook).map(withoutFavorite),
+    books: old
+      ? checkTable(value.books, 'books', isOldBook).map(convertOldBook)
+      : checkTable(value.books, 'books', isBook),
     tagCategories: checkTable(value.tagCategories, 'tagCategories', isTagCategory),
     tags: checkTable(value.tags, 'tags', isTag),
     // Absent from the files saved before pictures existed.
@@ -152,8 +157,24 @@ function checkTable<T extends { id: string }>(
   })
 }
 
+/** A book of a version 1 file. */
+type OldBook = Omit<Book, 'sheet'> & { sheet: OldReadingSheet }
+
 /** Checks a book. In: any value. Out: true for a valid Book. Effects: none. */
 function isBook(value: unknown): value is Book {
+  return hasBookFields(value) && isReadingSheet(value.sheet)
+}
+
+/** Checks a book of a version 1 file. In: any value. Out: true if valid. Effects: none. */
+function isOldBook(value: unknown): value is OldBook {
+  return hasBookFields(value) && isOldReadingSheet(value.sheet)
+}
+
+/**
+ * Checks everything in a book but its reading sheet.
+ * In: any value. Out: true if valid. Effects: none.
+ */
+function hasBookFields(value: unknown): value is Omit<Book, 'sheet'> & { sheet?: unknown } {
   return (
     isRecord(value) &&
     isId(value.id) &&
@@ -162,7 +183,6 @@ function isBook(value: unknown): value is Book {
     isString(value.status) &&
     isBookStatus(value.status) &&
     isListOf(value.tagIds, isString) &&
-    isReadingSheet(value.sheet) &&
     isDate(value.createdAt) &&
     isDate(value.updatedAt) &&
     isOptional(value.googleBooksId, isString) &&
@@ -180,11 +200,12 @@ function isBook(value: unknown): value is Book {
 }
 
 /**
- * Removes the heart of the files saved before favorites were dropped.
- * In: a book. Out: the same book without it. Effects: none.
+ * Brings a book of a version 1 file up to date: its sheet becomes papers
+ * and blocks, and the heart of the oldest files is dropped.
+ * In: the old book. Out: a current one. Effects: none.
  */
-function withoutFavorite(book: Book): Book {
-  const copy: Book & { favorite?: unknown } = { ...book }
+function convertOldBook(book: OldBook): Book {
+  const copy: Book & { favorite?: unknown } = { ...book, sheet: convertOldSheet(book.sheet) }
   delete copy.favorite
   return copy
 }
@@ -193,25 +214,58 @@ function withoutFavorite(book: Book): Book {
 function isReadingSheet(value: unknown): value is ReadingSheet {
   return (
     isRecord(value) &&
-    isString(value.summary) &&
-    isString(value.review) &&
-    isListOf(value.quotes, isQuote) &&
-    isListOf(value.customSections, isCustomSection) &&
-    isOptional(value.images, (images): images is SheetImage[] => isListOf(images, isSheetImage)) &&
-    isOptional(value.places, (places): places is Record<string, PiecePlace> => isRecordOf(places, isPiecePlace)) &&
-    isOptional(value.looks, (looks): looks is Record<string, PieceLook> => isRecordOf(looks, isPieceLook)) &&
-    isOptional(value.sectionOrder, (order): order is string[] => isListOf(order, isString)) &&
-    isOptional(value.removedSections, (keys): keys is BuiltInSection[] => isListOf(keys, isBuiltIn))
+    hasSheetLayout(value) &&
+    isListOf(value.papers, isSheetPaper) &&
+    // An id used twice would write two papers at once.
+    new Set(value.papers.map((p) => p.id)).size === value.papers.length
   )
 }
 
-/** Checks a quote. In: any value. Out: true if valid. Effects: none. */
-function isQuote(value: unknown): value is Quote {
-  return isRecord(value) && isId(value.id) && isString(value.text)
+/** Checks a sheet of a version 1 file. In: any value. Out: true if valid. Effects: none. */
+function isOldReadingSheet(value: unknown): value is OldReadingSheet {
+  return (
+    isRecord(value) &&
+    hasSheetLayout(value) &&
+    isString(value.review) &&
+    isListOf(value.quotes, isTextBlock) &&
+    isListOf(value.customSections, isCustomSection) &&
+    isOptional(value.sectionOrder, (order): order is string[] => isListOf(order, isString)) &&
+    isOptional(value.removedSections, (keys): keys is string[] => isListOf(keys, isBuiltIn))
+  )
 }
 
-/** Checks a custom section. In: any value. Out: true if valid. Effects: none. */
-function isCustomSection(value: unknown): value is CustomSection {
+/**
+ * Checks what a sheet has in every version: summary, pictures, places and
+ * looks.
+ * In: the sheet. Out: true if valid. Effects: none.
+ */
+function hasSheetLayout(value: Record<string, unknown>): boolean {
+  return (
+    isString(value.summary) &&
+    isOptional(value.images, (images): images is SheetImage[] => isListOf(images, isSheetImage)) &&
+    isOptional(value.places, (places): places is Record<string, PiecePlace> => isRecordOf(places, isPiecePlace)) &&
+    isOptional(value.looks, (looks): looks is Record<string, PieceLook> => isRecordOf(looks, isPieceLook))
+  )
+}
+
+/** Checks a paper. In: any value. Out: true if valid, each block with its own id. Effects: none. */
+function isSheetPaper(value: unknown): value is SheetPaper {
+  return (
+    isRecord(value) &&
+    isId(value.id) &&
+    isString(value.title) &&
+    isListOf(value.blocks, isTextBlock) &&
+    new Set(value.blocks.map((b) => b.id)).size === value.blocks.length
+  )
+}
+
+/** Checks a block of text, or an old quote. In: any value. Out: true if valid. Effects: none. */
+function isTextBlock(value: unknown): value is TextBlock {
+  return isRecord(value) && isId(value.id) && isString(value.text) && isOptional(value.place, isPiecePlace)
+}
+
+/** Checks a section of a version 1 file. In: any value. Out: true if valid. Effects: none. */
+function isCustomSection(value: unknown): value is OldReadingSheet['customSections'][number] {
   return isRecord(value) && isId(value.id) && isString(value.title) && isString(value.content)
 }
 
@@ -238,13 +292,15 @@ function isPieceLook(value: unknown): value is PieceLook {
     isRecord(value) &&
     isOptional(value.color, isString) &&
     isOptional(value.paper, (p): p is PaperKind => PAPER_KINDS.some((known) => known === p)) &&
-    isOptional(value.fastener, (f): f is Fastener => FASTENERS.some((known) => known === f))
+    isOptional(value.fastener, (f): f is Fastener | RetiredFastener =>
+      [...FASTENERS, ...RETIRED_FASTENERS].some((known) => known === f),
+    )
   )
 }
 
-/** Checks a built-in section. In: any value. Out: true if known. Effects: none. */
-function isBuiltIn(value: unknown): value is BuiltInSection {
-  return BUILT_IN_SECTIONS.some((key) => key === value)
+/** Checks a section deleted in a version 1 file. In: any value. Out: true if known. Effects: none. */
+function isBuiltIn(value: unknown): value is string {
+  return value === REVIEW_PAPER || value === QUOTES_PAPER
 }
 
 /** Checks a stored picture. In: any value. Out: true if valid. Effects: none. */

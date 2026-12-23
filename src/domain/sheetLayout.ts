@@ -11,6 +11,13 @@ export interface PageSize {
   minPieceWidth: number
 }
 
+/** An empty place of the page, clicked by the user. */
+export interface PageSpot {
+  x: number // share of the page
+  y: number // in pixels
+  places: Readonly<Record<string, PiecePlace>> // of every piece at that moment
+}
+
 /**
  * Names a tag sticker in the layout.
  * In: the tag id. Out: its key, which cannot be taken for a section or a
@@ -71,6 +78,19 @@ export function setPlaces(sheet: ReadingSheet, places: Readonly<Record<string, P
 }
 
 /**
+ * Glues a new piece where the user clicked.
+ * In: the sheet, the piece key, the place clicked and the piece's width as
+ * a share of the page. Out: a new sheet where the piece is there, moved
+ * back inside the page and on top; the other pieces are fixed where they
+ * were, so that none moves. Effects: none.
+ */
+export function placeNewPiece(sheet: ReadingSheet, key: string, spot: PageSpot, width: number): ReadingSheet {
+  const places = { ...spot.places, ...sheet.places }
+  const place = keepOnPage({ x: spot.x, y: spot.y, width, level: topLevel(places, key) }, width)
+  return { ...sheet, places: { ...places, [key]: place } }
+}
+
+/**
  * Takes a piece off the page, without deleting it.
  * In: the sheet and the piece key. Out: a new sheet where it has no place;
  * its look stays. Effects: none.
@@ -105,9 +125,18 @@ export function forgetPiece(sheet: ReadingSheet, key: string): ReadingSheet {
 }
 
 /**
+ * Gives the fastener to show for a piece.
+ * In: the saved one, if any. Out: the same one; tape when there is none or
+ * when it is no longer offered. Effects: none.
+ */
+export function currentFastener(saved: PieceLook['fastener']): Fastener {
+  return FASTENERS.find((known) => known === saved) ?? 'tape'
+}
+
+/**
  * Gives what comes after a fastener when the user clicks it.
  * In: the current one. Out: the next one, back to the first after the
- * last: tape, ribbon, pin, tape… Effects: none.
+ * last (see FASTENERS). Effects: none.
  */
 export function nextFastener(fastener: Fastener): Fastener {
   return FASTENERS[(FASTENERS.indexOf(fastener) + 1) % FASTENERS.length] ?? 'tape'

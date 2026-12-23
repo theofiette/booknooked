@@ -15,14 +15,20 @@ const book: Book = {
   tagIds: ['t1', 't2'],
   sheet: {
     summary: 'Résumé',
-    review: 'Avis « génial » 💛',
-    quotes: [{ id: 'q1', text: 'Une citation' }],
-    customSections: [{ id: 's1', title: 'Personnages', content: 'Ophélie' }],
+    papers: [
+      { id: 's1', title: 'Personnages', blocks: [{ id: 'first', text: 'Ophélie' }] },
+      {
+        id: 'review',
+        title: 'Avis',
+        blocks: [
+          { id: 'first', text: 'Avis « génial » 💛' },
+          { id: 'b2', text: 'Suite', place: { x: 0.5, y: 24, width: 0.5, level: 1 } },
+        ],
+      },
+    ],
     images: [{ id: 'i1', caption: 'Pemberley' }],
     places: { review: { x: 0.1, y: 20, width: 0.5, height: 80, level: 2 }, 'tag:t1': { x: 0, y: 0, level: 3 } },
     looks: { review: { color: 'pink', paper: 'grid', fastener: 'pin' }, i1: {} },
-    sectionOrder: ['s1', 'review'],
-    removedSections: ['quotes'],
   },
   createdAt: '2026-12-21T10:00:00.000Z',
   updatedAt: '2026-12-22T10:00:00.000Z',
@@ -52,7 +58,7 @@ describe('buildBackup', () => {
     const backup = validBackup()
     expect(backup).toMatchObject({
       app: 'booknooked',
-      schemaVersion: 1,
+      schemaVersion: 2,
       exportedAt: '2026-12-22T12:00:00.000Z',
     })
     expect(Object.keys(backup).sort()).toEqual([
@@ -93,7 +99,7 @@ describe('parseBackup', () => {
 
   it.each<[string, object]>([
     ['another app', { app: 'other' }],
-    ['a newer schema version', { schemaVersion: 2 }],
+    ['a newer schema version', { schemaVersion: 3 }],
     ['an unreadable date', { exportedAt: 'yesterday' }],
     ['a missing table', { tags: undefined }],
     ['an unknown shape', { tags: [{ id: 't1', name: 'X', color: 'pink', shape: 'heart' }] }],
@@ -115,8 +121,13 @@ describe('parseBackup', () => {
     ['a place that is not a number', { sheet: { ...book.sheet, places: { review: { x: 'left', y: 0, level: 1 } } } }],
     ['an unknown fastener', { sheet: { ...book.sheet, looks: { review: { fastener: 'glue' } } } }],
     ['an unknown paper', { sheet: { ...book.sheet, looks: { review: { paper: 'silk' } } } }],
-    ['an unknown deleted section', { sheet: { ...book.sheet, removedSections: ['tags'] } }],
-    ['an invalid quote', { sheet: { ...book.sheet, quotes: ['text'] } }],
+    ['a sheet without papers', { sheet: { ...book.sheet, papers: undefined } }],
+    ['the same paper twice', { sheet: { ...book.sheet, papers: [...book.sheet.papers, ...book.sheet.papers] } }],
+    ['an invalid block', { sheet: { ...book.sheet, papers: [{ id: 'p', title: 'P', blocks: ['text'] }] } }],
+    [
+      'the same block twice',
+      { sheet: { ...book.sheet, papers: [{ id: 'p', title: 'P', blocks: [{ id: 'a', text: '' }, { id: 'a', text: '' }] }] } },
+    ],
   ])('refuses the whole file for one book with %s', (_name, change) => {
     const books = [book, { ...book, id: 'b2', ...change }]
     expect(() => parse({ ...validBackup(), books })).toThrow(InvalidBackupError)
@@ -124,13 +135,49 @@ describe('parseBackup', () => {
 })
 
 describe('older backups', () => {
+  /** The same book as a version 1 file wrote it (without its second block). */
+  const oldSheet = {
+    summary: 'Résumé',
+    review: 'Avis « génial » 💛',
+    quotes: [],
+    customSections: [{ id: 's1', title: 'Personnages', content: 'Ophélie' }],
+    images: book.sheet.images,
+    places: book.sheet.places,
+    looks: book.sheet.looks,
+    sectionOrder: ['s1', 'review'],
+    removedSections: ['quotes'],
+  }
+  const parseOld = (change: object) =>
+    parse({ ...validBackup(), schemaVersion: 1, books: [{ ...book, sheet: oldSheet, ...change }] })
+
+  it('turns the sections of a version 1 file into papers and blocks', () => {
+    const backup = parseOld({})
+    expect(backup.schemaVersion).toBe(2)
+    const [people, review] = book.sheet.papers
+    expect(backup.books).toEqual([
+      { ...book, sheet: { ...book.sheet, papers: [people, { ...review, blocks: [review?.blocks[0]] }] } },
+    ])
+  })
+
+  it.each<[string, object]>([
+    ['an unknown deleted section', { removedSections: ['tags'] }],
+    ['an invalid quote', { quotes: ['text'] }],
+    ['a missing opinion', { review: undefined }],
+  ])('refuses a version 1 file with %s', (_name, change) => {
+    expect(() => parseOld({ sheet: { ...oldSheet, ...change } })).toThrow(InvalidBackupError)
+  })
+
   it('reads a file saved before pictures existed', () => {
     expect(parse({ ...validBackup(), images: undefined }).images).toEqual([])
   })
 
+  it('accepts a fastener no longer offered', () => {
+    const books = [{ ...book, sheet: { ...book.sheet, looks: { review: { fastener: 'ribbon' } } } }]
+    expect(parse({ ...validBackup(), books }).books).toEqual(books)
+  })
+
   it('drops the hearts, which no longer exist', () => {
-    const books = [{ ...book, favorite: true }]
-    expect(parse({ ...validBackup(), books }).books).toEqual([book])
+    expect(parseOld({ favorite: true }).books[0]).not.toHaveProperty('favorite')
   })
 })
 

@@ -36,7 +36,7 @@ export function SheetPeek({
       {scale > 0 && (
         <Shrunk style={{ width: pageWidth, minHeight: theme.layout.peekHeight / scale, transform: `scale(${scale})` }}>
           <Notebook read={book.status === 'lu'} justRead={false}>
-            <ReadingSheetEditor book={book} tags={tags} categories={categories} onError={ignore} miniature />
+            <ReadingSheetEditor book={book} tags={tags} categories={categories} onError={ignore} />
           </Notebook>
         </Shrunk>
       )}

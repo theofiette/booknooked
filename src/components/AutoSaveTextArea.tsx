@@ -7,7 +7,8 @@ const SAVE_DELAY_MS = 800
 // AutoSaveTextArea
 // Inputs: label, its name for screen readers; value, the saved text (read once, when the
 // field appears: this field is the only place that changes it);
-// placeholder; onSave, called with the text to save.
+// short, true for one line at least instead of a few; autoFocus, to write in it at
+// once; onSave, called with the text to save.
 // Output: a text field written directly on its paper (no frame, and as
 // tall as its text where the browser allows it), without a save button: the text is
 // saved when the user stops typing for a moment, when the field loses the
@@ -16,12 +17,14 @@ const SAVE_DELAY_MS = 800
 export function AutoSaveTextArea({
   label,
   value,
-  placeholder,
+  short = false,
+  autoFocus = false,
   onSave,
 }: {
   label: string
   value: string
-  placeholder?: string
+  short?: boolean
+  autoFocus?: boolean
   onSave: (text: string) => void
 }) {
   const [draft, setDraft] = useState(value)
@@ -60,7 +63,8 @@ export function AutoSaveTextArea({
     <PaperText
       aria-label={label}
       value={draft}
-      placeholder={placeholder}
+      $short={short}
+      autoFocus={autoFocus}
       onChange={(e) => {
         const text = e.target.value
         setDraft(text)
@@ -73,10 +77,10 @@ export function AutoSaveTextArea({
   )
 }
 
-const PaperText = styled.textarea`
+const PaperText = styled.textarea<{ $short: boolean }>`
   display: block;
   width: 100%;
-  min-height: ${({ theme }) => theme.layout.paperTextMinHeight};
+  min-height: ${({ theme, $short }) => ($short ? theme.layout.blockTextMinHeight : theme.layout.paperTextMinHeight)};
   padding: 0;
   border: none;
   background: none;

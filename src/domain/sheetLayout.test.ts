@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyReadingSheet } from './book'
-import { forgetPiece, keepOnPage, nextFastener, removePlace, resizePlace, setLook, setPlaces, stickerKey, topLevel } from './sheetLayout'
-import type { PiecePlace } from './types'
+import { currentFastener, forgetPiece, keepOnPage, nextFastener, placeNewPiece, removePlace, resizePlace, setLook, setPlaces, stickerKey, topLevel } from './sheetLayout'
+import { FASTENERS, type Fastener, type PiecePlace } from './types'
 
 const place: PiecePlace = { x: 0.2, y: 50, width: 0.5, height: 100, level: 1 }
 
@@ -39,6 +39,16 @@ describe('layout of a sheet', () => {
     expect(topLevel({}, 'review')).toBe(1)
   })
 
+  it('glues a new piece where the user clicked, on top, without moving the others', () => {
+    const saved = setPlaces(emptyReadingSheet(), { review: { ...place, y: 80, level: 3 } })
+    const spot = { x: 0.9, y: 200, places: { review: place, quotes: { ...place, y: 300 } } }
+    expect(placeNewPiece(saved, 'new', spot, 0.4).places).toEqual({
+      review: { ...place, y: 80, level: 3 },
+      quotes: { ...place, y: 300 },
+      new: { x: 0.6, y: 200, width: 0.4, level: 4 },
+    })
+  })
+
   it('changes the color and the fastener separately', () => {
     const sheet = setLook(setLook(emptyReadingSheet(), 'review', { color: 'pink' }), 'review', { fastener: 'pin' })
     expect(sheet.looks).toEqual({ review: { color: 'pink', fastener: 'pin' } })
@@ -58,10 +68,21 @@ describe('layout of a sheet', () => {
   })
 })
 
+describe('currentFastener', () => {
+  it('shows tape by default and for a fastener no longer offered', () => {
+    expect(currentFastener('pin')).toBe('pin')
+    expect(currentFastener(undefined)).toBe('tape')
+    expect(currentFastener('ribbon')).toBe('tape')
+    expect(currentFastener('seal')).toBe('tape')
+  })
+})
+
 describe('nextFastener', () => {
-  it('goes round: tape, ribbon, pin, tape', () => {
-    expect(nextFastener('tape')).toBe('ribbon')
-    expect(nextFastener('ribbon')).toBe('pin')
-    expect(nextFastener('pin')).toBe('tape')
+  it('goes through every fastener, then back to the first', () => {
+    const seen = FASTENERS.map((_, clicks) =>
+      Array.from({ length: clicks }).reduce<Fastener>((fastener) => nextFastener(fastener), 'tape'),
+    )
+    expect(seen).toEqual(FASTENERS)
+    expect(nextFastener('staple')).toBe('tape')
   })
 })

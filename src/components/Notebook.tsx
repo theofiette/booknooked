@@ -91,7 +91,6 @@ const Page = styled.div`
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  padding: ${({ theme }) => theme.layout.pagePadding};
   background: ${({ theme }) => theme.paper.page};
 `
 
@@ -128,6 +127,7 @@ const paperStyles: Readonly<Record<PaperKind, ReturnType<typeof css>>> = {
     clip-path: ${({ theme }) => theme.edges.tornBottom};
   `,
   ruled: css`
+    gap: 0; /* one line of text per printed line */
     padding: ${({ theme }) => theme.layout.ruledPadding};
     background-image: ${({ theme }) => theme.paper.prints.ruled};
   `,

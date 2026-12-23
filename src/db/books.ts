@@ -181,7 +181,7 @@ export async function setBookTag(bookId: string, tagId: string, present: boolean
 /**
  * Changes a book's reading sheet.
  * In: the book id and a function that builds the new sheet from the saved
- * one (e.g. sheet => addQuote(sheet, text, id)). Reading and writing
+ * one (e.g. sheet => addBlock(sheet, paperId, id)). Reading and writing
  * happen in one transaction, so two quick edits never overwrite each other.
  * Out: the updated book. Effects: database. Throws if the book does not
  * exist.

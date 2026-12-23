@@ -1,3 +1,4 @@
+import { startingPapers } from './readingSheet'
 import type { Book, BookStatus, ReadingSheet } from './types'
 
 /** Fields given when a book is created; the rest gets default values. */
@@ -25,10 +26,11 @@ export const DEFAULT_STATUS: BookStatus = 'voulu'
 
 /**
  * Builds an empty reading sheet.
- * In: nothing. Out: a new sheet with empty texts and lists. Effects: none.
+ * In: nothing. Out: a new sheet with its two starting papers, empty.
+ * Effects: none.
  */
 export function emptyReadingSheet(): ReadingSheet {
-  return { summary: '', review: '', quotes: [], customSections: [] }
+  return { summary: '', papers: startingPapers() }
 }
 
 /**

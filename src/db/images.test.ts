@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { addBook, deleteBook, getBook } from './books'
+import { setPlaces } from '../domain/sheetLayout'
 import { db, openDatabase } from './database'
 import { addImage, deleteImage, listImages } from './images'
 
@@ -17,6 +18,13 @@ describe('pictures of a reading sheet', () => {
     const imageId = await addImage(id, PICTURE)
     expect((await getBook(id))?.sheet.images).toEqual([{ id: imageId, caption: '' }])
     expect(await listImages(id)).toEqual([{ id: imageId, bookId: id, dataUrl: PICTURE }])
+  })
+
+  it('places the picture in the same save when asked to', async () => {
+    const { id } = await addBook({ title: 'A', authors: [] })
+    const place = { x: 0.2, y: 40, width: 0.45, level: 1 }
+    const imageId = await addImage(id, 'data:image/png;base64,AA', (sheet, key) => setPlaces(sheet, { [key]: place }))
+    expect((await getBook(id))?.sheet).toMatchObject({ images: [{ id: imageId }], places: { [imageId]: place } })
   })
 
   it('saves nothing for an unknown book', async () => {

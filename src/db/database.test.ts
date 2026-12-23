@@ -46,13 +46,28 @@ describe('first launch', () => {
 })
 
 describe('upgrade from version 1', () => {
-  it('erases the hearts and keeps the rest of the books', async () => {
+  it('erases the hearts, turns the texts into blocks and keeps the rest', async () => {
+    const oldSheet = { summary: '', review: 'Beau', quotes: [{ id: 'q', text: 'Citation' }], customSections: [] }
     const old = new Dexie('upgrade-test')
     old.version(1).stores({ books: 'id, status', tagCategories: 'id, order', tags: 'id, categoryId, name' })
-    await old.table('books').add({ id: 'b', title: 'A', status: 'lu', rating: 4, favorite: true })
+    await old.table('books').add({ id: 'b', title: 'A', status: 'lu', rating: 4, favorite: true, sheet: oldSheet })
     old.close()
     const upgraded = new BookNookedDatabase('upgrade-test')
-    expect(await upgraded.books.toArray()).toEqual([{ id: 'b', title: 'A', status: 'lu', rating: 4 }])
+    expect(await upgraded.books.toArray()).toEqual([
+      {
+        id: 'b',
+        title: 'A',
+        status: 'lu',
+        rating: 4,
+        sheet: {
+          summary: '',
+          papers: [
+            { id: 'review', title: 'Avis', blocks: [{ id: 'first', text: 'Beau' }] },
+            { id: 'quotes', title: 'Citations', blocks: [{ id: 'q', text: 'Citation' }] },
+          ],
+        },
+      },
+    ])
     await upgraded.delete()
   })
 })

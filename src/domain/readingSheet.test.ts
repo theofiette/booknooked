@@ -1,133 +1,100 @@
 import { describe, expect, it } from 'vitest'
 import { emptyReadingSheet } from './book'
 import {
-  addCustomSection,
-  addQuote,
-  isSheetEmpty,
+  addBlock,
+  addPaper,
   addSheetImage,
-  orderedSections,
-  removeBuiltInSection,
-  removeCustomSection,
-  removeQuote,
+  blockPlaces,
+  isSheetEmpty,
+  missingPapers,
+  placeBlocks,
+  removeBlock,
+  removePaper,
   removeSheetImage,
-  restoreBuiltInSection,
-  sectionOrder,
+  renamePaper,
+  setBlockText,
   setImageCaption,
-  updateCustomSection,
-  updateQuote,
+  startingPapers,
 } from './readingSheet'
 import type { ReadingSheet } from './types'
 
-/** A sheet with two custom sections and no saved order (old book). */
-function sheetWithSections(): ReadingSheet {
-  return {
-    ...emptyReadingSheet(),
-    customSections: [
-      { id: 'c1', title: 'Personnages', content: '' },
-      { id: 'c2', title: 'Playlist', content: '' },
-    ],
-  }
-}
+/** Lists the ids of a sheet's papers. */
+const paperIds = (sheet: ReadingSheet) => sheet.papers.map((p) => p.id)
 
-describe('sectionOrder', () => {
-  it('gives the default order for a sheet without one', () => {
-    expect(sectionOrder(emptyReadingSheet())).toEqual(['review', 'quotes'])
-    expect(sectionOrder(sheetWithSections())).toEqual(['review', 'quotes', 'c1', 'c2'])
-  })
+/** Gives the blocks of the paper « Avis ». */
+const reviewBlocks = (sheet: ReadingSheet) => sheet.papers.find((p) => p.id === 'review')?.blocks
 
-  it('keeps the saved order and appends what is missing', () => {
-    const sheet = { ...sheetWithSections(), sectionOrder: ['c2', 'quotes'] }
-    expect(sectionOrder(sheet)).toEqual(['c2', 'quotes', 'review', 'c1'])
-  })
-
-  it('drops unknown keys (tags and the summary were sections once) and repeats', () => {
-    const sheet = { ...sheetWithSections(), sectionOrder: ['gone', 'tags', 'summary', 'c1', 'c1'] }
-    expect(sectionOrder(sheet)).toEqual(['c1', 'review', 'quotes', 'c2'])
-  })
-})
-
-describe('orderedSections', () => {
-  it('returns built-in and custom sections in order', () => {
-    const sheet = { ...sheetWithSections(), sectionOrder: ['c2', 'review'] }
-    const sections = orderedSections(sheet)
-    expect(sections[0]).toEqual({ kind: 'custom', section: { id: 'c2', title: 'Playlist', content: '' } })
-    expect(sections[1]).toEqual({ kind: 'builtIn', key: 'review' })
-    expect(sections).toHaveLength(4)
-  })
-})
-
-describe('quotes', () => {
-  it('adds a trimmed quote at the end', () => {
-    const sheet = addQuote(addQuote(emptyReadingSheet(), ' Première ', 'q1'), 'Seconde', 'q2')
-    expect(sheet.quotes).toEqual([
-      { id: 'q1', text: 'Première' },
-      { id: 'q2', text: 'Seconde' },
+describe('papers', () => {
+  it('starts with « Avis » and « Citations », one empty block each', () => {
+    expect(startingPapers()).toEqual([
+      { id: 'review', title: 'Avis', blocks: [{ id: 'first', text: '' }] },
+      { id: 'quotes', title: 'Citations', blocks: [{ id: 'first', text: '' }] },
     ])
   })
 
-  it('ignores an empty quote', () => {
+  it('adds a paper last, with one empty block', () => {
+    const sheet = addPaper(emptyReadingSheet(), ' Playlist ', 'p')
+    expect(sheet.papers.at(-1)).toEqual({ id: 'p', title: 'Playlist', blocks: [{ id: 'first', text: '' }] })
+  })
+
+  it('ignores a paper without title or already there', () => {
     const sheet = emptyReadingSheet()
-    expect(addQuote(sheet, '   ', 'q1')).toBe(sheet)
+    expect(addPaper(sheet, '  ', 'p')).toBe(sheet)
+    expect(addPaper(sheet, 'Avis', 'review')).toBe(sheet)
   })
 
-  it('edits a quote, ignoring a blank text', () => {
-    const sheet = addQuote(emptyReadingSheet(), 'Avant', 'q1')
-    expect(updateQuote(sheet, 'q1', 'Après').quotes[0]?.text).toBe('Après')
-    expect(updateQuote(sheet, 'q1', ' ').quotes[0]?.text).toBe('Avant')
+  it('renames any paper, keeping the title when blank', () => {
+    const sheet = renamePaper(emptyReadingSheet(), 'review', ' Mon avis ')
+    expect(sheet.papers[0]?.title).toBe('Mon avis')
+    expect(renamePaper(sheet, 'review', ' ')).toBe(sheet)
   })
 
-  it('removes a quote', () => {
-    const sheet = addQuote(addQuote(emptyReadingSheet(), 'A', 'q1'), 'B', 'q2')
-    expect(removeQuote(sheet, 'q1').quotes).toEqual([{ id: 'q2', text: 'B' }])
-  })
-})
-
-describe('custom sections', () => {
-  it('adds an empty section, placed last', () => {
-    const sheet = addCustomSection(emptyReadingSheet(), ' Playlist ', 'c1')
-    expect(sheet.customSections).toEqual([{ id: 'c1', title: 'Playlist', content: '' }])
-    expect(sectionOrder(sheet).at(-1)).toBe('c1')
-  })
-
-  it('ignores a section without title', () => {
-    const sheet = emptyReadingSheet()
-    expect(addCustomSection(sheet, '  ', 'c1')).toBe(sheet)
-  })
-
-  it('renames a section and changes its text, keeping the title when blank', () => {
-    let sheet = sheetWithSections()
-    sheet = updateCustomSection(sheet, 'c1', { title: 'Héros', content: 'Texte' })
-    expect(sheet.customSections[0]).toEqual({ id: 'c1', title: 'Héros', content: 'Texte' })
-    sheet = updateCustomSection(sheet, 'c1', { title: ' ' })
-    expect(sheet.customSections[0]?.title).toBe('Héros')
-  })
-
-  it('removes a section and its place in the order', () => {
-    const sheet = removeCustomSection({ ...sheetWithSections(), sectionOrder: ['c1', 'review'] }, 'c1')
-    expect(sheet.customSections.map((s) => s.id)).toEqual(['c2'])
-    expect(sheet.sectionOrder).not.toContain('c1')
-  })
-})
-
-describe('built-in sections', () => {
-  it('deletes one with its text, its place and its look', () => {
+  it('removes a paper with its texts, its place and its look, then puts it back empty', () => {
+    const place = { x: 0, y: 0, level: 1 }
     const full: ReadingSheet = {
-      ...addQuote({ ...emptyReadingSheet(), review: 'Beau' }, 'A', 'q1'),
-      places: { review: { x: 0, y: 0, level: 1 }, quotes: { x: 0, y: 90, level: 2 } },
+      ...setBlockText(emptyReadingSheet(), 'review', 'first', 'Beau'),
+      places: { review: place, quotes: place },
       looks: { review: { paper: 'grid' } },
     }
-    const sheet = removeBuiltInSection(full, 'review')
-    expect(sectionOrder(sheet)).toEqual(['quotes'])
-    expect(sheet).toMatchObject({ review: '', looks: {}, places: { quotes: { y: 90 } } })
-    expect(sheet.quotes).toHaveLength(1)
-    const empty = removeBuiltInSection(sheet, 'quotes')
-    expect(sectionOrder(empty)).toEqual([])
-    expect(empty.quotes).toEqual([])
+    const sheet = removePaper(full, 'review')
+    expect(sheet).toMatchObject({ places: { quotes: place }, looks: {} })
+    expect(sheet.places).not.toHaveProperty('review')
+    expect(paperIds(sheet)).toEqual(['quotes'])
+    const [missing, ...others] = missingPapers(sheet)
+    expect(others).toEqual([])
+    const back = addPaper(sheet, missing!.title, missing!.id)
+    expect(paperIds(back)).toEqual(['quotes', 'review'])
+    expect(reviewBlocks(back)).toEqual([{ id: 'first', text: '' }])
+    expect(missingPapers(back)).toEqual([])
+  })
+})
+
+describe('blocks', () => {
+  it('adds a block to one paper, writes in it and removes it', () => {
+    let sheet = setBlockText(addBlock(emptyReadingSheet(), 'review', 'b'), 'review', 'b', 'Texte')
+    expect(reviewBlocks(sheet)).toEqual([
+      { id: 'first', text: '' },
+      { id: 'b', text: 'Texte' },
+    ])
+    expect(sheet.papers[1]?.blocks).toHaveLength(1)
+    sheet = removeBlock(removeBlock(sheet, 'review', 'first'), 'review', 'b')
+    expect(reviewBlocks(sheet)).toEqual([])
   })
 
-  it('puts one back, empty and last', () => {
-    const sheet = removeBuiltInSection(sheetWithSections(), 'review')
-    expect(sectionOrder(restoreBuiltInSection(sheet, 'review'))).toEqual(['quotes', 'c1', 'c2', 'review'])
+  it('does not bring back a deleted block when its last text is saved', () => {
+    const sheet = removeBlock(emptyReadingSheet(), 'review', 'first')
+    expect(setBlockText(sheet, 'review', 'first', 'Trop tard')).toEqual(sheet)
+  })
+
+  it('moves blocks without touching the others', () => {
+    const place = { x: 0.5, y: 24, width: 0.5, level: 1 }
+    const sheet = placeBlocks(addBlock(emptyReadingSheet(), 'review', 'b'), 'review', { b: place })
+    expect(reviewBlocks(sheet)).toEqual([
+      { id: 'first', text: '' },
+      { id: 'b', text: '', place },
+    ])
+    expect(blockPlaces(reviewBlocks(sheet) ?? [])).toEqual({ b: place })
+    expect(blockPlaces(reviewBlocks(setBlockText(sheet, 'review', 'b', 'Texte')) ?? [])).toEqual({ b: place })
   })
 })
 
@@ -143,25 +110,22 @@ describe('pictures', () => {
 })
 
 describe('isSheetEmpty', () => {
-  const empty = { summary: '', review: '', quotes: [], customSections: [] }
+  const paper = (text: string) => ({ id: 'c', title: 'Lieux', blocks: [{ id: 'b1', text: '' }, { id: 'b2', text }] })
 
   it('is true without any content, even with papers and tags on the page', () => {
-    expect(isSheetEmpty(empty)).toBe(true)
+    expect(isSheetEmpty({ summary: 'Résumé', papers: [] })).toBe(true)
     expect(
       isSheetEmpty({
-        ...empty,
-        review: ' \n',
-        customSections: [{ id: 'c', title: 'Lieux', content: '' }],
+        summary: '',
+        papers: [...startingPapers(), paper(' \n')],
         images: [],
         places: { 'tag:t': { x: 0, y: 0, level: 1 } },
       }),
     ).toBe(true)
   })
 
-  it('is false as soon as a text, a quote or a picture is there', () => {
-    expect(isSheetEmpty({ ...empty, review: 'Bien' })).toBe(false)
-    expect(isSheetEmpty({ ...empty, quotes: [{ id: 'q', text: 'Un' }] })).toBe(false)
-    expect(isSheetEmpty({ ...empty, customSections: [{ id: 'c', title: 'Lieux', content: 'Bath' }] })).toBe(false)
-    expect(isSheetEmpty({ ...empty, images: [{ id: 'i', caption: '' }] })).toBe(false)
+  it('is false as soon as a text or a picture is there', () => {
+    expect(isSheetEmpty({ summary: '', papers: [paper('Bath')] })).toBe(false)
+    expect(isSheetEmpty({ summary: '', papers: [], images: [{ id: 'i', caption: '' }] })).toBe(false)
   })
 })

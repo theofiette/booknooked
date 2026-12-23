@@ -21,8 +21,7 @@ async function fillLibrary() {
   await addImage(read.id, 'data:image/jpeg;base64,AAAA')
   await editReadingSheet(read.id, (sheet) => ({
     ...sheet,
-    review: 'Très bien',
-    quotes: [{ id: 'q', text: 'Citation' }],
+    papers: [{ id: 'review', title: 'Avis', blocks: [{ id: 'first', text: 'Très bien' }] }],
   }))
   await addBook({ title: 'À lire', authors: [], status: 'a_lire' })
   await addBook({ title: 'Voulu', authors: ['B', 'C'], pageCount: 300 })

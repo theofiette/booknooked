@@ -8,6 +8,8 @@
 // - the exported theme: roles (surface.window, text.muted, paper.grid…).
 //   Components only know these names.
 
+import { drawFasteners } from './fasteners.ts'
+
 const tartan = {
   forest: '#2c3a2c',
   burgundy: '#7a2a2a',
@@ -201,7 +203,7 @@ export const theme = {
     // What is printed on each paper, over its color (CSS `background-image`).
     prints: {
       grid: `linear-gradient(${penLine} 1px, transparent 1px), linear-gradient(90deg, ${penLine} 1px, transparent 1px)`,
-      ruled: `linear-gradient(90deg, transparent 30px, ${fade(ink.marginRed, 0.45)} 30px 31px, transparent 31px), repeating-linear-gradient(0deg, transparent 0 23px, ${penLineStrong} 23px 24px)`,
+      ruled: `linear-gradient(90deg, transparent 30px, ${fade(ink.marginRed, 0.45)} 30px 31px, transparent 31px), repeating-linear-gradient(180deg, transparent 0 23px, ${penLineStrong} 23px 24px)`,
       kraft: kraftPrint,
     },
     gridSize: '16px 16px',
@@ -220,8 +222,11 @@ export const theme = {
     muted: '#4a3f30', // muted text, readable on every paper color
     photo: '#fffdf8', // border of a picture
     corner: `linear-gradient(135deg, transparent 50%, ${fade(ink.main, 0.35)} 50%)`, // resize corner
-    ribbon: `linear-gradient(180deg, ${fade(cream.paper, 0.5)} 1px, transparent 1px 100%), linear-gradient(0deg, ${fade(cream.paper, 0.5)} 1px, transparent 1px 100%), ${tartan.burgundy}`,
-    pin: `radial-gradient(circle at 38% 34%, ${washed.burgundy} 0 18%, ${ink.marginRed} 22%)`,
+    // What holds the papers, besides the tape (see theme/fasteners.ts).
+    fasteners: drawFasteners({
+      pin: ink.marginRed,
+      clip: ink.main,
+    }),
     tape: 'rgba(232, 222, 190, 0.8)',
     // Papers of the user's own sections, one after the other.
     tints: [pastel.pink, pastel.mint, pastel.blue, pastel.yellow],
@@ -232,8 +237,7 @@ export const theme = {
     // Holes punched in the binding: the window shows through. 'round' fits a
     // whole number of holes in the height, so that none is cut.
     holes: 'radial-gradient(circle, transparent 4px, #000 4.5px) 0 0 / 100% 28px round',
-    // Swallow-tailed ends.
-    ribbon: 'polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%)',
+    corner: 'polygon(100% 0, 100% 100%, 0 100%)', // resize corner
     ticket: ticketMask(9),
     tagTicket: ticketMask(5),
     tagTorn:
@@ -253,7 +257,6 @@ export const theme = {
     // Used as `filter`, so the shadow follows the torn and notched edges.
     paper: 'drop-shadow(0 1px 0 rgba(0, 0, 0, 0.06)) drop-shadow(0 4px 5px rgba(0, 0, 0, 0.12))',
     paperLifted: 'drop-shadow(0 2px 0 rgba(0, 0, 0, 0.06)) drop-shadow(0 12px 12px rgba(0, 0, 0, 0.22))',
-    pin: '1px 3px 3px rgba(0, 0, 0, 0.35)',
     peek: '0 1px 4px rgba(0, 0, 0, 0.3)', // sheet sliding out of a book
     tape: '0 1px 2px rgba(0, 0, 0, 0.1)',
   },
@@ -344,6 +347,7 @@ export const theme = {
     tabPadding: '14px 18px',
     contentMaxWidth: '760px', // search, add-a-book form, settings
     sheetAsideWidth: '230px', // left column of the book page
+    summaryLines: 8, // lines of the publisher's summary before it is cut
     ringsWidth: '26px',
     coverSpineWidth: '10px',
     coverThumbWidth: '48px', // cover in the search results
@@ -363,7 +367,8 @@ export const theme = {
     coverAspectRatio: '2 / 3', // every cover, real or fake
     controlHeight: '42px', // text fields and menus
     textAreaMinHeight: '120px',
-    paperTextMinHeight: '72px', // text field on a paper of the notebook
+    paperTextMinHeight: '72px', // text alone on a paper of the notebook
+    blockTextMinHeight: '24px', // one text among several: one line
     colorSwatchSize: '28px', // color choices of a tag or category
     swatchBorderWidth: '2px', // outline of the chosen color or shape
     shapeSampleWidth: '44px', // tag shape in the shape choices
@@ -404,23 +409,33 @@ export const theme = {
     focusOffset: '2px',
     iconStroke: 1.5, // thin line of the icons
     // Notebook: a dense collage, where each paper overlaps the previous one.
-    stickerRowMinHeight: '36px', // tags not glued on the page
+    stickerRowMinHeight: '40px', // tags not glued on the page
+    stampSpace: '110px', // kept free on its right for the « LU » stamp
+    blockFrame: '12px', // edge that moves a text of a paper: half a ruled line
+    blockMinWidth: 80, // narrowest text of a paper, in pixels
+    ruledLine: 24, // distance between two lines of the ruled paper, in pixels
     pieceMinWidth: 150, // narrowest paper or picture, in pixels
     cornerSize: '20px', // resize corner of a paper
     dragScrollEdge: 60, // edge that scrolls the page or the timeline during a drag, in pixels
     frontLevel: 100000, // above every piece of the page
+    newPieceWidth: 0.45, // new paper or picture, share of the page
     photoPadding: '10px 10px 6px',
-    pagePadding: '30px 26px 40px',
+    pagePadding: '26px 26px 40px',
+    pageFreeSpace: '120px', // always empty below the pieces, to click on
+    floatingPanelMaxWidth: '640px',
+    floatingPanelEdge: 16, // gap kept with the edges of the window, in pixels
     paperWidths: ['96%', '92%', '88%', '94%', '90%'],
     paperPadding: '18px 20px 24px',
-    ruledPadding: '18px 20px 24px 42px',
+    ruledPadding: '31px 20px 24px 42px', // the text sits on the lines, drawn every 24px from the top
+    paperPanelTop: '58px', // panel that chooses the paper, below the title
+    paperPanelWidth: 374, // every color on one row, in pixels
+    paperPanelPadding: '12px',
     kraftPadding: '20px 28px',
     tapeWidth: '74px',
     tapeHeight: '20px',
-    ribbonHeight: '16px',
-    pinSize: '16px',
     tapeTop: '-10px',
     tapeLefts: ['40%', '12px', '68%'],
+    clipLefts: ['46%', '1px', '75%'], // in the margin of the paper, beside its title
     stampBorderWidth: '3px',
     stampRight: '20px',
     stampTop: '14px',
