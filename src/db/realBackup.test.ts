@@ -10,7 +10,8 @@ import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { buildBackup, parseBackup } from '../services/backup'
-import { leaveV1, losses, read, v1Database, V2Database } from '../test/v1Database'
+import { leaveV1, losses, read, v1Database } from '../test/v1Database'
+import { BookNookedDatabase } from './database'
 import { readLibrary, replaceLibrary } from './library'
 import { copyBeforeUpgrade, readCopy, SafetyCopyDatabase } from './safetyCopy'
 
@@ -29,10 +30,10 @@ if (!path) {
       await leaveV1(NAME, backup)
 
       const copies = new SafetyCopyDatabase('real-backup-copies')
-      expect(await copyBeforeUpgrade(new V2Database(NAME), copies)).toBe(true)
+      expect(await copyBeforeUpgrade(new BookNookedDatabase(NAME), copies)).toBe(true)
       expect(losses(backup, parseBackup(JSON.stringify(await readCopy(3, copies))))).toEqual([])
 
-      const v2 = new V2Database(NAME)
+      const v2 = new BookNookedDatabase(NAME)
       await v2.open()
       expect(v2.verno).toBe(4)
       expect(losses(backup, await read(v2))).toEqual([])

@@ -12,15 +12,17 @@ import { Icon } from '../components/Icon'
 import { IconButton } from '../components/IconButton'
 import { Notebook } from '../components/Notebook'
 import { PageTitle } from '../components/PageTitle'
+import { PlanField } from '../components/PlanField'
 import { ReadingDateFields } from '../components/ReadingDateFields'
 import { ReadingSheetEditor } from '../components/ReadingSheetEditor'
 import { StarRating } from '../components/StarRating'
+import { StatusActions } from '../components/StatusActions'
 import { deleteBook, DuplicateBookError, updateBook } from '../db/books'
 import type { BookChanges } from '../domain/book'
 import { bookFormFromBook, bookFormToChanges, parseAuthors, type BookFormValues } from '../domain/bookForm'
 import { findDuplicate } from '../domain/duplicates'
 import { canRate, isBookStatus, STATUS_LABELS } from '../domain/status'
-import { BOOK_STATUSES, type Book } from '../domain/types'
+import { BOOK_STATUSES, type Book, type BookStatus } from '../domain/types'
 import { useBook } from '../hooks/useBook'
 import { useBooks } from '../hooks/useBooks'
 import { useTagCategories, useTags } from '../hooks/useTags'
@@ -29,7 +31,8 @@ import { capsLabel, serifTitle } from '../theme/mixins'
 // BookPage
 // Inputs: the book id, read from the address (#/livres/:id).
 // Output: the book page: « Retour »; in a column on the left,
-// the cover, title and authors, status, reading dates (planned or real), then
+// the cover, title and authors, status with its quick changes, month
+// planned for a book to read, reading dates once it is started, then
 // half-star rating for a book read
 // (« lu ») only; the book's information (pages, language, publication
 // date, publisher's summary when there is one), which only becomes
@@ -103,6 +106,14 @@ function BookDetails({
       console.error('Could not update the book', failure)
       setError('La modification a échoué. Réessayer.')
     }
+  }
+
+  // changeStatus
+  // In: the new status. Out: nothing.
+  // Effects: database; plays the stamp when the book has just been read.
+  function changeStatus(status: BookStatus) {
+    setJustRead(status === 'lu')
+    void save({ status })
   }
 
   // saveForm
@@ -210,8 +221,7 @@ function BookDetails({
                 value={book.status}
                 onChange={(e) => {
                   if (isBookStatus(e.target.value)) {
-                    setJustRead(e.target.value === 'lu')
-                    void save({ status: e.target.value })
+                    changeStatus(e.target.value)
                   }
                 }}
               >
@@ -222,6 +232,10 @@ function BookDetails({
                 ))}
               </Select>
             </Field>
+            <StatusActions book={book} checkbox={book.status === 'a_lire'} onStatus={changeStatus} />
+            {book.status === 'a_lire' && (
+              <PlanField book={book} books={books ?? []} onSave={(plannedFor) => void save({ plannedFor })} />
+            )}
             <ReadingDateFields book={book} onSave={(changes) => void save(changes)} />
             {canRate(book.status) && (
               <div>

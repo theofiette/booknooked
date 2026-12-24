@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { areDatesInOrder, datesForStatus, dayOf, dayToNumber, isDay, moveDates, numberToDay } from './readingDates'
+import { areDatesInOrder, datesForStatus, dayOf, dayToNumber, isDay, numberToDay } from './readingDates'
 
 const TODAY = '2026-12-22'
 
@@ -56,18 +56,5 @@ describe('datesForStatus', () => {
     const reading = { status: 'en_cours', startDate: '2026-12-01' } as const
     expect(datesForStatus(reading, 'a_lire', TODAY)).toEqual({})
     expect(datesForStatus(reading, 'voulu', TODAY)).toEqual({})
-  })
-})
-
-describe('moveDates', () => {
-  it('keeps the length of the reading', () => {
-    expect(moveDates({ startDate: '2026-12-28', endDate: '2027-01-02' }, '2027-02-26')).toEqual({
-      startDate: '2027-02-26',
-      endDate: '2027-03-03',
-    })
-  })
-
-  it('gives only a start when there was no full plan', () => {
-    expect(moveDates({ endDate: '2026-12-28' }, TODAY)).toEqual({ startDate: TODAY })
   })
 })

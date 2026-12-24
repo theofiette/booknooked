@@ -7,6 +7,7 @@ import { restoreDrafts } from './db/drafts'
 import { copyBeforeUpgrade } from './db/safetyCopy'
 import { loadDrafts } from './services/drafts'
 import { requestPersistentStorage } from './services/persistence'
+import { forgetWhimsicalChoice } from './services/whimsical'
 import './theme/fonts.css'
 
 // Entry point: mounts <App /> into the #root element of index.html.
@@ -19,6 +20,8 @@ if (!rootElement) {
 requestPersistentStorage(navigator.storage).catch((error: unknown) => {
   console.error('Could not ask for persistent storage', error)
 })
+
+forgetWhimsicalChoice()
 
 // launch
 // In: the React root. Out: a promise resolved once something is shown.

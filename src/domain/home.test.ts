@@ -13,19 +13,26 @@ function book(title: string, status: BookStatus, endDate?: string): Book {
 const summary = (books: Book[]) => yearShelves(books, 2026).map((s) => [s.year, s.books.map((b) => b.title)])
 
 describe('yearShelves', () => {
-  it('always has the current year, even empty', () => {
+  it('has every year since 2026, even empty', () => {
     expect(summary([])).toEqual([[2026, []]])
+    expect(yearShelves([book('A', 'lu', '2028-01-01')], 2028).map((s) => [s.year, s.books.length])).toEqual([
+      [2026, 0],
+      [2027, 0],
+      [2028, 1],
+    ])
+  })
+
+  it('has no year before 2026 nor after the current one', () => {
+    expect(summary([book('A', 'lu', '2025-12-31'), book('B', 'lu', '2027-01-01')])).toEqual([[2026, []]])
   })
 
   it('puts each read book in the year it was finished, in reading order', () => {
     const books = [
       book('C', 'lu', '2026-03-01'),
-      book('A', 'lu', '2024-12-31'),
       book('B', 'lu', '2026-01-01'),
       book('Au', 'lu', '2026-01-01'),
     ]
     expect(summary(books)).toEqual([
-      [2024, ['A']],
       [2026, ['Au', 'B', 'C']],
     ])
   })

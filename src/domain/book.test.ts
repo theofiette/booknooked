@@ -5,13 +5,13 @@ const NOW = '2026-12-21T10:00:00.000Z'
 const LATER = '2026-12-22T10:00:00.000Z'
 
 describe('createBook', () => {
-  it('fills the defaults: voulu, no tags, empty sheet', () => {
+  it('fills the defaults: a_lire, no tags, empty sheet', () => {
     const book = createBook({ title: 'Fourth Wing', authors: ['Rebecca Yarros'] }, 'id-1', NOW)
     expect(book).toEqual({
       id: 'id-1',
       title: 'Fourth Wing',
       authors: ['Rebecca Yarros'],
-      status: 'voulu',
+      status: 'a_lire',
       tagIds: [],
       sheet: emptyReadingSheet(),
       createdAt: NOW,

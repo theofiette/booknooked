@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createBook } from './book'
-import { bandMonths, bandSpan, booksInTheWay, edgeScroll, monthLabel, placeOnRows, spanLabel, type BandSpan } from './readingBand'
+import { bandMonths, bandSpan, booksInTheWay, edgeScroll, monthLabel, placeOnRows, placePlanned, plannedSpans, spanLabel, type BandSpan } from './readingBand'
 import { dayToNumber, numberToDay } from './readingDates'
 import type { Book } from './types'
 
@@ -18,9 +18,9 @@ function days(b: Book): [string, string] | undefined {
 }
 
 describe('bandSpan', () => {
-  it('leaves out wanted books and books without a date', () => {
+  it('leaves out books to buy or to read, and books without a date', () => {
     expect(days(book('A'))).toBeUndefined()
-    expect(days(book('A', { status: 'a_lire', endDate: TODAY }))).toBeUndefined()
+    expect(days(book('A', { status: 'a_lire', startDate: TODAY, endDate: TODAY }))).toBeUndefined()
     expect(days(book('A', { status: 'lu' }))).toBeUndefined()
   })
 
@@ -32,6 +32,45 @@ describe('bandSpan', () => {
 
   it('shows a read book with a single date on that day', () => {
     expect(days(book('A', { status: 'lu', endDate: '2026-05-04' }))).toEqual(['2026-05-04', '2026-05-04'])
+  })
+})
+
+describe('plannedSpans', () => {
+  const plan = (title: string, plannedFor?: string, queuePosition?: number) =>
+    book(title, { status: 'a_lire', plannedFor, queuePosition })
+  const spans = (books: Book[], today = TODAY) =>
+    plannedSpans(books, today).map((s) => [s.book.title, numberToDay(s.start), numberToDay(s.end)])
+
+  it('shares a month between its books, in reading order', () => {
+    expect(spans([plan('B', '2027-01', 2), plan('A', '2027-01', 1)])).toEqual([
+      ['A', '2027-01-01', '2027-01-15'],
+      ['B', '2027-01-16', '2027-01-31'],
+    ])
+  })
+
+  it('only uses the days left in the current month, or its last day', () => {
+    expect(spans([plan('A', '2026-12')])).toEqual([['A', '2026-12-23', '2026-12-31']])
+    expect(spans([plan('A', '2026-12')], '2026-12-31')).toEqual([['A', '2026-12-31', '2026-12-31']])
+  })
+
+  it('leaves out books without a month, late, or not to read', () => {
+    expect(spans([plan('A'), plan('B', '2026-11'), book('C', { status: 'lu', endDate: TODAY })])).toEqual([])
+  })
+
+  it('gives each book at least a day when a month has more books than days', () => {
+    const many = Array.from({ length: 12 }, (_, i) => plan(`Livre ${i}`, '2026-12', i))
+    expect(plannedSpans(many, TODAY)).toHaveLength(12)
+    expect(plannedSpans(many, TODAY).every((s) => s.end >= s.start && numberToDay(s.end) <= '2026-12-31')).toBe(true)
+  })
+})
+
+describe('placePlanned', () => {
+  const span = (title: string, start: number, end: number): BandSpan => ({ book: book(title), start, end })
+
+  it('puts planned books on the free rows without moving the readings', () => {
+    const placed = placeOnRows([span('A', 0, 3), span('B', 8, 9)], 10) // A takes days 0-9, B days 8-17
+    const planned = placePlanned(placed, 10, [span('C', 9, 9), span('D', 10, 10), span('E', 18, 30)], 5)
+    expect(planned.map((p) => [p.book.title, p.row])).toEqual([['C', 2], ['D', 0], ['E', 0]])
   })
 })
 
@@ -70,8 +109,7 @@ describe('labels', () => {
       const span = bandSpan(book('A', fields), TODAY)
       return span && spanLabel(span)
     }
-    expect(label({ status: 'a_lire', startDate: '2027-01-05', endDate: '2027-01-12' })).toBe('5 janv. – 12 janv.')
-    expect(label({ status: 'a_lire', startDate: '2027-01-05' })).toBe('Dès le 5 janv.')
+    expect(label({ status: 'en_cours', startDate: '2026-12-20', endDate: '2027-01-05' })).toBe('20 déc. – 5 janv.')
     expect(label({ status: 'en_cours', startDate: '2026-12-02' })).toBe('Depuis le 2 déc.')
     expect(label({ status: 'en_cours' })).toBe('En cours')
     expect(label({ status: 'lu', endDate: '2026-05-04' })).toBe('4 mai')

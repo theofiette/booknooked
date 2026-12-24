@@ -13,7 +13,7 @@ export const paths = {
 export type AppPath = (typeof paths)[keyof typeof paths]
 
 /** Color of a folder tab: a key of theme.tabTint. */
-export type TabTint = 'burgundy' | 'sage' | 'mustard' | 'slate' | 'blue'
+export type TabTint = 'burgundy' | 'sage' | 'mustard' | 'slate' | 'blue' | 'pink'
 
 export interface NavItem {
   path: AppPath

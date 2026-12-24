@@ -3,17 +3,17 @@ import { Backdrop } from '../components/Backdrop'
 import { Button } from '../components/Button'
 import { GlobalStyle } from '../theme/GlobalStyle'
 import { dialogWindow, serifTitle } from '../theme/mixins'
-import { whimsicalTheme } from '../theme/whimsical/theme'
+import { theme } from '../theme/theme'
 
 // CopyFailedScreen
 // Inputs: onRetry, called on « Réessayer ».
 // Output: the screen shown in place of the app when the library could not be
-// copied before its upgrade, in the whimsical look, the only one of the V2. It must not read the library: opening its
+// copied before its upgrade. It must not read the library: opening its
 // database would upgrade it.
 // Effects: none besides calling onRetry.
 export function CopyFailedScreen({ onRetry }: { onRetry: () => void }) {
   return (
-    <ThemeProvider theme={whimsicalTheme}>
+    <ThemeProvider theme={theme}>
       <GlobalStyle />
       <Backdrop />
       <Center>

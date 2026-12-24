@@ -1,9 +1,8 @@
 // Test helpers: the database exactly as the V1 delivered on 2026-12-23
-// declares it (commit 44d9522), and the V2 that must open it. Never change
+// declares it (commit 44d9522). Never change
 // v1Database to make a test pass: it stands for the user's own database.
 
 import { Dexie } from 'dexie'
-import { BookNookedDatabase } from '../db/database'
 
 /** The rows of the four tables of the V1, as they are stored. */
 export type RawLibrary = Record<'books' | 'tagCategories' | 'tags' | 'images', unknown[]>
@@ -24,22 +23,6 @@ export function v1Database(name: string): Dexie {
   database.version(2).stores({ images: 'id, bookId' })
   database.version(3)
   return database
-}
-
-/**
- * The V2's database. Until the real version 4 exists (step 4 of the plan),
- * a trial one adds a table and an index; step 4 replaces this class by
- * BookNookedDatabase itself.
- */
-export class V2Database extends BookNookedDatabase {
-  /** In: the database name. Out: a database object, not opened yet. Effects: none. */
-  constructor(name: string) {
-    super(name)
-    this.version(4).stores({
-      books: 'id, status, *tagIds, *authors, language, rating, createdAt, googleBooksId, trialId',
-      trials: 'id',
-    })
-  }
 }
 
 /**

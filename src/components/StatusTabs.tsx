@@ -1,11 +1,11 @@
-import styled, { css } from 'styled-components'
+import styled from 'styled-components'
 import { BOOK_LIST_TABS, type BookListTab } from '../domain/bookList'
 import { statusRow } from '../theme/whimsical/look'
 
 // StatusTabs
 // Inputs: current, the selected tab; counts, the number of books in each
 // tab; onChange, called with the tab the user picks.
-// Output: the row of status tabs (Tous, En cours, Lus, DNF, Voulus,
+// Output: the row of status tabs (Tous, En cours, Lus, DNF, À acheter,
 // TBR), each with its number of books.
 // Effects: none besides calling onChange.
 export function StatusTabs({
@@ -32,53 +32,30 @@ const Row = styled.div`
   display: flex;
   flex-wrap: wrap;
   align-self: flex-start;
-  gap: ${({ theme }) => theme.spacing.xs};
+  gap: ${({ theme }) => theme.spacing.md};
   padding: ${({ theme }) => theme.spacing.xs};
-  border-radius: ${({ theme }) => theme.radii.segmented};
-  background: ${({ theme }) => theme.surface.segmented};
   /* Between two golden lines, on the page itself. */
-  ${({ theme }) =>
-    theme.whimsical &&
-    css`
-      gap: ${theme.spacing.md};
-      border: solid ${statusRow.line};
-      border-width: ${statusRow.lineWidth};
-      border-radius: 0;
-      background: none;
-    `}
+  border: solid ${statusRow.line};
+  border-width: ${statusRow.lineWidth};
 `
 
+// Old printed letters; the chosen one is highlighted with a marker.
 const Tab = styled.button`
-  padding: ${({ theme }) => `${theme.spacing.sm} ${theme.spacing.md}`};
+  padding: ${statusRow.padding};
   border: none;
-  border-radius: ${({ theme }) => theme.radii.control};
+  border-radius: 0;
   background: none;
   color: ${({ theme }) => theme.text.main};
   font: inherit;
-  font-size: ${({ theme }) => theme.fontSizes.small};
+  font-family: ${({ theme }) => theme.fonts.title};
+  font-size: ${statusRow.fontSize};
   cursor: pointer;
   transition: background ${({ theme }) => theme.motion.fade};
 
   &[aria-selected='true'] {
-    background: ${({ theme }) => theme.surface.segment};
-    box-shadow: ${({ theme }) => theme.shadows.segment};
+    background: ${statusRow.marker};
     font-weight: ${({ theme }) => theme.fontWeights.bold};
   }
-
-  /* Old printed letters; the chosen one is highlighted with a marker. */
-  ${({ theme }) =>
-    theme.whimsical &&
-    css`
-      padding: ${statusRow.padding};
-      border-radius: 0;
-      font-family: ${theme.fonts.title};
-      font-size: ${statusRow.fontSize};
-
-      &[aria-selected='true'] {
-        background: ${statusRow.marker};
-        box-shadow: none;
-      }
-    `}
 `
 
 const Count = styled.span`

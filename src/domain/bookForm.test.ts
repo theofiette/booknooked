@@ -13,11 +13,11 @@ import {
 } from './bookForm'
 
 describe('emptyBookForm', () => {
-  it('starts empty with the default status voulu', () => {
+  it('starts empty with the default status a_lire', () => {
     const values = emptyBookForm()
     expect(values.title).toBe('')
     expect(values.googleBooksId).toBeUndefined()
-    expect(values.status).toBe('voulu')
+    expect(values.status).toBe('a_lire')
   })
 })
 
@@ -42,7 +42,7 @@ describe('bookFormFromSource', () => {
       language: 'en',
       publishedDate: '1990',
       description: 'Armageddon.',
-      status: 'voulu',
+      status: 'a_lire',
     })
   })
 
@@ -116,7 +116,7 @@ describe('bookFormToInput', () => {
 })
 
 describe('bookInputFromSource', () => {
-  it('saves a search result as is, with the status voulu', () => {
+  it('saves a search result as is, with the status a_lire', () => {
     expect(
       bookInputFromSource({
         googleBooksId: 'g1',
@@ -134,7 +134,7 @@ describe('bookInputFromSource', () => {
       language: 'fr',
       publishedDate: undefined,
       description: undefined,
-      status: 'voulu',
+      status: 'a_lire',
     })
   })
 

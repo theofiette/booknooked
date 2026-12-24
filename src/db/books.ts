@@ -5,10 +5,24 @@ import {
   type NewBookInput,
 } from '../domain/book'
 import { findDuplicate } from '../domain/duplicates'
-import { areDatesInOrder, datesForStatus, dayOf, isDay, moveDates } from '../domain/readingDates'
-import { moveId, positionUpdates, zoneBooks, zoneOfBook, ZONE_STATUS, type TimelineZone } from '../domain/timeline'
+import { areDatesInOrder, datesForStatus, dayOf, isDay } from '../domain/readingDates'
+import {
+  booksOfList,
+  insertInList,
+  isMonth,
+  isPlan,
+  listOfBook,
+  positionUpdates,
+  slotOfBook,
+  UNDATED,
+  type PlanList,
+  type PlanSlot,
+} from '../domain/readingPlan'
 import type { Book, ReadingSheet } from '../domain/types'
 import { db } from './database'
+
+/** Clears both reading dates. */
+const NO_DATES = { startDate: undefined, endDate: undefined } as const
 
 /** Thrown by addBook when the book is already in the library. */
 export class DuplicateBookError extends Error {
@@ -27,9 +41,9 @@ export class DuplicateBookError extends Error {
 
 /**
  * Adds a new book.
- * In: the book's fields (status defaults to 'voulu').
+ * In: the book's fields (status defaults to 'a_lire').
  * Out: the saved book, with its new id and dates. A book added as 'a_lire'
- * goes to the end of the timeline, one added as 'voulu' to the top of the
+ * goes to the end of the books to read, one added as 'voulu' to the top of the
  * wanted list, one added as 'en_cours' starts today; one added as 'lu'
  * has no date, since it may have been read long ago. Effects: database. Throws
  * DuplicateBookError, and saves nothing, if the library already has the
@@ -72,11 +86,12 @@ export async function listBooks(): Promise<Book[]> {
  * Changes a book.
  * In: the book id and the changes (a field set to undefined is removed).
  * Out: the updated book. A new status also updates the reading dates (see
- * datesForStatus), except those given in the changes. A book that becomes
- * 'a_lire', or loses its planned start, goes to the end of the list of
- * books to read; one that becomes 'voulu', to the top of the wanted list;
- * the list it leaves is renumbered. Effects: database. Throws if the book
- * does not exist or if a date is invalid or the end before the start, and
+ * datesForStatus), except those given in the changes; a book to buy has no
+ * plan. A new plan erases the days planned by the V1. A book that
+ * becomes 'a_lire' goes to the end of the books to read; one that becomes
+ * 'voulu', to the top of the wanted list; the list it leaves is renumbered.
+ * Effects: database. Throws if the book does not exist, if a date or the
+ * plan is invalid or the end before the start, and
  * throws DuplicateBookError (saving nothing) if a new title or first
  * author makes it identical to another book of the library.
  */
@@ -87,9 +102,15 @@ export async function updateBook(id: string, changes: BookChanges): Promise<Book
       throw new Error(`Book not found: ${id}`)
     }
     const now = new Date()
-    const dates = datesForStatus(current, changes.status ?? current.status, dayOf(now))
-    const updated = applyBookChanges(current, { ...dates, ...changes }, now.toISOString())
+    const status = changes.status ?? current.status
+    const dates = { ...NO_DATES, ...datesForStatus(current, status, dayOf(now)) }
+    const plan = status === 'voulu' ? { plannedFor: undefined } : {}
+    const replanned = 'plannedFor' in changes && status === 'a_lire' ? NO_DATES : {}
+    const updated = applyBookChanges(current, { ...dates, ...plan, ...replanned, ...changes }, now.toISOString())
     checkDates(updated)
+    if (updated.plannedFor !== undefined && !isPlan(updated.plannedFor)) {
+      throw new Error(`Invalid plan: ${updated.plannedFor}`)
+    }
     if (changes.title !== undefined || changes.authors !== undefined) {
       const others = (await db.books.toArray()).filter((b) => b.id !== id)
       const existing = findDuplicate(updated, others)
@@ -102,33 +123,32 @@ export async function updateBook(id: string, changes: BookChanges): Promise<Book
 }
 
 /**
- * Puts a book at a given place of one of the two timeline lists: moves it
- * inside its list, or brings it from the other list, which changes its
- * status (« a_lire » for the timeline, « voulu » for the wanted list). A
- * book with planned dates loses them.
- * In: the book id, the target list ('queue' or 'wanted') and the book's
- * new index in it (0 = top; clamped to the end). Out: the updated book.
- * Positions of both lists stay continuous (0, 1, 2…), all in one
- * transaction. Effects: database. Throws if the book does not exist, or
- * if its status is neither « voulu » nor « a_lire ».
+ * Puts a book to read in a slot of the reading plan, at a given place.
+ * In: the book id, a month or UNDATED, and the book's new index in it
+ * (0 = first; clamped to the end). Out: the updated book. Another slot
+ * erases the days planned by the V1. Effects: database, all in one
+ * transaction; positions stay continuous (0, 1, 2…). Throws if the book does
+ * not exist or is not to read, or if the slot is neither of those.
  */
-export async function placeInTimeline(id: string, zone: TimelineZone, index: number): Promise<Book> {
+export async function placeInPlan(id: string, slot: PlanSlot, index: number): Promise<Book> {
   return db.transaction('rw', db.books, async () => {
     const current = await db.books.get(id)
     if (!current) {
       throw new Error(`Book not found: ${id}`)
     }
-    if (current.status !== 'voulu' && current.status !== 'a_lire') {
-      throw new Error(`Book cannot join the timeline from status ${current.status}: ${id}`)
+    if (current.status !== 'a_lire' || !(slot === UNDATED || isMonth(slot))) {
+      throw new Error(`Book cannot go to ${slot} from status ${current.status}: ${id}`)
     }
-    let updated = current
-    if (zoneOfBook(current) !== zone) {
-      const changes = { status: ZONE_STATUS[zone], startDate: undefined, endDate: undefined }
-      updated = await saveInLists(current, applyBookChanges(current, changes, new Date().toISOString()))
+    const now = new Date()
+    const thisMonth = dayOf(now).slice(0, 7)
+    if (slotOfBook(current, thisMonth) !== slot) {
+      const plannedFor = slot === UNDATED ? undefined : slot
+      await db.books.put(applyBookChanges(current, { ...NO_DATES, plannedFor }, now.toISOString()))
     }
-    const others = (await listBooksOf(zone)).map((b) => b.id)
-    await writeOrder(zone, moveId(others, id, index))
-    return (await db.books.get(id)) ?? updated
+    const books = await listBooksOf('plan')
+    const inSlot = books.filter((b) => slotOfBook(b, thisMonth) === slot).map((b) => b.id)
+    await writeOrder('plan', insertInList(books.map((b) => b.id), inSlot, id, index))
+    return (await db.books.get(id)) ?? current
   })
 }
 
@@ -136,37 +156,21 @@ export async function placeInTimeline(id: string, zone: TimelineZone, index: num
  * Puts a book on a row of the horizontal timeline.
  * In: the book id; its row (0 = top); the ids of the books that chose the
  * same row on the same days: they lose their choice, and the timeline
- * places them again; and the first day of the reading, only to plan it: a
- * wanted book then becomes « a_lire » and leaves its list, and a plan that
- * already had an end keeps its length. Out: the updated book. Effects:
- * database, all in one transaction. Throws if the book does not exist, if
- * the day is invalid, or if a day is given and its status is neither
- * « voulu » nor « a_lire ».
+ * places them again. Out: the updated book. Effects: database, all in one
+ * transaction. Throws if the book does not exist.
  */
-export async function placeOnBand(
-  id: string,
-  row: number,
-  inTheWay: readonly string[],
-  startDate?: string,
-): Promise<Book> {
+export async function placeOnBand(id: string, row: number, inTheWay: readonly string[]): Promise<Book> {
   return db.transaction('rw', db.books, async () => {
     const current = await db.books.get(id)
     if (!current) {
       throw new Error(`Book not found: ${id}`)
     }
-    let planned = current
-    if (startDate !== undefined) {
-      if (current.status !== 'voulu' && current.status !== 'a_lire') {
-        throw new Error(`Book cannot be planned from status ${current.status}: ${id}`)
-      }
-      const { endDate } = moveDates(current, startDate)
-      planned = applyBookChanges(current, { status: 'a_lire', startDate, endDate }, new Date().toISOString())
-      checkDates(planned)
-    }
     for (const other of inTheWay) {
       await db.books.update(other, { bandRow: undefined })
     }
-    return saveInLists(current, { ...planned, bandRow: row })
+    const updated = { ...current, bandRow: row }
+    await db.books.put(updated)
+    return updated
   })
 }
 
@@ -219,7 +223,7 @@ export async function editReadingSheet(
  * Deletes a book (the confirmation is asked by the interface).
  * In: the book id. Out: a promise resolved when done; nothing happens if
  * the book does not exist. Effects: database; also deletes its pictures,
- * and renumbers the timeline or
+ * and renumbers the reading plan or
  * the wanted list if the book was in it.
  */
 export async function deleteBook(id: string): Promise<void> {
@@ -230,7 +234,7 @@ export async function deleteBook(id: string): Promise<void> {
     }
     await db.books.delete(id)
     await db.images.where('bookId').equals(id).delete()
-    await compactList(zoneOfBook(book))
+    await compactList(listOfBook(book))
   })
 }
 
@@ -251,46 +255,47 @@ function checkDates(book: Book): void {
 }
 
 /**
- * Saves a changed book and keeps the two lists of the timeline in order.
+ * Saves a changed book and keeps the reading plan and the wanted list in
+ * order.
  * In: the book before and after the change. Out: the book as saved. If it
  * changed list, the one it leaves is renumbered and it enters the new one
  * (see enterList). Effects: database. Must run inside a 'rw' transaction
  * on books.
  */
 async function saveInLists(before: Book, after: Book): Promise<Book> {
-  if (zoneOfBook(before) === zoneOfBook(after)) {
-    await db.books.put(after)
-    return after
-  }
   const saved = { ...after }
-  if (zoneOfBook(after)) {
+  if (before.status !== after.status && (after.status === 'voulu' || after.status === 'a_lire')) {
     delete saved.bandRow // no longer on the horizontal timeline
+  }
+  if (listOfBook(before) === listOfBook(after)) {
+    await db.books.put(saved)
+    return saved
   }
   delete saved.queuePosition
   delete saved.wantedPosition
   await db.books.put(saved)
-  await compactList(zoneOfBook(before))
+  await compactList(listOfBook(before))
   return enterList(saved)
 }
 
 /**
- * Reads the books of one timeline list, in display order.
+ * Reads the books of one list, in saved order.
  * In: the list. Out: its books. Effects: none (read only).
  */
-async function listBooksOf(zone: TimelineZone): Promise<Book[]> {
-  return zoneBooks(await db.books.where('status').equals(ZONE_STATUS[zone]).toArray(), zone)
+async function listBooksOf(list: PlanList): Promise<Book[]> {
+  return booksOfList(await db.books.toArray(), list)
 }
 
 /**
- * Saves the order of one timeline list, as positions 0, 1, 2…
+ * Saves the order of one list, as positions 0, 1, 2…
  * In: the list and its book ids in the new order. Out: a promise resolved
  * when done. Effects: database (only books whose position changes, all in
  * one write: one write per book made adding slow in a long list).
  * Must run inside a 'rw' transaction on books.
  */
-async function writeOrder(zone: TimelineZone, ids: readonly string[]): Promise<void> {
-  const saved = new Map((await listBooksOf(zone)).map((b) => [b.id, b]))
-  const field = zone === 'queue' ? 'queuePosition' : 'wantedPosition'
+async function writeOrder(list: PlanList, ids: readonly string[]): Promise<void> {
+  const saved = new Map((await listBooksOf(list)).map((b) => [b.id, b]))
+  const field = list === 'plan' ? 'queuePosition' : 'wantedPosition'
   const moved = positionUpdates(ids, (x) => saved.get(x)?.[field]).flatMap(({ id, position }) => {
     const book = saved.get(id)
     return book ? [{ ...book, [field]: position }] : []
@@ -305,25 +310,24 @@ async function writeOrder(zone: TimelineZone, ids: readonly string[]): Promise<v
  * Effects: database; nothing without a list.
  * Must run inside a 'rw' transaction on books.
  */
-async function compactList(zone: TimelineZone | undefined): Promise<void> {
-  if (zone) {
-    await writeOrder(zone, (await listBooksOf(zone)).map((b) => b.id))
+async function compactList(list: PlanList | undefined): Promise<void> {
+  if (list) {
+    await writeOrder(list, (await listBooksOf(list)).map((b) => b.id))
   }
 }
 
 /**
- * Places a book in the list it just joined: at the end for « a_lire »
- * without a date, at the top for « voulu ». The book must already be saved, without position.
+ * Places a book in the list it just joined: at the end of the reading plan,
+ * at the top of the wanted list. The book must already be saved, without position.
  * In: the saved book. Out: the book as saved with its position.
  * Effects: database. Must run inside a 'rw' transaction on books.
  */
 async function enterList(book: Book): Promise<Book> {
-  const zone = zoneOfBook(book)
-  if (!zone) {
+  const list = listOfBook(book)
+  if (!list) {
     return book
   }
-  const others = (await listBooksOf(zone)).map((b) => b.id).filter((x) => x !== book.id)
-  const order = zone === 'queue' ? [...others, book.id] : [book.id, ...others]
-  await writeOrder(zone, order)
+  const others = (await listBooksOf(list)).map((b) => b.id).filter((x) => x !== book.id)
+  await writeOrder(list, list === 'plan' ? [...others, book.id] : [book.id, ...others])
   return (await db.books.get(book.id)) ?? book
 }
