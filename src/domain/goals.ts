@@ -156,8 +156,11 @@ function monthState(month: string, start: string, current: string): GoalMonth['s
   return month < current ? 'past' : 'future'
 }
 
-/** Lists the months of a year. In: the year. Out: twelve 'YYYY-MM'. Effects: none. */
-function monthsOf(year: number): string[] {
+/**
+ * Lists the months of a year.
+ * In: the year. Out: twelve 'YYYY-MM'. Effects: none.
+ */
+export function monthsOf(year: number): string[] {
   return Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`)
 }
 
@@ -165,14 +168,17 @@ function monthsOf(year: number): string[] {
  * Lists the books read during a year, first finished first.
  * In: any books and the year. Out: the books « lu » with an end date in it. Effects: none.
  */
-function finishedIn(books: readonly Book[], year: number): Book[] {
+export function finishedIn(books: readonly Book[], year: number): Book[] {
   return books
     .filter((b) => b.status === 'lu' && b.endDate?.startsWith(`${year}-`))
     .sort((a, b) => (a.endDate ?? '').localeCompare(b.endDate ?? '') || a.title.localeCompare(b.title, 'fr'))
 }
 
-/** Gives the month a book was finished. In: a book. Out: 'YYYY-MM', or ''. Effects: none. */
-function monthOf(book: Book): string {
+/**
+ * Gives the month a book was finished.
+ * In: a book. Out: 'YYYY-MM', or ''. Effects: none.
+ */
+export function monthOf(book: Book): string {
   return book.endDate?.slice(0, 7) ?? ''
 }
 

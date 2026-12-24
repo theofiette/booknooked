@@ -10,15 +10,18 @@ import {
   type UniqueIdentifier,
 } from '@dnd-kit/core'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import styled from 'styled-components'
 import { bookPath } from '../app/routes'
 import { BookCover } from '../components/BookCover'
 import { PageTitle } from '../components/PageTitle'
 import { BAND_ID, ReadingBand, type ReadingBandHandle } from '../components/ReadingBand'
 import { ReadingPlan } from '../components/ReadingPlan'
+import { ReadingStatistics } from '../components/ReadingStatistics'
+import { Row, Tab } from '../components/StatusTabs'
 import { placeOnBand, updateBook } from '../db/books'
 import { bandSpan } from '../domain/readingBand'
+import { parseYear } from '../domain/home'
 import { dayOf } from '../domain/readingDates'
 import type { Book, BookStatus } from '../domain/types'
 import { useBooks } from '../hooks/useBooks'
@@ -33,18 +36,30 @@ const bandOnly: CollisionDetection = ({ pointerCoordinates: pointer, droppableRe
   return over ? [{ id: BAND_ID }] : []
 }
 
+/** The two views of the page. */
+type View = 'band' | 'statistics'
+
+/** Names of the address parameters (#/chronologie?vue=statistiques&annee=2025&mois=07). */
+const VIEW_PARAM = 'vue'
+const YEAR_PARAM = 'annee'
+const MONTH_PARAM = 'mois'
+const STATISTICS = 'statistiques'
+
 // TimelinePage
-// Inputs: none.
-// Output: the reading timeline page (#/chronologie): the horizontal timeline
+// Inputs: the view, the year and the month of the statistics, read from the
+// address; absent = the timeline, the current year, the whole year.
+// Output: the reading timeline page (#/chronologie), in two views chosen
+// beside its title: « Statistiques » (see ReadingStatistics) and « Frise »: the horizontal timeline
 // of the books read, abandoned or being read. A book is dragged to another
 // row; planned books show through on it; the end of the bar of a book being read is dragged to plan its last day. « Terminer » sets
 // it to « lu ». A click on a book opens its page, where dates can be typed.
 // Under it, the reading plan (see ReadingPlan).
 // Effects: database (live reads; saves each drop and « Terminer »);
-// navigation to the book page.
+// navigation (address updates, book page).
 export function TimelinePage() {
   const books = useBooks()
   const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [overBand, setOverBand] = useState(false)
   const [row, setRow] = useState(0) // row under the pointer during a drag, 0 = top
@@ -65,11 +80,48 @@ export function TimelinePage() {
     return () => window.removeEventListener('pointermove', follow)
   }, [dragging])
 
+  const view: View = params.get(VIEW_PARAM) === STATISTICS ? 'statistics' : 'band'
+  const title = <TimelineTitle view={view} onChange={showView} />
+
+  // showView
+  // In: the view chosen. Out: nothing. Effects: writes it in the address, in
+  // place of the last one: « back » does not go through the views. The
+  // timeline will show the same days on the way back.
+  function showView(next: View) {
+    band.current?.keepPlace()
+    setParams(next === 'band' ? {} : { [VIEW_PARAM]: STATISTICS }, { replace: true })
+  }
+
   if (!books) {
     return (
       <Page>
-        <PageTitle>Chronologie</PageTitle>
+        {title}
         <Muted role="status">Chargement…</Muted>
+      </Page>
+    )
+  }
+
+  if (view === 'statistics') {
+    const currentYear = Number(today.slice(0, 4))
+    return (
+      <Page>
+        <ReadingStatistics
+          title={title}
+          books={books}
+          year={parseYear(params.get(YEAR_PARAM)) ?? currentYear}
+          month={params.get(MONTH_PARAM)}
+          currentYear={currentYear}
+          onShow={(year, month) =>
+            setParams(
+              {
+                [VIEW_PARAM]: STATISTICS,
+                ...(year === currentYear ? {} : { [YEAR_PARAM]: String(year) }),
+                ...(month === undefined ? {} : { [MONTH_PARAM]: month.slice(5) }),
+              },
+              { replace: true },
+            )
+          }
+        />
       </Page>
     )
   }
@@ -149,7 +201,7 @@ export function TimelinePage() {
       >
         <ReadingBand
           ref={band}
-          title={<PageTitle>Chronologie</PageTitle>}
+          title={title}
           books={books}
           today={today}
           drop={drop}
@@ -170,6 +222,38 @@ export function TimelinePage() {
     </Page>
   )
 }
+
+// TimelineTitle
+// Inputs: view, the view shown; onChange, called with the view picked.
+// Output: the title of the page and, beside it, the tabs « Frise » and
+// « Statistiques ».
+// Effects: none besides calling onChange.
+function TimelineTitle({ view, onChange }: { view: View; onChange: (view: View) => void }) {
+  return (
+    <TitleRow>
+      <PageTitle>Chronologie</PageTitle>
+      <Row role="tablist" aria-label="Vue">
+        <Tab type="button" role="tab" aria-selected={view === 'band'} onClick={() => onChange('band')}>
+          Frise
+        </Tab>
+        <Tab type="button" role="tab" aria-selected={view === 'statistics'} onClick={() => onChange('statistics')}>
+          Statistiques
+        </Tab>
+      </Row>
+    </TitleRow>
+  )
+}
+
+const TitleRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: ${({ theme }) => `${theme.spacing.sm} ${theme.spacing.xl}`};
+
+  & > [role='tablist'] {
+    align-self: center;
+  }
+`
 
 const Page = styled.div`
   display: flex;

@@ -212,6 +212,15 @@ export const theme = {
     // Papers of the user's own sections, one after the other.
     tints: [pastel.pink, pastel.mint, pastel.blue, pastel.yellow],
   },
+  // Library cards of the reading statistics.
+  libraryCard: {
+    paper: '#fdfaf1',
+    guide: '#ece3cc', // tab of a card that is behind
+    margin: fade(ink.marginRed, 0.55), // red line
+    rule: 'rgba(90, 120, 140, 0.32)', // blue lines
+    stamp: fade('#8a2f2b', 0.82), // red ink
+    date: fade('#3d4a78', 0.85), // blue ink of the date stamps
+  },
   // Edges of the papers: clip-path or mask.
   edges: {
     tornBottom: tornBottom(),
@@ -238,6 +247,8 @@ export const theme = {
     // Used as `filter`, so the shadow follows the torn and notched edges.
     paper: 'drop-shadow(0 1px 0 rgba(0, 0, 0, 0.06)) drop-shadow(0 4px 5px rgba(0, 0, 0, 0.12))',
     paperLifted: 'drop-shadow(0 2px 0 rgba(0, 0, 0, 0.06)) drop-shadow(0 12px 12px rgba(0, 0, 0, 0.22))',
+    libraryCard: '0 1px 0 rgba(0, 0, 0, 0.06), 0 6px 14px rgba(0, 0, 0, 0.13)',
+    cardHole: `inset 0 2px 4px rgba(0, 0, 0, 0.35), 0 0 0 1px ${fade(ink.main, 0.14)}`,
     peek: '0 1px 4px rgba(0, 0, 0, 0.3)', // sheet sliding out of a book
     tape: '0 1px 2px rgba(0, 0, 0, 0.1)',
   },
@@ -250,6 +261,9 @@ export const theme = {
     label: '12px', // capitals above a field
     missingVolume: '21px', // « + » in the place of a missing volume
     planCover: '10px', // title on a small fake cover
+    cardStamp: '11px', // « Le mieux noté », on a library card
+    cardDate: '17px', // date stamped on the card of a finished year
+    cardTitle: '19px',
     small: '13px',
     body: '15px',
     cover: '18px', // title on a fake cover
@@ -276,6 +290,7 @@ export const theme = {
   letterSpacing: {
     label: '2px',
     stamp: '4px',
+    card: '1px', // call number and stamps of a library card
   },
   spacing: {
     xs: '4px',
@@ -292,6 +307,8 @@ export const theme = {
     notebook: '10px',
     tab: '0 14px 14px 0',
     addTab: '0 28px 28px 0', // half its height: round
+    libraryCard: '5px',
+    cardGuide: '9px 9px 0 0', // tab of a library card
     cover: '2px 6px 6px 2px',
     spine: '2px',
     pill: '999px',
@@ -315,6 +332,16 @@ export const theme = {
     spineLifted: 'translateY(8px)',
     stamp: 'rotate(-8deg)',
     stampStart: 'rotate(-14deg) scale(1.7)',
+    cardStamp: 'rotate(-4deg)',
+    // Uneven dates of a loan slip, one after the other.
+    cardDates: [
+      'rotate(-3deg)',
+      'rotate(2deg) translateX(4px)',
+      'rotate(-1deg) translateX(-5px)',
+      'rotate(4deg) translateX(3px)',
+      'rotate(-4deg)',
+      'rotate(1deg) translateX(4px)',
+    ],
     tapes: ['rotate(-3deg)', 'rotate(4deg)', 'rotate(-5deg)'],
     // Fixed tilts of the papers and of the tags.
     papers: ['rotate(0.8deg)', 'rotate(-1deg)', 'rotate(1.2deg)', 'rotate(-1.4deg)', 'rotate(0.6deg)'],
@@ -393,6 +420,21 @@ export const theme = {
     planCoverTextPadding: '6px 5px 4px 10px',
     selectedOutline: '3px', // around the selected book
     dropZoneBorderWidth: '2px', // dashed outline of a list of books
+    // Library cards of the reading statistics.
+    cardMarginWidth: '104px', // left of the red line: call number, months, dates
+    cardGutter: '18px', // right of the red line
+    cardHeadMinHeight: '44px',
+    cardHoleSize: '24px',
+    cardHoleBottom: '14px',
+    cardFootHeight: '54px', // room for the hole
+    cardGuidePadding: '6px 22px',
+    cardGuideLift: '3px', // the tab of the card shown is taller
+    cardRowMinHeight: '34px',
+    cardFactsMinWidth: '280px', // then the two halves of a card stack
+    cardListMinWidth: '180px', // languages, authors and tags
+    cardStampBorder: '2px',
+    cardStampPadding: '2px 7px',
+    cardDatePadding: '6px 12px',
     // Sagas page.
     sagaNameWidth: '172px', // name of a saga, on the left of its covers
     sagaHeadHeight: '124px', // the name is centered beside one row of covers
