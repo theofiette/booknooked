@@ -1,5 +1,5 @@
 // Reading dates of a book: a start and an end, to the day. They are
-// planned or real depending on the status (« a_lire »: both planned;
+// planned or real depending on the status (« a_lire »: both planned, only by the V1;
 // « en_cours »: real start, planned end; « lu » and « dnf »: both real).
 // A day is written 'YYYY-MM-DD', without time or time zone.
 // Pure functions: no dependency on React or on the database.
@@ -101,27 +101,11 @@ export function datesForStatus(
 }
 
 /**
- * Moves planned dates to another start, keeping the length of the reading.
- * In: the current dates and the new start. Out: the new dates (still
- * without an end if there was no full plan). Effects: none.
- */
-export function moveDates({ startDate, endDate }: ReadingDates, newStart: string): ReadingDates {
-  if (startDate === undefined || endDate === undefined) {
-    return { startDate: newStart }
-  }
-  const length = dayToNumber(endDate) - dayToNumber(startDate)
-  return { startDate: newStart, endDate: numberToDay(dayToNumber(newStart) + length) }
-}
-
-/**
  * Names the two dates in French, planned or real according to the status.
- * In: the status. Out: the label of the start and of the end. Effects: none.
+ * In: the status of a book started or finished. Out: the label of the start and of the end. Effects: none.
  */
-export function dateLabels(status: BookStatus): { start: string; end: string } {
+export function dateLabels(status: Exclude<BookStatus, 'voulu' | 'a_lire'>): { start: string; end: string } {
   switch (status) {
-    case 'voulu':
-    case 'a_lire':
-      return { start: 'Début prévu', end: 'Fin prévue' }
     case 'en_cours':
       return { start: 'Commencé le', end: 'Fin prévue' }
     case 'lu':

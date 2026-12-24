@@ -29,7 +29,7 @@ const MONTHS_AFTER = 5
 /**
  * Gives the days a book covers on the timeline.
  * In: the book and today. Out: its span, or undefined if it is not on the
- * timeline: a wanted book, or one without any useful date. A book being
+ * timeline: a book to buy or to read, or one without any useful date. A book being
  * read lasts at least until today, and starts today if its start is
  * unknown; a book with a single date covers that day. Effects: none.
  */
@@ -37,10 +37,7 @@ export function bandSpan(book: Book, today: string): BandSpan | undefined {
   const { status, startDate, endDate } = book
   let start: string | undefined
   let end: string | undefined
-  if (status === 'a_lire') {
-    start = startDate
-    end = endDate ?? startDate
-  } else if (status === 'en_cours') {
+  if (status === 'en_cours') {
     start = startDate ?? today
     end = endDate !== undefined && endDate > today ? endDate : today
   } else if (status === 'lu' || status === 'dnf') {
@@ -165,9 +162,6 @@ export function dayLabel(day: number): string {
 export function spanLabel({ book, start, end }: BandSpan): string {
   if (book.status === 'en_cours' && book.endDate === undefined) {
     return book.startDate === undefined ? 'En cours' : `Depuis le ${dayLabel(start)}`
-  }
-  if (book.status === 'a_lire' && book.endDate === undefined) {
-    return `Dès le ${dayLabel(start)}`
   }
   return start === end ? dayLabel(start) : `${dayLabel(start)} – ${dayLabel(end)}`
 }

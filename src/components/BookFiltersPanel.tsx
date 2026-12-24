@@ -2,7 +2,6 @@ import { useId } from 'react'
 import styled from 'styled-components'
 import { capsLabel } from '../theme/mixins'
 import {
-  BOOK_SORTS,
   emptyFilters,
   hasActiveFilters,
   type BookFilters,
@@ -16,7 +15,7 @@ import { Icon } from './Icon'
 import { TagChip } from './TagChip'
 
 // BookFiltersPanel
-// Inputs: filters and sort, the current choices; tags and categories, to
+// Inputs: filters and sort, the current choices; sorts, the orders offered; tags and categories, to
 // build the tag filter; tagsOpen, whether the tag filter is unfolded;
 // onFiltersChange, onSortChange and onTagsOpenChange, called with the new
 // choices.
@@ -30,6 +29,7 @@ import { TagChip } from './TagChip'
 export function BookFiltersPanel({
   filters,
   sort,
+  sorts,
   tags,
   categories,
   tagsOpen,
@@ -39,6 +39,7 @@ export function BookFiltersPanel({
 }: {
   filters: BookFilters
   sort: BookSortKey
+  sorts: readonly { key: BookSortKey; label: string }[]
   tags: readonly Tag[]
   categories: readonly TagCategory[]
   tagsOpen: boolean
@@ -87,13 +88,13 @@ export function BookFiltersPanel({
             id={ids.sort}
             value={sort}
             onChange={(e) => {
-              const found = BOOK_SORTS.find((s) => s.key === e.target.value)
+              const found = sorts.find((s) => s.key === e.target.value)
               if (found) {
                 onSortChange(found.key)
               }
             }}
           >
-            {BOOK_SORTS.map(({ key, label }) => (
+            {sorts.map(({ key, label }) => (
               <option key={key} value={key}>
                 {label}
               </option>

@@ -3,6 +3,7 @@
 // Pure functions: no dependency on React or on the database.
 
 import { normalizeForComparison } from './duplicates'
+import { compareReadingOrder } from './readingPlan'
 import { effectiveRating } from './status'
 import type { Book, BookStatus } from './types'
 
@@ -20,10 +21,11 @@ export const BOOK_LIST_TABS: readonly { tab: BookListTab; label: string }[] = [
 ]
 
 /** Sort orders offered to the user (directions: see sortBooks). */
-export type BookSortKey = 'title' | 'author' | 'rating' | 'createdAt'
+export type BookSortKey = 'plan' | 'title' | 'author' | 'rating' | 'createdAt'
 
 /** The sort orders, in display order, with their French labels. */
-export const BOOK_SORTS: readonly { key: BookSortKey; label: string }[] = [
+const BOOK_SORTS: readonly { key: BookSortKey; label: string }[] = [
+  { key: 'plan', label: 'Ordre de lecture' },
   { key: 'createdAt', label: 'Date d’ajout' },
   { key: 'title', label: 'Titre' },
   { key: 'author', label: 'Auteur' },
@@ -43,7 +45,36 @@ export interface BookListState {
   sort: BookSortKey
 }
 
-export const DEFAULT_SORT: BookSortKey = 'createdAt'
+/**
+ * Lists the sort orders of a tab.
+ * In: the tab. Out: the orders, with their French labels. « Ordre de
+ * lecture » is only for the books to read. Effects: none.
+ */
+export function sortsOf(tab: BookListTab): readonly { key: BookSortKey; label: string }[] {
+  return BOOK_SORTS.filter((s) => s.key !== 'plan' || tab === 'a_lire')
+}
+
+/**
+ * Gives the sort order a tab starts with.
+ * In: the tab. Out: the reading order for the books to read, else the most
+ * recently added first. Effects: none.
+ */
+export function defaultSort(tab: BookListTab): BookSortKey {
+  return tab === 'a_lire' ? 'plan' : 'createdAt'
+}
+
+/**
+ * Changes the tab.
+ * In: the state and the new tab. Out: the new state. The books to read start
+ * in reading order; the other tabs share the same order. Effects: none.
+ */
+export function changeTab(state: BookListState, tab: BookListTab): BookListState {
+  if (tab === state.tab) {
+    return state
+  }
+  const sort = tab === 'a_lire' || state.sort === 'plan' ? defaultSort(tab) : state.sort
+  return { ...state, tab, sort }
+}
 
 /**
  * Builds the starting state of the list page.
@@ -51,7 +82,7 @@ export const DEFAULT_SORT: BookSortKey = 'createdAt'
  * Effects: none.
  */
 export function defaultBookListState(): BookListState {
-  return { tab: 'tous', filters: emptyFilters(), sort: DEFAULT_SORT }
+  return { tab: 'tous', filters: emptyFilters(), sort: defaultSort('tous') }
 }
 
 /**
@@ -115,7 +146,9 @@ export function authorSortKey(name: string): string {
 
 /**
  * Sorts books without changing the given array.
- * In: the books and the sort key. Out: a new sorted array.
+ * In: the books, the sort key and the current month ('' = no month is over,
+ * only used by 'plan'). Out: a new sorted array.
+ * - plan: planned reading order (see compareReadingOrder);
  * - title: A → Z;
  * - author: A → Z on the first author's last name (books without an
  *   author last);
@@ -125,9 +158,10 @@ export function authorSortKey(name: string): string {
  * Ties are broken by title, then by id, so the order never jumps.
  * Effects: none.
  */
-export function sortBooks(books: readonly Book[], key: BookSortKey): Book[] {
+export function sortBooks(books: readonly Book[], key: BookSortKey, thisMonth = ''): Book[] {
   const byTitle = (a: Book, b: Book) => compareText(a.title, b.title) || compareText(a.id, b.id)
   const primary: Record<BookSortKey, (a: Book, b: Book) => number> = {
+    plan: (a, b) => compareReadingOrder(a, b, thisMonth),
     title: () => 0,
     author: (a, b) => {
       const authorA = a.authors[0]
@@ -145,13 +179,14 @@ export function sortBooks(books: readonly Book[], key: BookSortKey): Book[] {
 
 /**
  * Computes the books shown by the list page.
- * In: every book and the page state. Out: the books of the tab that pass
+ * In: every book, the page state and the current month (see sortBooks). Out: the books of the tab that pass
  * every filter, in the chosen order. Effects: none.
  */
-export function visibleBooks(books: readonly Book[], state: BookListState): Book[] {
+export function visibleBooks(books: readonly Book[], state: BookListState, thisMonth = ''): Book[] {
   return sortBooks(
     books.filter((book) => isInTab(book, state.tab) && matchesFilters(book, state.filters)),
     state.sort,
+    thisMonth,
   )
 }
 
@@ -200,8 +235,9 @@ export function parseBookListState(params: URLSearchParams): BookListState {
   if (found) {
     state.tab = found.tab
   }
+  state.sort = defaultSort(state.tab)
   const sort = params.get(PARAMS.sort)
-  const foundSort = BOOK_SORTS.find((s) => s.key === sort)
+  const foundSort = sortsOf(state.tab).find((s) => s.key === sort)
   if (foundSort) {
     state.sort = foundSort.key
   }
@@ -229,7 +265,7 @@ export function serializeBookListState(state: BookListState): URLSearchParams {
   if (state.filters.search !== '') {
     params.set(PARAMS.search, state.filters.search)
   }
-  if (state.sort !== DEFAULT_SORT) {
+  if (state.sort !== defaultSort(state.tab)) {
     params.set(PARAMS.sort, state.sort)
   }
   return params

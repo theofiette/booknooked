@@ -5,6 +5,7 @@ export const paths = {
   home: '/',
   books: '/livres',
   book: '/livres/:id',
+  plan: '/previsions',
   timeline: '/chronologie',
   addBook: '/ajouter',
   settings: '/reglages',
@@ -13,7 +14,7 @@ export const paths = {
 export type AppPath = (typeof paths)[keyof typeof paths]
 
 /** Color of a folder tab: a key of theme.tabTint. */
-export type TabTint = 'burgundy' | 'sage' | 'mustard' | 'slate' | 'blue'
+export type TabTint = 'burgundy' | 'sage' | 'mustard' | 'slate' | 'blue' | 'pink'
 
 export interface NavItem {
   path: AppPath
@@ -25,6 +26,7 @@ export interface NavItem {
 export const mainNav: readonly NavItem[] = [
   { path: paths.home, label: 'Accueil', tint: 'burgundy' },
   { path: paths.books, label: 'Mes livres', tint: 'mustard' },
+  { path: paths.plan, label: 'Prévisions', tint: 'pink' },
   { path: paths.timeline, label: 'Chronologie', tint: 'sage' },
 ]
 

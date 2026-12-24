@@ -8,11 +8,11 @@ import { Field, Input } from './Field'
 // ReadingDateFields
 // Inputs: book, the book shown; onSave, called with the changed date.
 // Output: the start and the end of the reading, in two date fields named
-// after the status (« Début prévu », « Commencé le », « Terminé le »…).
-// Nothing for a wanted book, which is not planned yet.
+// after the status (« Commencé le », « Fin prévue », « Terminé le »…).
+// Nothing for a book not started yet.
 // Effects: none besides calling onSave (the caller saves).
 export function ReadingDateFields({ book, onSave }: { book: Book; onSave: (changes: BookChanges) => void }) {
-  if (book.status === 'voulu') {
+  if (book.status === 'voulu' || book.status === 'a_lire') {
     return null
   }
   const labels = dateLabels(book.status)

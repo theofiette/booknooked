@@ -111,7 +111,7 @@ export const theme = {
     hover: fade(ink.main, 0.06),
     selection: washed.mustard, // selected text
     bandCard: '#fbf9f4', // a book of the horizontal timeline: as light as the timeline, but opaque
-    dropZone: fade(washed.sage, 0.3), // timeline list while a book is over it
+    dropZone: fade(washed.sage, 0.3), // list of books while a book is over it
     backdrop: fade(tartan.forest, 0.55), // behind a dialog
   },
   text: {
@@ -130,7 +130,7 @@ export const theme = {
     soft: fade(ink.main, 0.22),
     strong: ink.main,
     today: ink.marginRed, // current day on the timeline
-    planned: ink.secondary, // dashed bar of a planned reading
+    planned: ink.secondary, // grip that chooses the planned end of a reading
   },
   rating: {
     full: ink.main,
@@ -143,6 +143,7 @@ export const theme = {
     mustard: washed.mustard,
     slate: washed.slate,
     blue: pastel.blue,
+    pink: pastel.pink,
   },
   // Bars of the horizontal timeline, by book status.
   bandTint: {
@@ -246,6 +247,7 @@ export const theme = {
   },
   fontSizes: {
     label: '12px', // capitals above a field
+    planCover: '10px', // title on a small fake cover
     small: '13px',
     body: '15px',
     cover: '18px', // title on a fake cover
@@ -293,6 +295,7 @@ export const theme = {
     pill: '999px',
   },
   opacity: {
+    emptyMonth: 0.5, // name of a month without any planned book
     disabled: 0.5,
     dragSource: 0.4, // place left by a book being dragged
     tagOff: '40%', // share of its color kept by a tag that is not chosen
@@ -378,9 +381,15 @@ export const theme = {
     colorSwatchSize: '28px', // color choices of a tag or category
     swatchBorderWidth: '2px', // outline of the chosen color or shape
     shapeSampleWidth: '44px', // tag shape in the shape choices
-    dropZoneMinHeight: '80px', // empty timeline list, still a drop target
-    dropZoneBorderWidth: '2px', // dashed outline of a timeline list
-    queueNumberWidth: '2ch', // place number of a book in the timeline
+    dropZoneMinHeight: '80px', // empty list of books, still a drop target
+    // « Prévisions ». Numbers are pixels, used in computations.
+    planMonthWidth: 196, // two covers side by side
+    planMonthHeight: '206px', // two rows of covers, then the month scrolls
+    planZoneMinHeight: '110px', // one row of covers, then the zone scrolls
+    planCoverWidth: '60px',
+    planCoverTextPadding: '6px 5px 4px 10px',
+    selectedOutline: '3px', // around the selected book
+    dropZoneBorderWidth: '2px', // dashed outline of a list of books
     // Horizontal timeline. Numbers are pixels, used in computations.
     bandDayWidth: 10,
     bandBookMinWidth: 210, // room for a cover and the start of a title
@@ -393,7 +402,7 @@ export const theme = {
     bandTicks: [5, 10, 15, 20, 25], // days written under each month
     bandMarkWidth: '2px', // line of today and of the drop day
     bandScrollSpeed: 900, // at the very edge, during a drag, in pixels per second
-    bandHandleSize: '20px', // area to grab at the end of a planned reading
+    bandHandleSize: '20px', // area to grab at the end of a reading in progress
     bandGripWidth: '5px', // its visible part
     bandGripHeight: '17px',
     bandActionLeft: '48px', // « Commencer » and « Terminer », under the dates

@@ -9,6 +9,28 @@ export const STATUS_LABELS: Readonly<Record<BookStatus, string>> = {
   dnf: 'DNF',
 }
 
+/** A status change offered as a button. */
+export interface StatusStep {
+  label: string
+  status: BookStatus
+}
+
+/** Buttons offered for each status, the main one first. A book to read also
+ * has a checkbox, « Lu ». */
+export const STATUS_STEPS: Readonly<Record<BookStatus, readonly StatusStep[]>> = {
+  voulu: [{ label: 'Passer en TBR', status: 'a_lire' }],
+  a_lire: [
+    { label: 'Commencer', status: 'en_cours' },
+    { label: 'DNF', status: 'dnf' },
+  ],
+  en_cours: [
+    { label: 'Terminer', status: 'lu' },
+    { label: 'DNF', status: 'dnf' },
+  ],
+  lu: [],
+  dnf: [],
+}
+
 /**
  * Tells whether a text is a known status.
  * In: any text (e.g. the value of a <select>). Out: true if it is a

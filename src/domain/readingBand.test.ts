@@ -18,9 +18,9 @@ function days(b: Book): [string, string] | undefined {
 }
 
 describe('bandSpan', () => {
-  it('leaves out wanted books and books without a date', () => {
+  it('leaves out books to buy or to read, and books without a date', () => {
     expect(days(book('A'))).toBeUndefined()
-    expect(days(book('A', { status: 'a_lire', endDate: TODAY }))).toBeUndefined()
+    expect(days(book('A', { status: 'a_lire', startDate: TODAY, endDate: TODAY }))).toBeUndefined()
     expect(days(book('A', { status: 'lu' }))).toBeUndefined()
   })
 
@@ -70,8 +70,7 @@ describe('labels', () => {
       const span = bandSpan(book('A', fields), TODAY)
       return span && spanLabel(span)
     }
-    expect(label({ status: 'a_lire', startDate: '2027-01-05', endDate: '2027-01-12' })).toBe('5 janv. – 12 janv.')
-    expect(label({ status: 'a_lire', startDate: '2027-01-05' })).toBe('Dès le 5 janv.')
+    expect(label({ status: 'en_cours', startDate: '2026-12-20', endDate: '2027-01-05' })).toBe('20 déc. – 5 janv.')
     expect(label({ status: 'en_cours', startDate: '2026-12-02' })).toBe('Depuis le 2 déc.')
     expect(label({ status: 'en_cours' })).toBe('En cours')
     expect(label({ status: 'lu', endDate: '2026-05-04' })).toBe('4 mai')

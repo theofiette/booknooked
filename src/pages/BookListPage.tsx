@@ -9,13 +9,16 @@ import { PageTitle } from '../components/PageTitle'
 import { RandomQuote } from '../components/RandomQuote'
 import { StatusTabs } from '../components/StatusTabs'
 import {
+  changeTab,
   hasActiveFilters,
   parseBookListState,
   serializeBookListState,
+  sortsOf,
   tabCounts,
   visibleBooks,
   type BookListState,
 } from '../domain/bookList'
+import { dayOf } from '../domain/readingDates'
 import { useBooks } from '../hooks/useBooks'
 import { useTagCategories, useTags } from '../hooks/useTags'
 import type { Book } from '../domain/types'
@@ -111,7 +114,7 @@ export function BookListPage() {
     )
   }
 
-  const shown = visibleBooks(books, state)
+  const shown = visibleBooks(books, state, dayOf(new Date()).slice(0, 7))
 
   return (
     <Page ref={pageRef}>
@@ -122,11 +125,12 @@ export function BookListPage() {
       <StatusTabs
         current={state.tab}
         counts={tabCounts(books, state.filters)}
-        onChange={(tab) => update((s) => ({ ...s, tab }))}
+        onChange={(tab) => update((s) => changeTab(s, tab))}
       />
       <BookFiltersPanel
         filters={state.filters}
         sort={state.sort}
+        sorts={sortsOf(state.tab)}
         tags={tags}
         categories={categories}
         tagsOpen={tagsOpen}
