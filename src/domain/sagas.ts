@@ -2,7 +2,8 @@
 // and the rows of the Sagas page with their missing volumes.
 // Pure functions: no dependency on React or on the database.
 
-import { normalizeForComparison } from './duplicates'
+import { emptyFilters, matchesFilters } from './bookList'
+import { findDuplicate, normalizeForComparison, type BookIdentity } from './duplicates'
 import type { NameProblem } from './tagColors'
 import type { Book, Saga } from './types'
 
@@ -118,23 +119,19 @@ export interface SagaRow {
 
 /**
  * Builds the rows of the Sagas page.
- * In: every saga and every book. Out: the sagas with at least one book, from
- * A to Z. Their volumes are in order, those without a number last. A volume
+ * In: every saga and every book. Out: every saga, even without a book,
+ * from A to Z. Their volumes are in order, those without a number last. A volume
  * is missing when no book has its number, from 1 to the highest number
  * owned or to the total typed by the user. Effects: none.
  */
 export function sagaRows(sagas: readonly Saga[], books: readonly Book[]): SagaRow[] {
   return sagas
     .map((saga) => ({ saga, volumes: volumesOf(saga, books.filter((b) => b.sagaId === saga.id)) }))
-    .filter((row) => row.volumes.some((v) => v.book))
     .sort((a, b) => compareNames(a.saga.name, b.saga.name))
 }
 
 /** Lists the volumes of one saga. In: the saga and its books. Out: see sagaRows. Effects: none. */
 function volumesOf(saga: Saga, books: readonly Book[]): SagaVolume[] {
-  if (books.length === 0) {
-    return []
-  }
   const owned = new Set(books.map((b) => b.volume))
   const highest = Math.max(saga.total ?? 0, ...books.map((b) => Math.floor(b.volume ?? 0)))
   const volumes: SagaVolume[] = books.map((book) => ({ volume: book.volume, book }))
@@ -160,6 +157,23 @@ export function searchSagas(rows: readonly SagaRow[], text: string): SagaRow[] {
       normalizeForComparison(t).includes(search),
     ),
   )
+}
+
+/**
+ * Finds the books of the library to offer for a saga.
+ * In: every book, the typed text and the books found by Google Books. Out:
+ * the books with the text in their title or an author, and those Google Books
+ * found, by title. Effects: none.
+ */
+export function booksToOffer(books: readonly Book[], text: string, results: readonly BookIdentity[]): Book[] {
+  const found = new Set(books.filter((b) => matchesFilters(b, { ...emptyFilters(), search: text })))
+  for (const result of results) {
+    const book = findDuplicate(result, books)
+    if (book) {
+      found.add(book)
+    }
+  }
+  return [...found].sort((a, b) => compareNames(a.title, b.title))
 }
 
 /**
@@ -202,12 +216,12 @@ export function sagaProposals(books: readonly Book[]): SagaProposal[] {
 }
 
 /**
- * Checks the name of a renamed saga: not empty, and unique, ignoring case,
+ * Checks the name of a new or renamed saga: not empty, and unique, ignoring case,
  * accents and spaces.
- * In: the typed name, every saga, and the id of the saga being renamed.
+ * In: the typed name, every saga, and the id of the saga being renamed, if any.
  * Out: 'empty', 'taken' or undefined. Effects: none.
  */
-export function checkSagaName(name: string, sagas: readonly Saga[], ownId: string): NameProblem {
+export function checkSagaName(name: string, sagas: readonly Saga[], ownId?: string): NameProblem {
   if (normalizeForComparison(name) === '') {
     return 'empty'
   }

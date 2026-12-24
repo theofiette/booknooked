@@ -7,13 +7,16 @@ import type { Book, Saga } from '../domain/types'
 import { serifTitle } from '../theme/mixins'
 import { BookCover, CoverFrame } from './BookCover'
 import { TextButton } from './Button'
+import { ConfirmDialog } from './ConfirmDialog'
 import { SagaForm } from './SagaForm'
 
 // SagaSection
 // Inputs: row, a saga and its volumes in order; check, which tells whether a
 // new name can be used; onSave, called with the new name and number of
-// volumes, which gives back a promise of true once they are saved; onOpen,
-// called with the book clicked; onAdd, called on a click on a missing volume.
+// volumes, which gives back a promise of true once they are saved; onDelete,
+// called once the user confirmed; onOpen,
+// called with the book clicked; onAdd, called with the number of the missing
+// volume clicked.
 // Output: on the left, the name of the saga, how many volumes are read and
 // « Modifier », which puts a form in their place; on the right, the covers,
 // with the number and the status under each. A book to read or to buy is
@@ -23,16 +26,19 @@ export function SagaSection({
   row,
   check,
   onSave,
+  onDelete,
   onOpen,
   onAdd,
 }: {
   row: SagaRow
   check: (name: string) => NameProblem
   onSave: (values: Pick<Saga, 'name' | 'total'>) => Promise<boolean>
+  onDelete: () => void
   onOpen: (book: Book) => void
-  onAdd: () => void
+  onAdd: (volume: number) => void
 }) {
   const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const { saga, volumes } = row
 
   // save
@@ -48,7 +54,13 @@ export function SagaSection({
     <Section aria-label={saga.name}>
       <Head>
         {editing ? (
-          <SagaForm saga={saga} check={check} onSave={(values) => void save(values)} onCancel={() => setEditing(false)} />
+          <SagaForm
+            saga={saga}
+            check={check}
+            onSave={(values) => void save(values)}
+            onCancel={() => setEditing(false)}
+            onDelete={() => setDeleting(true)}
+          />
         ) : (
           <>
             <Name>{saga.name}</Name>
@@ -65,7 +77,7 @@ export function SagaSection({
           if (!book) {
             return (
               <li key={`missing-${volume}`}>
-                <Volume type="button" aria-label={`${number}, manquant : ajouter un livre`} onClick={onAdd}>
+                <Volume type="button" aria-label={`${number}, manquant : ajouter un livre`} onClick={() => onAdd(volume)}>
                   <Missing aria-hidden="true">+</Missing>
                   <Number>{number}</Number>
                   <Muted>Manquant</Muted>
@@ -91,6 +103,13 @@ export function SagaSection({
           )
         })}
       </Volumes>
+      {deleting && (
+        <ConfirmDialog
+          message={`Supprimer la saga « ${saga.name} » ? Ses livres restent dans Mes livres.`}
+          choices={[{ label: 'Supprimer', onChoose: onDelete }]}
+          onCancel={() => setDeleting(false)}
+        />
+      )}
     </Section>
   )
 }

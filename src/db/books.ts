@@ -20,7 +20,6 @@ import {
 } from '../domain/readingPlan'
 import type { Book, ReadingSheet } from '../domain/types'
 import { db } from './database'
-import { removeEmptySaga } from './sagas'
 
 /** Clears both reading dates. */
 const NO_DATES = { startDate: undefined, endDate: undefined } as const
@@ -223,19 +222,18 @@ export async function editReadingSheet(
 /**
  * Deletes a book (the confirmation is asked by the interface).
  * In: the book id. Out: a promise resolved when done; nothing happens if
- * the book does not exist. Effects: database; also deletes its pictures
- * and its saga if no other book is in it, and renumbers the reading plan or
- * the wanted list if the book was in it.
+ * the book does not exist. Effects: database; also deletes its pictures,
+ * and renumbers the reading plan or the wanted list if the book was in it.
+ * Its saga is kept, even without a book.
  */
 export async function deleteBook(id: string): Promise<void> {
-  await db.transaction('rw', db.books, db.images, db.sagas, async () => {
+  await db.transaction('rw', db.books, db.images, async () => {
     const book = await db.books.get(id)
     if (!book) {
       return
     }
     await db.books.delete(id)
     await db.images.where('bookId').equals(id).delete()
-    await removeEmptySaga(book.sagaId)
     await compactList(listOfBook(book))
   })
 }

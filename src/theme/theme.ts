@@ -398,6 +398,9 @@ export const theme = {
     sagaVolumeWidth: '66px', // a cover (planCoverWidth) and « À acheter » below it
     sagaVolumeGap: '14px',
     sagaTotalWidth: '90px', // field « Nombre de tomes »
+    sagaTotalColumn: '170px', // the same field in the window « Nouvelle saga »
+    sagaVolumeFieldWidth: '54px', // number of a book in this window
+    sagaDialogMaxHeight: '90vh', // then its content scrolls
     // Horizontal timeline. Numbers are pixels, used in computations.
     bandDayWidth: 10,
     bandBookMinWidth: 210, // room for a cover and the start of a title

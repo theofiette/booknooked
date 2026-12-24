@@ -3,13 +3,13 @@ import { useLocation, useNavigate } from 'react-router'
 import styled from 'styled-components'
 import { parseSagasPlace, type SagaBookPageState, type SagasPlace } from '../app/listReturn'
 import { bookPath, paths } from '../app/routes'
+import { Button } from '../components/Button'
 import { Input } from '../components/Field'
 import { PageTitle } from '../components/PageTitle'
+import { SagaDialog } from '../components/SagaDialog'
 import { SagaProposals } from '../components/SagaProposals'
 import { SagaSection } from '../components/SagaSection'
-import { refuseSaga, setBookSaga, updateSaga } from '../db/sagas'
-import { serializeAddBookState } from '../domain/addBookState'
-import { DEFAULT_STATUS } from '../domain/book'
+import { addToSaga, createSaga, deleteSaga, refuseSaga, setBookSaga, updateSaga, type SagaPick } from '../db/sagas'
 import { checkSagaName, sagaProposals, sagaRows, searchSagas } from '../domain/sagas'
 import type { Book, Saga } from '../domain/types'
 import { useBooks } from '../hooks/useBooks'
@@ -18,11 +18,11 @@ import { useSagas } from '../hooks/useSagas'
 // SagasPage
 // Inputs: the search and how far the page was scrolled, read from the router's state.
 // Output: the Sagas page (#/sagas): the sagas guessed from the titles, to
-// confirm or refuse; a search field; then the sagas found, from A to Z, each with its volumes read,
+// confirm or refuse; a search field and « Nouvelle saga »; then the sagas found, from A to Z, each with its volumes read,
 // in progress, planned and missing. A click on a book opens its page; on a
-// missing volume, the add-a-book page, which searches the name of the saga.
-// Effects: database (live reads of books and sagas; saves an answer or a
-// changed saga at once); navigation; scrolls the page when coming back.
+// missing volume, the window that searches a book to put in the saga.
+// Effects: database (live reads of books and sagas; saves an answer, or a
+// new, changed or deleted saga); navigation; scrolls the page when coming back.
 export function SagasPage() {
   const books = useBooks()
   const sagas = useSagas()
@@ -31,6 +31,7 @@ export function SagasPage() {
   const [place] = useState(() => parseSagasPlace(location.state))
   const [search, setSearch] = useState(place?.search ?? '')
   const [failed, setFailed] = useState(false)
+  const [dialog, setDialog] = useState<{ saga: Saga; volume: number } | 'new'>()
   const pageRef = useRef<HTMLDivElement>(null)
   const restored = useRef(false)
   const loaded = books !== undefined && sagas !== undefined
@@ -49,30 +50,42 @@ export function SagasPage() {
     scroller.scrollTop = place?.scroll ?? 0
   }, [loaded, place])
 
-  // leaveFor
-  // In: the address to open, and the state given to it from the place of this
-  // page. Out: nothing.
-  // Effects: navigation. Notes the place of this page on its own history
-  // entry first, for the browser's « back ».
-  function leaveFor(to: string, stateFrom?: (left: SagasPlace) => SagaBookPageState) {
-    const left: SagasPlace = { search, scroll: pageRef.current?.closest('main')?.scrollTop ?? 0 }
-    void navigate(paths.sagas, { replace: true, state: left })
-    void navigate(to, { state: stateFrom?.(left) })
-  }
-
   // openBook
   // In: the book clicked. Out: nothing.
-  // Effects: navigation to its page, whose « Retour » leads back here.
+  // Effects: navigation to its page, whose « Retour » leads back here. Notes
+  // the place of this page on its own history entry first, for the browser's
+  // « back ».
   function openBook(book: Book) {
-    leaveFor(bookPath(book.id), (left) => ({ sagasPlace: left }))
+    const left: SagasPlace = { search, scroll: pageRef.current?.closest('main')?.scrollTop ?? 0 }
+    const state: SagaBookPageState = { sagasPlace: left }
+    void navigate(paths.sagas, { replace: true, state: left })
+    void navigate(bookPath(book.id), { state })
   }
 
-  // addVolume
-  // In: the saga that misses a volume. Out: nothing.
-  // Effects: navigation to the add-a-book page, which searches its name.
-  function addVolume(saga: Saga) {
-    const query = serializeAddBookState({ title: saga.name, author: '', status: DEFAULT_STATUS })
-    leaveFor(`${paths.addBook}?${query.toString()}`)
+  // saveDialog
+  // In: the saga typed and the books chosen in the window. Out: a promise of
+  // true once they are saved, false if it failed.
+  // Effects: database; then closes the window and, for a new saga, clears the
+  // search, which could hide it.
+  async function saveDialog(values: Pick<Saga, 'name' | 'total'>, picks: readonly SagaPick[]): Promise<boolean> {
+    if (dialog === undefined) {
+      return false
+    }
+    const saved = await save(dialog === 'new' ? createSaga(values, picks) : addToSaga(dialog.saga.id, picks))
+    if (saved) {
+      setDialog(undefined)
+      if (dialog === 'new') {
+        setSearch('')
+      }
+    }
+    return saved
+  }
+
+  // closeDialog
+  // In: nothing. Out: nothing. Effects: closes the window, with its error.
+  function closeDialog() {
+    setDialog(undefined)
+    setFailed(false)
   }
 
   // save
@@ -106,14 +119,21 @@ export function SagasPage() {
       {loaded && rows.length === 0 && proposals.length === 0 && (
         <Message>Aucune saga pour l’instant. La saga d’un livre s’ajoute sur sa page.</Message>
       )}
-      {rows.length > 0 && (
-        <Input
-          type="search"
-          aria-label="Saga, titre ou auteur"
-          placeholder="Saga, titre ou auteur"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+      {loaded && (
+        <Bar>
+          {rows.length > 0 && (
+            <Input
+              type="search"
+              aria-label="Saga, titre ou auteur"
+              placeholder="Saga, titre ou auteur"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          )}
+          <Button type="button" onClick={() => setDialog('new')}>
+            Nouvelle saga
+          </Button>
+        </Bar>
       )}
       {rows.length > 0 && found.length === 0 && (
         <Message role="status">Aucune saga ne correspond à cette recherche.</Message>
@@ -124,10 +144,20 @@ export function SagasPage() {
           row={row}
           check={(name) => checkSagaName(name, sagas ?? [], row.saga.id)}
           onSave={(values) => save(updateSaga(row.saga.id, values))}
+          onDelete={() => void save(deleteSaga(row.saga.id))}
           onOpen={openBook}
-          onAdd={() => addVolume(row.saga)}
+          onAdd={(volume) => setDialog({ saga: row.saga, volume })}
         />
       ))}
+      {dialog && (
+        <SagaDialog
+          target={dialog === 'new' ? undefined : dialog}
+          books={books ?? []}
+          sagas={sagas ?? []}
+          onSave={saveDialog}
+          onCancel={closeDialog}
+        />
+      )}
     </Page>
   )
 }
@@ -140,6 +170,16 @@ const Page = styled.div`
   /* The title's own margin is replaced by the gap above. */
   & h1 {
     margin-bottom: 0;
+  }
+`
+
+const Bar = styled.div`
+  display: flex;
+  gap: ${({ theme }) => theme.spacing.md};
+
+  & > ${Input} {
+    flex: 1;
+    min-width: 0;
   }
 `
 

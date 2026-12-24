@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createBook } from './book'
 import {
+  booksToOffer,
   checkSagaName,
   findSaga,
   formatVolume,
@@ -122,10 +123,34 @@ describe('sagaRows', () => {
     expect(volumes(books)).toEqual(['0:P', '1:A', '1:D', '1.5:B', '-:Z'])
   })
 
-  it('sorts the sagas from A to Z and hides those without a book', () => {
+  it('sorts the sagas from A to Z, with those without a book', () => {
     const sagas: Saga[] = [{ id: 'z', name: 'Zoo' }, { id: 'e', name: 'Émeraude' }, { id: 'n', name: 'Nulle' }, { id: 'a', name: 'à la croisée' }]
     const books = ['z', 'e', 'a'].map((id) => book(id, { sagaId: id }))
-    expect(sagaRows(sagas, books).map((r) => r.saga.name)).toEqual(['à la croisée', 'Émeraude', 'Zoo'])
+    expect(sagaRows(sagas, books).map((r) => r.saga.name)).toEqual(['à la croisée', 'Émeraude', 'Nulle', 'Zoo'])
+  })
+
+  it('shows every volume of a saga without a book as missing, up to its total', () => {
+    expect(volumes([], 2)).toEqual(['1', '2'])
+    expect(volumes([])).toEqual([])
+  })
+})
+
+describe('booksToOffer', () => {
+  const books = [
+    book('Zoo', { authors: ['Christelle Dabos'] }),
+    book('Autre', { authors: ['X'] }),
+    book('Les Fiancés', { authors: ['Christelle Dabos'], googleBooksId: 'g' }),
+  ]
+  const titles = (text: string, results: { googleBooksId?: string; title: string; authors: string[] }[]) =>
+    booksToOffer(books, text, results).map((b) => b.title)
+
+  it('finds the books by title or author, sorted by title', () => {
+    expect(titles('dabos', [])).toEqual(['Les Fiancés', 'Zoo'])
+  })
+
+  it('adds, once, the books of the library that Google Books found', () => {
+    const results = [{ googleBooksId: 'g', title: 'Autre titre', authors: [] }, { title: 'ZOO', authors: ['christelle dabos'] }]
+    expect(titles('zoo', results)).toEqual(['Les Fiancés', 'Zoo'])
   })
 })
 
