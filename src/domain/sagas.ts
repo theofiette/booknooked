@@ -52,6 +52,34 @@ export function parseTotal(text: string): number | undefined | null {
 }
 
 /**
+ * Gives the smallest number of volumes a saga can have with its books.
+ * In: the volume number of each book, undefined = without a number. Out: the
+ * highest number, or the count of volumes if it is higher (a number used twice
+ * counts once, and one such as 1.5 does not count); at least 1. Effects: none.
+ */
+export function smallestTotal(volumes: readonly (number | undefined)[]): number {
+  const numbered = volumes.filter((v) => v !== undefined)
+  const whole = new Set(numbered.filter((v) => Number.isInteger(v) && v >= 1))
+  return Math.max(1, ...numbered.map(Math.floor), whole.size + volumes.length - numbered.length)
+}
+
+/**
+ * Checks a number of volumes typed for a saga.
+ * In: the text, and the volume number of each book of the saga. Out: the
+ * French message to show, or undefined when it is right (empty included).
+ * Effects: none.
+ */
+export function totalMessage(text: string, volumes: readonly (number | undefined)[]): string | undefined {
+  const total = parseTotal(text)
+  const min = smallestTotal(volumes)
+  if (total === undefined || (total !== null && total >= min)) {
+    return undefined
+  }
+  const range = `Le nombre de tomes doit être compris entre ${min} et ${MAX_VOLUME}`
+  return min === 1 ? `${range}.` : `${range}, à cause des livres de la saga.`
+}
+
+/**
  * Writes a volume number the French way.
  * In: a number such as 1.5. Out: « 1,5 ». Effects: none.
  */

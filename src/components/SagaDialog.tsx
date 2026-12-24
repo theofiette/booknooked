@@ -4,7 +4,7 @@ import type { SagaPick } from '../db/sagas'
 import { DEFAULT_STATUS, publicationYear } from '../domain/book'
 import { bookInputFromSource } from '../domain/bookForm'
 import { findDuplicate } from '../domain/duplicates'
-import { booksToOffer, checkSagaName, formatVolume, guessSaga, parseTotal, parseVolume } from '../domain/sagas'
+import { booksToOffer, checkSagaName, formatVolume, guessSaga, parseTotal, parseVolume, totalMessage } from '../domain/sagas'
 import { isBookStatus, STATUS_LABELS } from '../domain/status'
 import { BOOK_STATUSES, type Book, type BookStatus, type Saga } from '../domain/types'
 import { searchBooksByText, type BookSearchResult } from '../services/googleBooks'
@@ -14,7 +14,7 @@ import { Button, OutlineButton, TextButton } from './Button'
 import { Field, Input, Select } from './Field'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
-import { NAME_MESSAGES, TOTAL_MESSAGE } from './SagaForm'
+import { NAME_MESSAGES } from './SagaForm'
 
 const VOLUME_MESSAGE = 'Le tome doit être un nombre de 0 à 999, avec une décimale au plus.'
 
@@ -135,7 +135,11 @@ export function SagaDialog({
   }
 
   const nameProblem = target ? undefined : checkSagaName(name, sagas)
-  const volumes = parseTotal(total)
+  const parsedTotal = parseTotal(total)
+  const wrongTotal = totalMessage(
+    total,
+    chosen.map((c) => parseVolume(c.volume) ?? undefined),
+  )
 
   // handleSubmit
   // In: the submit event. Out: nothing.
@@ -151,12 +155,12 @@ export function SagaDialog({
       }
       picks.push(c.book ? { bookId: c.book.id, volume } : { input: bookInputFromSource(c.result, c.status), volume })
     }
-    if (nameProblem !== undefined || volumes === null) {
+    if (nameProblem !== undefined || wrongTotal !== undefined || parsedTotal === null) {
       return
     }
     setSaving(true)
     setFailed(false)
-    if (!(await onSave({ name: name.trim(), total: volumes }, picks))) {
+    if (!(await onSave({ name: name.trim(), total: parsedTotal }, picks))) {
       setFailed(true)
       setSaving(false)
     }
@@ -196,7 +200,7 @@ export function SagaDialog({
                 <Field
                   label="Nombre de tomes"
                   htmlFor={`${id}-total`}
-                  error={checked && volumes === null ? TOTAL_MESSAGE : undefined}
+                  error={checked ? wrongTotal : undefined}
                 >
                   <Input
                     id={`${id}-total`}

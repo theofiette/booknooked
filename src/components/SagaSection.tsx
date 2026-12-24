@@ -56,6 +56,7 @@ export function SagaSection({
         {editing ? (
           <SagaForm
             saga={saga}
+            volumes={volumes.flatMap((v) => (v.book ? [v.volume] : []))}
             check={check}
             onSave={(values) => void save(values)}
             onCancel={() => setEditing(false)}

@@ -13,6 +13,8 @@ import {
   readCount,
   sagaProposals,
   sagaRows,
+  smallestTotal,
+  totalMessage,
   sagaToPropose,
   searchSagas,
 } from './sagas'
@@ -106,6 +108,25 @@ describe('names', () => {
     expect(checkSagaName(' ', [saga, other], 's')).toBe('empty')
     expect(checkSagaName('grisha', [saga, other], 's')).toBe('taken')
     expect(checkSagaName('La passe-miroir', [saga, other], 's')).toBeUndefined()
+  })
+})
+
+describe('smallestTotal', () => {
+  it('is the highest number, or the count of volumes', () => {
+    expect(smallestTotal([])).toBe(1)
+    expect(smallestTotal([2, 7])).toBe(7)
+    expect(smallestTotal([1, 1, 1.5, undefined, undefined])).toBe(3)
+  })
+})
+
+describe('totalMessage', () => {
+  it('accepts an empty text and a number the books allow', () => {
+    expect([totalMessage('', [7]), totalMessage('7', [7]), totalMessage('999', [])]).toEqual([undefined, undefined, undefined])
+  })
+
+  it('gives the range otherwise', () => {
+    expect(totalMessage('0', [])).toBe('Le nombre de tomes doit être compris entre 1 et 999.')
+    expect(totalMessage('3', [7])).toBe('Le nombre de tomes doit être compris entre 7 et 999, à cause des livres de la saga.')
   })
 })
 

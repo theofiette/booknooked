@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import styled from 'styled-components'
-import { parseTotal } from '../domain/sagas'
+import { parseTotal, totalMessage } from '../domain/sagas'
 import type { NameProblem } from '../domain/tagColors'
 import type { Saga } from '../domain/types'
 import { Button, TextButton } from './Button'
@@ -12,10 +12,9 @@ export const NAME_MESSAGES: Readonly<Record<Exclude<NameProblem, undefined>, str
   taken: 'Ce nom existe déjà.',
 }
 
-export const TOTAL_MESSAGE = 'Le nombre de tomes doit être un nombre entier de 1 à 999.'
-
 // SagaForm
-// Inputs: saga, the saga to change; check, which tells whether a name can be
+// Inputs: saga, the saga to change; volumes, the number of each of its
+// books, which the number of volumes cannot go below; check, which tells whether a name can be
 // used; onSave, called with the trimmed name and the number of volumes
 // (undefined = unknown) when both are valid; onCancel; onDelete, called on « Supprimer la saga ».
 // Output: the fields « Saga » and « Nombre de tomes » (may be empty), with a
@@ -24,12 +23,14 @@ export const TOTAL_MESSAGE = 'Le nombre de tomes doit être un nombre entier de 
 // Effects: none besides calling the handlers.
 export function SagaForm({
   saga,
+  volumes,
   check,
   onSave,
   onCancel,
   onDelete,
 }: {
   saga: Saga
+  volumes: readonly (number | undefined)[]
   check: (name: string) => NameProblem
   onSave: (values: Pick<Saga, 'name' | 'total'>) => void
   onCancel: () => void
@@ -48,11 +49,12 @@ export function SagaForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const problem = check(name)
-    const volumes = parseTotal(total)
+    const parsed = parseTotal(total)
+    const wrongTotal = totalMessage(total, volumes)
     setNameError(problem && NAME_MESSAGES[problem])
-    setTotalError(volumes === null ? TOTAL_MESSAGE : undefined)
-    if (problem === undefined && volumes !== null) {
-      onSave({ name: name.trim(), total: volumes })
+    setTotalError(wrongTotal)
+    if (problem === undefined && wrongTotal === undefined && parsed !== null) {
+      onSave({ name: name.trim(), total: parsed })
     }
   }
 
