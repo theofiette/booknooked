@@ -72,7 +72,7 @@ export function GoalDialog({
 
   const parsedCount = parseGoalCount(count)
   const filled = boxes.filter((b) => b.text.trim() !== '')
-  const countError = parsedCount === null ? `Un nombre entier de 1 à ${MAX_COUNT}.` : undefined
+  const countError = parsedCount === null ? `Le nombre de livres doit être compris entre 1 et ${MAX_COUNT}.` : undefined
   const nameError = name.trim() === '' ? 'Le nom est vide.' : undefined
   const booksError = bookIds.length === 0 ? (kind === 'book' ? 'Choisir un livre.' : 'Choisir au moins un livre.') : undefined
   const boxesError = filled.length === 0 ? 'Écrire au moins une case.' : undefined
