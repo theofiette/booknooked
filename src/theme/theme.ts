@@ -435,7 +435,7 @@ export const theme = {
     cardStampBorder: '2px',
     cardStampPadding: '2px 7px',
     cardDatePadding: '6px 12px',
-    // Sagas page.
+    // Sagas view.
     sagaNameWidth: '172px', // name of a saga, on the left of its covers
     sagaHeadHeight: '124px', // the name is centered beside one row of covers
     sagaVolumeWidth: '66px', // a cover (planCoverWidth) and « À acheter » below it

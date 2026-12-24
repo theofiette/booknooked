@@ -1,13 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import styled from 'styled-components'
 import { parseListPlace, type BookPageState, type ListPlace } from '../app/listReturn'
-import { bookPath, paths } from '../app/routes'
+import { bookPath, paths, SAGAS_VIEW, VIEW_PARAM } from '../app/routes'
 import { BookFiltersPanel } from '../components/BookFiltersPanel'
 import { BookGrid } from '../components/BookGrid'
-import { PageTitle } from '../components/PageTitle'
 import { RandomQuote } from '../components/RandomQuote'
+import { SagaList } from '../components/SagaList'
 import { StatusTabs } from '../components/StatusTabs'
+import { ViewTitle } from '../components/ViewTitle'
 import {
   changeTab,
   hasActiveFilters,
@@ -23,18 +24,62 @@ import { useBooks } from '../hooks/useBooks'
 import { useTagCategories, useTags } from '../hooks/useTags'
 import type { Book } from '../domain/types'
 
+/** The two views of the page. */
+type View = 'books' | 'sagas'
+
+const VIEWS: readonly { view: View; label: string }[] = [
+  { view: 'books', label: 'Livres' },
+  { view: 'sagas', label: 'Sagas' },
+]
+
 // BookListPage
-// Inputs: the tab, filters and sort order, read from the address
+// Inputs: the view, read from the address (#/livres?vue=sagas); absent = the
+// books.
+// Output: the book list page, in two views chosen beside its title: « Livres »
+// (see BookList) and « Sagas » (see SagaList).
+// Effects: navigation (address updates); those of each view.
+export function BookListPage() {
+  const [params, setParams] = useSearchParams()
+  const view: View = params.get(VIEW_PARAM) === SAGAS_VIEW ? 'sagas' : 'books'
+
+  // showView
+  // In: the view chosen. Out: nothing. Effects: writes it in the address, in
+  // place of the last one: « back » does not go through the views. The tab
+  // and the filters of the books stay there, for the way back.
+  function showView(next: View) {
+    setParams(
+      (current) => {
+        const changed = new URLSearchParams(current)
+        changed.delete(VIEW_PARAM)
+        if (next === 'sagas') {
+          changed.set(VIEW_PARAM, SAGAS_VIEW)
+        }
+        return changed
+      },
+      { replace: true },
+    )
+  }
+
+  const title = (
+    <Title initials="every-word" views={VIEWS} current={view} onChange={showView}>
+      Mes livres
+    </Title>
+  )
+  return view === 'sagas' ? <SagaList title={title} /> : <BookList title={title} />
+}
+
+// BookList
+// Inputs: title, the title of the page, shown at the top; the tab, filters and sort order, read from the address
 // (#/livres?statut=lu&tri=title…), so « back » restores them; how far the
 // list was scrolled, read from the router's state.
-// Output: the book list page: title, status
+// Output: the « Livres » view: title, status
 // tabs with their counts, search, sort and tag filter, then the grid of
 // matching books, with their stars when sorted by rating. A click on a
 // book opens its page. A saved quote picked at
 // random is beside the title.
 // Effects: database (live reads of books and tags); navigation (address
 // updates, book page); scrolls the page when coming back.
-export function BookListPage() {
+function BookList({ title }: { title: ReactNode }) {
   const books = useBooks()
   const tags = useTags()
   const categories = useTagCategories()
@@ -94,12 +139,10 @@ export function BookListPage() {
     void navigate(bookPath(book.id), { state: bookState })
   }
 
-  const header = <PageTitle initials="every-word">Mes livres</PageTitle>
-
   if (!books || !tags || !categories) {
     return (
       <Page>
-        {header}
+        {title}
         <Message role="status">Chargement…</Message>
       </Page>
     )
@@ -108,7 +151,7 @@ export function BookListPage() {
   if (books.length === 0) {
     return (
       <Page>
-        {header}
+        {title}
         <Message>La bibliothèque est vide pour l’instant.</Message>
       </Page>
     )
@@ -119,7 +162,7 @@ export function BookListPage() {
   return (
     <Page ref={pageRef}>
       <Top>
-        {header}
+        {title}
         <RandomQuote books={books} />
       </Top>
       <StatusTabs
@@ -164,6 +207,15 @@ const Page = styled.div`
   /* The title's own margin is replaced by the gap above. */
   & h1 {
     margin-bottom: 0;
+  }
+`
+
+// In one piece in a wide window: the quote beside it shrinks instead.
+const Title = styled(ViewTitle<View>)`
+  flex: none;
+
+  @media ${({ theme }) => theme.narrow.window} {
+    flex: 0 1 auto;
   }
 `
 

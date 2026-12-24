@@ -1,30 +1,29 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import styled from 'styled-components'
 import { parseSagasPlace, parseSagaTarget, sagaAnchor, type SagaBookPageState, type SagasPlace } from '../app/listReturn'
-import { bookPath, paths } from '../app/routes'
-import { Button } from '../components/Button'
-import { Input } from '../components/Field'
-import { PageTitle } from '../components/PageTitle'
-import { SagaDialog } from '../components/SagaDialog'
-import { SagaProposals } from '../components/SagaProposals'
-import { SagaSection } from '../components/SagaSection'
+import { bookPath, sagasPath } from '../app/routes'
 import { addToSaga, createSaga, deleteSaga, refuseSaga, setBookSaga, updateSaga, type SagaPick } from '../db/sagas'
 import { checkSagaName, sagaProposals, sagaRows, searchSagas } from '../domain/sagas'
 import type { Book, Saga } from '../domain/types'
 import { useBooks } from '../hooks/useBooks'
 import { useSagas } from '../hooks/useSagas'
+import { Button } from './Button'
+import { Input } from './Field'
+import { SagaDialog } from './SagaDialog'
+import { SagaProposals } from './SagaProposals'
+import { SagaSection } from './SagaSection'
 
-// SagasPage
-// Inputs: the search and how far the page was scrolled, read from
+// SagaList
+// Inputs: title, the title of the page, shown at the top; the search and how far the page was scrolled, read from
 // the router's state; or the saga to show, when coming from a book's page.
-// Output: the Sagas page (#/sagas): the sagas guessed from the titles, to
+// Output: the Sagas view of the book list page: the sagas guessed from the titles, to
 // confirm or refuse; a search field and « Nouvelle saga »; then the sagas found, from A to Z, each with its volumes read,
 // in progress, planned and missing. A click on a book opens its page; on a
 // missing volume, the window that searches a book to put in the saga.
 // Effects: database (live reads of books and sagas; saves an answer, or a
 // new, changed or deleted saga); navigation; scrolls the page when coming back.
-export function SagasPage() {
+export function SagaList({ title }: { title: ReactNode }) {
   const books = useBooks()
   const sagas = useSagas()
   const navigate = useNavigate()
@@ -64,7 +63,7 @@ export function SagasPage() {
   function openBook(book: Book) {
     const left: SagasPlace = { search, scroll: pageRef.current?.closest('main')?.scrollTop ?? 0 }
     const state: SagaBookPageState = { sagasPlace: left }
-    void navigate(paths.sagas, { replace: true, state: left })
+    void navigate(sagasPath, { replace: true, state: left })
     void navigate(bookPath(book.id), { state })
   }
 
@@ -112,7 +111,7 @@ export function SagasPage() {
 
   return (
     <Page ref={pageRef}>
-      <PageTitle>Sagas</PageTitle>
+      {title}
       {failed && <ErrorText role="alert">La modification a échoué. Réessayer.</ErrorText>}
       {!loaded && <Message role="status">Chargement…</Message>}
       {proposals.length > 0 && (

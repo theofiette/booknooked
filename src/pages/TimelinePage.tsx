@@ -12,13 +12,12 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import styled from 'styled-components'
-import { bookPath } from '../app/routes'
+import { bookPath, VIEW_PARAM } from '../app/routes'
 import { BookCover } from '../components/BookCover'
-import { PageTitle } from '../components/PageTitle'
 import { BAND_ID, ReadingBand, type ReadingBandHandle } from '../components/ReadingBand'
 import { ReadingPlan } from '../components/ReadingPlan'
 import { ReadingStatistics } from '../components/ReadingStatistics'
-import { Row, Tab } from '../components/StatusTabs'
+import { ViewTitle } from '../components/ViewTitle'
 import { placeOnBand, updateBook } from '../db/books'
 import { bandSpan } from '../domain/readingBand'
 import { parseYear } from '../domain/home'
@@ -39,8 +38,12 @@ const bandOnly: CollisionDetection = ({ pointerCoordinates: pointer, droppableRe
 /** The two views of the page. */
 type View = 'band' | 'statistics'
 
+const VIEWS: readonly { view: View; label: string }[] = [
+  { view: 'band', label: 'Frise' },
+  { view: 'statistics', label: 'Statistiques' },
+]
+
 /** Names of the address parameters (#/chronologie?vue=statistiques&annee=2025&mois=07). */
-const VIEW_PARAM = 'vue'
 const YEAR_PARAM = 'annee'
 const MONTH_PARAM = 'mois'
 const STATISTICS = 'statistiques'
@@ -81,7 +84,11 @@ export function TimelinePage() {
   }, [dragging])
 
   const view: View = params.get(VIEW_PARAM) === STATISTICS ? 'statistics' : 'band'
-  const title = <TimelineTitle view={view} onChange={showView} />
+  const title = (
+    <ViewTitle views={VIEWS} current={view} onChange={showView}>
+      Chronologie
+    </ViewTitle>
+  )
 
   // showView
   // In: the view chosen. Out: nothing. Effects: writes it in the address, in
@@ -222,38 +229,6 @@ export function TimelinePage() {
     </Page>
   )
 }
-
-// TimelineTitle
-// Inputs: view, the view shown; onChange, called with the view picked.
-// Output: the title of the page and, beside it, the tabs « Frise » and
-// « Statistiques ».
-// Effects: none besides calling onChange.
-function TimelineTitle({ view, onChange }: { view: View; onChange: (view: View) => void }) {
-  return (
-    <TitleRow>
-      <PageTitle>Chronologie</PageTitle>
-      <Row role="tablist" aria-label="Vue">
-        <Tab type="button" role="tab" aria-selected={view === 'band'} onClick={() => onChange('band')}>
-          Frise
-        </Tab>
-        <Tab type="button" role="tab" aria-selected={view === 'statistics'} onClick={() => onChange('statistics')}>
-          Statistiques
-        </Tab>
-      </Row>
-    </TitleRow>
-  )
-}
-
-const TitleRow = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: ${({ theme }) => `${theme.spacing.sm} ${theme.spacing.xl}`};
-
-  & > [role='tablist'] {
-    align-self: center;
-  }
-`
 
 const Page = styled.div`
   display: flex;

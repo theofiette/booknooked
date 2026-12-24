@@ -3,7 +3,7 @@
 // Kept in the router's `state`: data attached to one entry of the browser
 // history, invisible in the address. Pure functions, no React.
 
-import { paths } from './routes'
+import { paths, sagasPath } from './routes'
 
 /** What the list looked like, besides what its address already says. */
 export interface ListPlace {
@@ -22,13 +22,13 @@ export interface AddedBookPageState {
   addSearch: string // query of that page's address, e.g. '?titre=dune'; may be ''
 }
 
-/** What the Sagas page looked like. */
+/** What the sagas, a view of the book list page, looked like. */
 export interface SagasPlace {
   search: string // text typed in the search field; may be ''
   scroll: number // how far the page was scrolled, in pixels
 }
 
-/** State of a book's page opened from the Sagas page. */
+/** State of a book's page opened from the sagas. */
 export interface SagaBookPageState {
   sagasPlace: SagasPlace
 }
@@ -51,13 +51,13 @@ export interface StatisticsBookPageState {
   timelinePlace: ScrollPlace
 }
 
-/** State of the Sagas page opened from « Voir la saga », on a book's page. */
+/** State of the sagas opened from « Voir la saga », on a book's page. */
 export interface SagaTargetState {
   sagaId: string // the saga to scroll to
 }
 
 /**
- * Names the place of a saga in the Sagas page.
+ * Names the place of a saga among the sagas.
  * In: the id of the saga. Out: the id of its HTML element. Effects: none.
  */
 export function sagaAnchor(sagaId: string): string {
@@ -85,7 +85,7 @@ export function parseListPlace(state: unknown): ListPlace | undefined {
 }
 
 /**
- * Reads the place of the Sagas page from the router's state.
+ * Reads the place of the sagas from the router's state.
  * In: the state, of unknown origin. Out: the place, or undefined when
  * there is none (page opened from the navigation). Effects: none.
  */
@@ -118,7 +118,7 @@ export function parseSagaTarget(state: unknown): string | undefined {
  * Computes where « Retour » leads.
  * In: the state of the book's page, of unknown origin. Out: the address of
  * the add-a-book page with its search, when the book was opened from it;
- * the Sagas page, the Objectifs page or the statistics as they were left, when
+ * the sagas, the Objectifs page or the statistics as they were left, when
  * it was opened from there; else the address and the state of the list as it was left, or the plain
  * list when the book was opened from elsewhere. Effects: none.
  */
@@ -128,7 +128,7 @@ export function listReturn(state: unknown): { to: string; state?: ListPlace | Sa
   }
   const sagasPlace = isRecord(state) ? parseSagasPlace(state.sagasPlace) : undefined
   if (sagasPlace) {
-    return { to: paths.sagas, state: sagasPlace }
+    return { to: sagasPath, state: sagasPlace }
   }
   if (isRecord(state) && typeof state.goalsSearch === 'string') {
     return { to: paths.goals + state.goalsSearch, state: parseScrollPlace(state.goalsPlace) }

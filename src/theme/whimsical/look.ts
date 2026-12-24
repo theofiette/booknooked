@@ -113,9 +113,9 @@ const always = '(min-width: 0)'
 
 /** On the wool, halfway between the « + » tab and « Réglages ». */
 const onWool = {
-  top: 'calc((100% + 380px) / 2)',
-  maxHeight: 'calc(100vh - 664px)', // smaller in a low window, clear of the tabs
-  needs: '(min-height: 720px) and (min-width: 1101px)', // no room beside the tabs of a narrow window
+  top: 'calc((100% + 315px) / 2)',
+  maxHeight: 'calc(100vh - 599px)', // smaller in a low window, clear of the tabs
+  needs: '(min-height: 655px) and (min-width: 1101px)', // no room beside the tabs of a narrow window
 } as const
 
 const moon: StickerPlace = {
