@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import styled from 'styled-components'
 import { listReturn } from '../app/listReturn'
 import { BookCover } from '../components/BookCover'
+import { BookSaga } from '../components/BookSaga'
 import { BookForm } from '../components/BookForm'
 import { TextButton } from '../components/Button'
 import { ClampedText } from '../components/ClampedText'
@@ -18,6 +19,7 @@ import { ReadingSheetEditor } from '../components/ReadingSheetEditor'
 import { StarRating } from '../components/StarRating'
 import { StatusActions } from '../components/StatusActions'
 import { deleteBook, DuplicateBookError, updateBook } from '../db/books'
+import { refuseSaga, setBookSaga } from '../db/sagas'
 import type { BookChanges } from '../domain/book'
 import { bookFormFromBook, bookFormToChanges, parseAuthors, type BookFormValues } from '../domain/bookForm'
 import { findDuplicate } from '../domain/duplicates'
@@ -25,13 +27,14 @@ import { canRate, isBookStatus, STATUS_LABELS } from '../domain/status'
 import { BOOK_STATUSES, type Book, type BookStatus } from '../domain/types'
 import { useBook } from '../hooks/useBook'
 import { useBooks } from '../hooks/useBooks'
+import { useSagas } from '../hooks/useSagas'
 import { useTagCategories, useTags } from '../hooks/useTags'
 import { capsLabel, serifTitle } from '../theme/mixins'
 
 // BookPage
 // Inputs: the book id, read from the address (#/livres/:id).
 // Output: the book page: « Retour »; in a column on the left,
-// the cover, title and authors, status with its quick changes, month
+// the cover, title and authors, its saga on a small bookmark, status with its quick changes, month
 // planned for a book to read, reading dates once it is started, then
 // half-star rating for a book read
 // (« lu ») only; the book's information (pages, language, publication
@@ -85,6 +88,7 @@ function BookDetails({
   const navigate = useNavigate()
   const back = listReturn(useLocation().state)
   const books = useBooks()
+  const sagas = useSagas()
   const statusId = useId()
   const titleId = useId()
   const descriptionId = useId()
@@ -95,17 +99,27 @@ function BookDetails({
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
+  // track
+  // In: a change of the database, already started. Out: a promise of true once
+  // it is saved, false if it failed.
+  // Effects: shows an error message if it fails.
+  async function track(change: Promise<unknown>): Promise<boolean> {
+    setError(null)
+    try {
+      await change
+      return true
+    } catch (failure) {
+      console.error('Could not update the book', failure)
+      setError('La modification a échoué. Réessayer.')
+      return false
+    }
+  }
+
   // save
   // In: the fields to change. Out: nothing.
   // Effects: database; shows an error message if the save fails.
   async function save(changes: BookChanges) {
-    setError(null)
-    try {
-      await updateBook(book.id, changes)
-    } catch (failure) {
-      console.error('Could not update the book', failure)
-      setError('La modification a échoué. Réessayer.')
-    }
+    await track(updateBook(book.id, changes))
   }
 
   // changeStatus
@@ -215,6 +229,14 @@ function BookDetails({
               </IconButton>
             </TitleRow>
             <Authors>{book.authors.join(', ') || 'Auteur inconnu'}</Authors>
+            {sagas && (
+              <BookSaga
+                book={book}
+                sagas={sagas}
+                onSave={(name, volume) => track(setBookSaga(book.id, name, volume))}
+                onRefuse={() => void track(refuseSaga(book.id))}
+              />
+            )}
             <Field label="Statut" htmlFor={statusId}>
               <Select
                 id={statusId}

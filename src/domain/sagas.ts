@@ -80,6 +80,39 @@ export function totalMessage(text: string, volumes: readonly (number | undefined
 }
 
 /**
+ * Checks a volume number typed for a book.
+ * In: the text. Out: the French message to show, or undefined when it is right
+ * (empty included). Effects: none.
+ */
+export function volumeMessage(text: string): string | undefined {
+  return parseVolume(text) === null
+    ? `Le tome doit être un nombre de 0 à ${MAX_VOLUME}, avec une décimale au plus.`
+    : undefined
+}
+
+/**
+ * Writes the place of a book in its saga.
+ * In: the number of the book and the number of volumes, if they are known.
+ * Out: « Tome 2 sur 4 », « Tome 1,5 », or undefined without a number. The total
+ * is never lower than the number. Effects: none.
+ */
+export function volumeOf(volume: number | undefined, total: number | undefined): string | undefined {
+  if (volume === undefined) {
+    return undefined
+  }
+  const number = `Tome ${formatVolume(volume)}`
+  return total === undefined ? number : `${number} sur ${Math.max(total, Math.floor(volume))}`
+}
+
+/**
+ * Lists the names of the sagas, to suggest them.
+ * In: the sagas. Out: their names, from A to Z. Effects: none.
+ */
+export function sagaNames(sagas: readonly Saga[]): string[] {
+  return sagas.map((s) => s.name).sort(compareNames)
+}
+
+/**
  * Writes a volume number the French way.
  * In: a number such as 1.5. Out: « 1,5 ». Effects: none.
  */

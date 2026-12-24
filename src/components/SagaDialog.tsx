@@ -4,7 +4,7 @@ import type { SagaPick } from '../db/sagas'
 import { DEFAULT_STATUS, publicationYear } from '../domain/book'
 import { bookInputFromSource } from '../domain/bookForm'
 import { findDuplicate } from '../domain/duplicates'
-import { booksToOffer, checkSagaName, formatVolume, guessSaga, parseTotal, parseVolume, totalMessage } from '../domain/sagas'
+import { booksToOffer, checkSagaName, formatVolume, guessSaga, parseTotal, parseVolume, totalMessage, volumeMessage } from '../domain/sagas'
 import { isBookStatus, STATUS_LABELS } from '../domain/status'
 import { BOOK_STATUSES, type Book, type BookStatus, type Saga } from '../domain/types'
 import { searchBooksByText, type BookSearchResult } from '../services/googleBooks'
@@ -15,8 +15,6 @@ import { Field, Input, Select } from './Field'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
 import { NAME_MESSAGES } from './SagaForm'
-
-const VOLUME_MESSAGE = 'Le tome doit être un nombre de 0 à 999, avec une décimale au plus.'
 
 /** A book chosen for the saga: one of the library, or a new one with its status. */
 type Chosen = { key: string; volume: string } & (
@@ -223,7 +221,7 @@ export function SagaDialog({
                     title={title}
                     coverUrl={coverUrl}
                     text={c.book ? details(c.book) : `${authorsOf(c.result)} · Nouveau`}
-                    error={checked && parseVolume(c.volume) === null ? VOLUME_MESSAGE : undefined}
+                    error={checked ? volumeMessage(c.volume) : undefined}
                   >
                     {c.result && (
                       <Select

@@ -12,9 +12,12 @@ import {
   parseVolume,
   readCount,
   sagaProposals,
+  sagaNames,
   sagaRows,
   smallestTotal,
   totalMessage,
+  volumeMessage,
+  volumeOf,
   sagaToPropose,
   searchSagas,
 } from './sagas'
@@ -127,6 +130,28 @@ describe('totalMessage', () => {
   it('gives the range otherwise', () => {
     expect(totalMessage('0', [])).toBe('Le nombre de tomes doit être compris entre 1 et 999.')
     expect(totalMessage('3', [7])).toBe('Le nombre de tomes doit être compris entre 7 et 999, à cause des livres de la saga.')
+  })
+})
+
+describe('volumeMessage', () => {
+  it('accepts an empty text, a whole number and one decimal', () => {
+    expect(['', '0', '1,5', '12'].map(volumeMessage)).toEqual([undefined, undefined, undefined, undefined])
+    expect(volumeMessage('1,55')).toBe('Le tome doit être un nombre de 0 à 999, avec une décimale au plus.')
+  })
+})
+
+describe('volumeOf', () => {
+  it('writes the number, with the total when it is known', () => {
+    expect(volumeOf(2, 4)).toBe('Tome 2 sur 4')
+    expect(volumeOf(1.5, undefined)).toBe('Tome 1,5')
+    expect(volumeOf(5, 4)).toBe('Tome 5 sur 5')
+    expect(volumeOf(undefined, 4)).toBeUndefined()
+  })
+})
+
+describe('sagaNames', () => {
+  it('sorts the names from A to Z', () => {
+    expect(sagaNames([{ id: 'z', name: 'Zoo' }, { id: 'e', name: 'Émeraude' }])).toEqual(['Émeraude', 'Zoo'])
   })
 })
 

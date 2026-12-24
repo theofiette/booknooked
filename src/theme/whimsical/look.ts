@@ -170,15 +170,14 @@ export const gingham = {
 
 /**
  * Tears the four edges of a paper of any size, always in the same way.
- * In: the depth of the teeth, in pixels, and where to start in the series of
- * teeth, for another tear. Out: a clip-path. Effects: none.
+ * In: the depth of the teeth, in pixels; where to start in the series of
+ * teeth, for another tear; how many teeth along the top and along a side (fewer
+ * for a small paper). Out: a clip-path. Effects: none.
  */
-function tornEdges(depth: number, start = 0): string {
+function tornEdges(depth: number, start = 0, across = 44, down = 14): string {
   // A small fixed series of irregular depths, from 0 to 1.
   const teeth = [0.1, 0.8, 0.3, 1, 0, 0.6, 0.2, 0.9, 0.4, 0.7, 0, 0.5]
   const at = (i: number) => ((teeth[(i + start) % teeth.length] ?? 0) * depth).toFixed(1)
-  const across = 44 // teeth along the top and bottom
-  const down = 14 // teeth along the sides
   const points: string[] = []
   for (let i = 0; i <= across; i += 1) points.push(`${((i / across) * 100).toFixed(1)}% ${at(i)}px`)
   for (let i = 1; i < down; i += 1) points.push(`calc(100% - ${at(i * 5)}px) ${((i / down) * 100).toFixed(1)}%`)
@@ -224,6 +223,14 @@ export const bookmark = {
     { core: tornEdges(3, 4), paper: tornEdges(4, 9) },
     { core: tornEdges(3, 7), paper: tornEdges(4, 2) },
   ],
+  // The same tears on the small bookmark of a book's page.
+  smallTears: [
+    { core: tornEdges(3, 0, 15, 8), paper: tornEdges(4, 5, 15, 8) },
+    { core: tornEdges(3, 4, 15, 8), paper: tornEdges(4, 9, 15, 8) },
+    { core: tornEdges(3, 7, 15, 8), paper: tornEdges(4, 2, 15, 8) },
+  ],
+  smallPadding: '16px 14px 15px 16px',
+  smallMargin: '0 -4px', // a little wider than the fields below
   tilts: ['rotate(-0.35deg)', 'rotate(0.2deg)', 'rotate(-0.15deg)', 'rotate(0.35deg)', 'rotate(0deg)'],
 } as const
 
