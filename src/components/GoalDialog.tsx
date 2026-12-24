@@ -4,12 +4,10 @@ import { emptyFilters, matchesFilters } from '../domain/bookList'
 import { booksOfIds, countGoalName, MAX_COUNT, parseGoalCount, type GoalInput } from '../domain/goals'
 import { languageChoices, languageName } from '../domain/languages'
 import type { Book, Goal, GoalBox, GoalPeriod, Tag } from '../domain/types'
-import { kindPapers } from '../theme/quilt/look'
 import { capsLabel, dialogWindow, serifTitle } from '../theme/mixins'
 import { BookCover } from './BookCover'
 import { Button, TextButton } from './Button'
 import { Field, Input, Select } from './Field'
-import { GoalTick } from './GoalTick'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
 
@@ -28,7 +26,7 @@ const KINDS: readonly { kind: Kind; label: string }[] = [
 // tags, all of them; onSave, called with the values, which gives back a promise
 // of true once they are saved; onDelete, called on « Supprimer l’objectif »;
 // onCancel, called on « Annuler » or Échap.
-// Output: a modal window. For a new goal, four papers to choose its kind; then
+// Output: a modal window. For a new goal, four radio buttons to choose its kind; then
 // its fields: a number, a period and the books that count; one book or
 // several, searched in the library; or boxes with a text. The kind of an
 // existing goal cannot change.
@@ -133,17 +131,16 @@ export function GoalDialog({
         <Body>
           {!goal && (
             <Kinds role="radiogroup" aria-label="Type d’objectif">
-              {KINDS.map((k, i) => (
-                <KindPaper key={k.kind} $kind={k.kind} $tilt={kindPapers.tilts[i] ?? 'none'}>
+              {KINDS.map((k) => (
+                <label key={k.kind}>
                   <input
                     type="radio"
                     name={`${id}-kind`}
                     checked={kind === k.kind}
                     onChange={() => chooseKind(k.kind)}
                   />
-                  <KindDrawing kind={k.kind} />
                   {k.label}
-                </KindPaper>
+                </label>
               ))}
             </Kinds>
           )}
@@ -268,24 +265,6 @@ function newBox(): GoalBox {
   return { id: crypto.randomUUID(), text: '', done: false }
 }
 
-// KindDrawing
-// Inputs: kind. Output: the small drawing of its paper. Effects: none.
-function KindDrawing({ kind }: { kind: Kind }) {
-  return (
-    <Drawing aria-hidden="true">
-      {kind === 'count' && <strong>12</strong>}
-      {kind === 'book' && <Spine $color={kindPapers.bookColors[2]} />}
-      {kind === 'list' && kindPapers.bookColors.map((color) => <Spine key={color} $color={color} />)}
-      {kind === 'boxes' && (
-        <>
-          <GoalTick done label="" />
-          <GoalTick done={false} label="" />
-        </>
-      )}
-    </Drawing>
-  )
-}
-
 // BookPicker
 // Inputs: label, the name of the field; books, all of them; chosen, the ids
 // already chosen; error, a message (optional); onChange, called with the new ids.
@@ -335,7 +314,7 @@ function BookPicker({
         <Found>
           {found.map((book) => (
             <Line key={book.id}>
-              <BookCover url={book.coverUrl} title={book.title} size="row" />
+              <BookCover url={book.coverUrl} title={book.title} size="band" />
               <span>{titleAndAuthor(book)}</span>
               <TextButton
                 type="button"
@@ -355,7 +334,7 @@ function BookPicker({
         <List>
           {booksOfIds(chosen, books).map((book) => (
             <Line key={book.id}>
-              <BookCover url={book.coverUrl} title={book.title} size="row" />
+              <BookCover url={book.coverUrl} title={book.title} size="band" />
               <span>{titleAndAuthor(book)}</span>
               <IconButton
                 type="button"
@@ -478,72 +457,20 @@ const Body = styled.div`
 
 const Kinds = styled.div`
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: ${kindPapers.gap};
-  padding: ${({ theme }) => theme.spacing.sm} 0;
-`
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
 
-const KindPaper = styled.label<{ $kind: Kind; $tilt: string }>`
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  min-height: ${kindPapers.minHeight};
-  padding: ${kindPapers.padding};
-  background: ${({ theme, $kind }) =>
-    ({
-      count: `${theme.paper.prints.grid}, ${theme.paper.colorOf.grid}`,
-      book: theme.paper.kraft,
-      list: `${theme.paper.prints.ruled}, ${theme.paper.colorOf.ruled}`,
-      boxes: theme.paper.colors.pink,
-    })[$kind]};
-  background-size: ${({ theme, $kind }) => ($kind === 'count' ? theme.paper.gridSize : 'auto')};
-  box-shadow: ${kindPapers.shadow};
-  font-size: ${({ theme }) => theme.fontSizes.small};
-  text-align: center;
-  transform: ${({ $tilt }) => $tilt};
-  cursor: pointer;
-
-  /* The real radio button covers the paper, invisible. */
-  & > input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
+  & > label {
+    display: flex;
+    align-items: center;
+    gap: ${({ theme }) => theme.spacing.sm};
     cursor: pointer;
   }
 
-  &:has(:checked) {
-    box-shadow: ${kindPapers.shadow}, 0 0 0 ${kindPapers.outline} ${({ theme }) => theme.line.strong};
+  & input {
+    margin: 0;
+    accent-color: ${({ theme }) => theme.text.main};
   }
-
-  &:has(:focus-visible) {
-    outline: ${({ theme }) => theme.layout.focusWidth} solid ${({ theme }) => theme.text.main};
-    outline-offset: calc(${kindPapers.outline} + ${({ theme }) => theme.layout.focusOffset});
-  }
-`
-
-const Drawing = styled.span`
-  display: flex;
-  align-items: center;
-  gap: ${kindPapers.drawingGap};
-  height: ${kindPapers.drawingHeight};
-
-  & > strong {
-    ${serifTitle}
-    font-size: ${kindPapers.numberSize};
-  }
-`
-
-/** A plain cover. */
-const Spine = styled.span<{ $color: string }>`
-  width: ${kindPapers.bookWidth};
-  aspect-ratio: ${({ theme }) => theme.layout.coverAspectRatio};
-  border-radius: ${({ theme }) => theme.radii.cover};
-  background: ${({ theme, $color }) => `${theme.coverSpine} 0 0 / ${theme.layout.coverThumbSpineWidth} 100% no-repeat, ${$color}`};
 `
 
 const CountFields = styled.div`

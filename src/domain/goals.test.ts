@@ -7,19 +7,16 @@ import {
   firstGoalYear,
   goalsOfYear,
   isGoalInput,
-  monthPlaces,
   monthsSummary,
   parseGoalCount,
-  quiltPatches,
 } from './goals'
-import type { Book, BookGoal, BoxesGoal, CountGoal, ListGoal } from './types'
+import type { Book, BookGoal, CountGoal, ListGoal } from './types'
 
 const createdAt = '2026-03-10T10:00:00.000Z'
 const monthly: CountGoal = { id: 'm', count: 1, period: 'month', language: 'en', startMonth: '2026-03', createdAt }
 const yearly: CountGoal = { id: 'y', count: 50, period: 'year', startMonth: '2026-03', createdAt }
 const one: BookGoal = { id: 'o', kind: 'book', year: 2026, bookId: 'b', createdAt }
 const list: ListGoal = { id: 'l', kind: 'list', year: 2025, name: 'Classiques', bookIds: ['b'], createdAt }
-const boxes: BoxesGoal = { id: 'x', kind: 'boxes', year: 2026, name: 'Défis', boxes: [], createdAt }
 
 /** Builds a book read. In: its title, its last day, other values. Out: the book. Effects: none. */
 function read(title: string, endDate: string, more: Partial<Book> = {}): Book {
@@ -89,37 +86,10 @@ describe('countProgress', () => {
   })
 })
 
-describe('monthPlaces', () => {
-  it('overlaps two books of a goal of one, and makes a grid of more places', () => {
-    const month = (n: number, state: 'before' | 'past' = 'past') => ({ state, books: Array.from({ length: n }, () => read('A', '2026-03-01')) })
-    expect(monthPlaces(month(0, 'before'), 3, 4)).toEqual({ empty: 0, columns: 1 })
-    expect(monthPlaces(month(0), 1, 4)).toEqual({ empty: 1, columns: 1 })
-    expect(monthPlaces(month(2), 1, 4)).toEqual({ empty: 0, columns: 1 })
-    expect(monthPlaces(month(1), 3, 4)).toEqual({ empty: 2, columns: 2 })
-    expect(monthPlaces(month(5), 3, 4)).toEqual({ empty: 0, columns: 3 })
-    expect(monthPlaces(month(0), 20, 4)).toEqual({ empty: 4, columns: 2 })
-  })
-})
-
 describe('booksOfIds', () => {
   it('keeps the order of the list and skips the deleted books', () => {
     const a = read('A', '2026-01-01')
     const b = read('B', '2026-01-01')
     expect(booksOfIds(['B', 'gone', 'A'], [a, b])).toEqual([b, a])
-  })
-})
-
-describe('quiltPatches', () => {
-  /** Shortens patches for the tests. In: the patches. Out: goal ids and widths. Effects: none. */
-  const short = (goals: Parameters<typeof quiltPatches>[0]) => quiltPatches(goals).map((p) => `${p.goal?.id ?? '-'}${p.columns}`)
-
-  it('pairs a wide goal with a narrow one, even around a yearly one', () => {
-    expect(short([monthly, boxes, yearly, list, one])).toEqual(['m7', 'x5', 'y12', 'l7', 'o5'])
-    expect(short([one, yearly, monthly])).toEqual(['o5', 'm7', 'y12'])
-  })
-
-  it('shares a row between two goals of the same width, and completes a goal left alone', () => {
-    expect(short([monthly, list, one])).toEqual(['m6', 'l6', 'o5', '-7'])
-    expect(short([])).toEqual([])
   })
 })

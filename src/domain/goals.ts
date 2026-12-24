@@ -1,5 +1,4 @@
-// Logic of the reading goals: their name, the books that count, and their
-// place on the quilt of the Objectifs page.
+// Logic of the reading goals: their name and the books that count.
 // Pure functions: no dependency on React or on the database.
 
 import { languageKey, languageName } from './languages'
@@ -135,25 +134,6 @@ export function countProgress(goal: CountGoal, books: readonly Book[], year: num
   }
 }
 
-/** How the books of a month share its box. */
-export interface MonthPlaces {
-  empty: number // places of the books still to read
-  columns: number // of small covers; 1 = covers of the usual size, one over the other
-}
-
-/**
- * Shares the box of a month between its books and the places still empty.
- * In: the month, the number of books of the goal and the most places drawn
- * when the books are fewer. Out: see MonthPlaces. Two books of a goal of one
- * overlap; more places become a small grid, as wide as it is high. Effects: none.
- */
-export function monthPlaces(month: Pick<GoalMonth, 'books' | 'state'>, count: number, most: number): MonthPlaces {
-  const read = month.books.length
-  const empty = month.state === 'before' ? 0 : Math.max(0, Math.min(count, most) - read)
-  const places = read + empty
-  return { empty, columns: places <= 1 || (places === 2 && count === 1) ? 1 : Math.ceil(Math.sqrt(places)) }
-}
-
 /**
  * Sums up the months of a goal.
  * In: its months. Out: « 8 mois sur 10 »: those reached, out of those begun,
@@ -213,47 +193,4 @@ function matches(goal: CountGoal, book: Book): boolean {
 export function booksOfIds(ids: readonly string[], books: readonly Book[]): Book[] {
   const byId = new Map(books.map((b) => [b.id, b]))
   return ids.flatMap((id) => byId.get(id) ?? [])
-}
-
-/** Columns of the quilt. */
-export const QUILT_COLUMNS = 12
-
-/** A piece of the quilt: a goal, or plain fabric to fill a row. */
-export interface QuiltPatch {
-  goal?: Goal
-  columns: number // out of QUILT_COLUMNS
-}
-
-/**
- * Lays the goals out on the quilt. A yearly number of books takes a row; the
- * others go two by two, the wide ones (months, list) beside the narrow ones
- * (one book, boxes) when they follow each other.
- * In: the goals, in order. Out: the patches, row after row, each row being
- * full: plain fabric completes a goal left alone. Effects: none.
- */
-export function quiltPatches(goals: readonly Goal[]): QuiltPatch[] {
-  const rows: QuiltPatch[][] = []
-  let open: { row: QuiltPatch[]; goal: Goal } | undefined
-  for (const goal of goals) {
-    if (goal.kind === undefined && goal.period === 'year') {
-      rows.push([{ goal, columns: QUILT_COLUMNS }])
-    } else if (open === undefined) {
-      const columns = halfColumns(goal)
-      const row = [{ goal, columns }, { columns: QUILT_COLUMNS - columns }]
-      rows.push(row)
-      open = { row, goal }
-    } else {
-      const same = halfColumns(open.goal) === halfColumns(goal)
-      const columns = same ? QUILT_COLUMNS / 2 : halfColumns(open.goal)
-      open.row.splice(0, 2, { goal: open.goal, columns }, { goal, columns: QUILT_COLUMNS - columns })
-      open = undefined
-    }
-  }
-  return rows.flat()
-}
-
-/** Gives the width of a goal that shares its row. In: the goal. Out: its
- * columns. Effects: none. */
-function halfColumns(goal: Goal): number {
-  return goal.kind === undefined || goal.kind === 'list' ? 7 : 5
 }

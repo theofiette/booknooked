@@ -7,7 +7,6 @@ import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { GoalCard } from '../components/GoalCard'
 import { GoalDialog } from '../components/GoalDialog'
-import { GoalsQuilt } from '../components/GoalsQuilt'
 import { Icon } from '../components/Icon'
 import { IconButton } from '../components/IconButton'
 import { PageTitle } from '../components/PageTitle'
@@ -25,8 +24,8 @@ import { serifTitle } from '../theme/mixins'
 // Inputs: the year, read from the address (#/objectifs?annee=2026), absent =
 // the current one; how far the page was scrolled, read from the router's state.
 // Output: the Objectifs page: the arrows go from the year of the first goal to
-// the current one; « Ajouter un objectif »; then the goals of the year, each in
-// a window laid on a quilt. A click on a cover opens the page of the book.
+// the current one; « Ajouter un objectif »; then the goals of the year, one
+// under the other. A click on a cover opens the page of the book.
 // Effects: database (live reads; saves, changes and deletes goals); navigation
 // (address updates, book page); scrolls the page when coming back.
 export function GoalsPage() {
@@ -159,20 +158,22 @@ export function GoalsPage() {
         <Message>{goals.length === 0 ? 'Aucun objectif pour l’instant.' : `Aucun objectif en ${year}.`}</Message>
       )}
       {loaded && shown.length > 0 && (
-        <GoalsQuilt goals={shown}>
-          {(goal) => (
-            <GoalCard
-              goal={goal}
-              books={books}
-              tags={tags}
-              year={year}
-              today={today}
-              onOpen={openBook}
-              onEdit={() => setDialog(goal)}
-              onTick={(boxId, done) => void save(setGoalBox(goal.id, boxId, done))}
-            />
-          )}
-        </GoalsQuilt>
+        <Goals>
+          {shown.map((goal) => (
+            <li key={goal.id}>
+              <GoalCard
+                goal={goal}
+                books={books}
+                tags={tags}
+                year={year}
+                today={today}
+                onOpen={openBook}
+                onEdit={() => setDialog(goal)}
+                onTick={(boxId, done) => void save(setGoalBox(goal.id, boxId, done))}
+              />
+            </li>
+          ))}
+        </Goals>
       )}
       {dialog && !deleting && (
         <GoalDialog
@@ -242,6 +243,15 @@ const Years = styled.div`
 const Year = styled.span`
   ${serifTitle}
   font-size: ${({ theme }) => theme.fontSizes.sectionTitle};
+`
+
+const Goals = styled.ul`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing.md};
+  margin: 0;
+  padding: 0;
+  list-style: none;
 `
 
 const Message = styled.p`
