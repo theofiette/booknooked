@@ -1,4 +1,4 @@
-// Logic of « Prévisions »: the books to read (« a_lire »), by
+// Logic of the reading plan (« TBR », under the timeline): the books to read (« a_lire »), by
 // month from the current one, or without a month. A month that is over
 // gives its unread books back to those without a month: nothing is written,
 // it is only how they are shown. Also the order of the books to buy.

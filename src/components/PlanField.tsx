@@ -9,7 +9,7 @@ import { Field, Select } from './Field'
 // months offered); onSave, called with the new month 'YYYY-MM', or
 // undefined for no date.
 // Output: « Prévu pour », a menu: « Sans date », then every month that
-// « Prévisions » shows. (Safari has no month field of its own.)
+// the reading plan shows. (Safari has no month field of its own.)
 // Effects: none besides calling onSave (the caller saves).
 export function PlanField({
   book,

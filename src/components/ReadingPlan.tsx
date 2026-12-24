@@ -60,11 +60,11 @@ const DRAG_KEYS = { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'
 
 // ReadingPlan
 // Inputs: books, the whole library.
-// Output: « Prévisions », under the timeline, only about the books to read: a
+// Output: « TBR », under the timeline, only about the books to read: a
 // band of months, from the current one, scrolled with the mouse or the
-// arrows, and beside it « TBR », the books without a month, always visible. A
+// arrows, and beside it, on a slightly darker ground, the books without a month, always visible. A
 // cover is dragged, with the mouse or the keyboard, to a month, back to
-// « TBR », or inside a list to change its order. A click on a cover selects
+// the books without one, or inside a list to change its order. A click on a cover selects
 // it: a small panel gives its title, its authors and « Commencer », which
 // sets it to « en_cours »: it leaves the plan for the timeline.
 // Effects: database (saves each drop and « Commencer »).
@@ -243,7 +243,7 @@ export function ReadingPlan({ books }: { books: readonly Book[] }) {
   // announcements. Effects: none.
   function describeTarget(id: UniqueIdentifier): string {
     const slot = slotOfTarget(columns, id)
-    const list = slot === undefined || slot === UNDATED ? 'la liste TBR' : `${monthName(slot)} ${slot.slice(0, 4)}`
+    const list = slot === undefined || slot === UNDATED ? 'la liste des livres sans mois' : `${monthName(slot)} ${slot.slice(0, 4)}`
     return Object.hasOwn(columns, id) ? list : `${titleOf(id)}, dans ${list}`
   }
 
@@ -285,7 +285,7 @@ export function ReadingPlan({ books }: { books: readonly Book[] }) {
   return (
     <Plan aria-labelledby="plan-title">
       <Header>
-        <SectionTitle id="plan-title">Prévisions</SectionTitle>
+        <SectionTitle id="plan-title">TBR</SectionTitle>
         <div>
           <Arrow type="button" aria-label="Mois précédent" title="Mois précédent" onClick={() => scrollMonths(-1)}>
             <Icon name="back" />
@@ -326,8 +326,7 @@ export function ReadingPlan({ books }: { books: readonly Book[] }) {
                 </PlanMonth>
               ))}
           </Band>
-          <Undated aria-labelledby="tbr-title">
-            <ZoneTitle id="tbr-title">TBR</ZoneTitle>
+          <Undated aria-label="Livres sans mois">
             <PlanList slot={UNDATED} ids={columns[UNDATED] ?? []}>
               {booksOf(UNDATED)}
               {!books.some((b) => b.status === 'a_lire') && <EmptyItem>Aucun livre TBR pour l’instant.</EmptyItem>}
@@ -453,12 +452,18 @@ const MonthTitle = styled.h3<{ $dimmed: boolean }>`
   }
 `
 
-// As tall as the months, whatever its books: it scrolls by itself.
+// As tall as the months, whatever its books: it scrolls by itself. Its darker
+// ground shows its place even without any book.
 const Undated = styled.section`
   display: flex;
   flex-direction: column;
   height: 0;
   min-height: 100%;
+  overflow: hidden;
+  border: 1px solid ${({ theme }) => theme.line.soft};
+  border-radius: ${({ theme }) => theme.radii.notebook};
+  background: ${({ theme }) => theme.surface.planUndated};
+  box-sizing: border-box;
 
   & > ul {
     flex: 1;
@@ -467,13 +472,6 @@ const Undated = styled.section`
 `
 
 const SectionTitle = styled.h2`
-  ${serifTitle}
-  margin: 0;
-  border-bottom: 1px solid ${({ theme }) => theme.line.soft};
-  font-size: ${({ theme }) => theme.fontSizes.month};
-`
-
-const ZoneTitle = styled.h3`
   ${serifTitle}
   margin: 0;
   border-bottom: 1px solid ${({ theme }) => theme.line.soft};

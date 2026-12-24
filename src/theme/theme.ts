@@ -112,6 +112,7 @@ export const theme = {
     selection: washed.mustard, // selected text
     bandCard: '#fbf9f4', // a book of the horizontal timeline: as light as the timeline, but opaque
     dropZone: fade(washed.sage, 0.3), // list of books while a book is over it
+    planUndated: fade(ink.main, 0.07), // place of the books to read without a month
     backdrop: fade(tartan.forest, 0.55), // behind a dialog
   },
   text: {
@@ -383,10 +384,10 @@ export const theme = {
     swatchBorderWidth: '2px', // outline of the chosen color or shape
     shapeSampleWidth: '44px', // tag shape in the shape choices
     dropZoneMinHeight: '80px', // empty list of books, still a drop target
-    // « Prévisions ». Numbers are pixels, used in computations.
+    // Reading plan (« TBR »), under the timeline. Numbers are pixels, used in computations.
     planMonthWidth: 196, // two covers side by side
     planMonthHeight: '150px', // a row of covers and a half, then the month scrolls
-    planTbrWidth: '262px', // « TBR », three covers side by side
+    planTbrWidth: '262px', // books without a month, three covers side by side
     planCoverWidth: '60px',
     planCoverTextPadding: '6px 5px 4px 10px',
     selectedOutline: '3px', // around the selected book
