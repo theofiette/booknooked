@@ -3,21 +3,22 @@ import { useLocation, useNavigate } from 'react-router'
 import styled from 'styled-components'
 import { parseSagasPlace, type SagaBookPageState, type SagasPlace } from '../app/listReturn'
 import { bookPath, paths } from '../app/routes'
+import { Input } from '../components/Field'
 import { PageTitle } from '../components/PageTitle'
 import { SagaProposals } from '../components/SagaProposals'
 import { SagaSection } from '../components/SagaSection'
 import { refuseSaga, setBookSaga, updateSaga } from '../db/sagas'
 import { serializeAddBookState } from '../domain/addBookState'
 import { DEFAULT_STATUS } from '../domain/book'
-import { checkSagaName, sagaProposals, sagaRows } from '../domain/sagas'
+import { checkSagaName, sagaProposals, sagaRows, searchSagas } from '../domain/sagas'
 import type { Book, Saga } from '../domain/types'
 import { useBooks } from '../hooks/useBooks'
 import { useSagas } from '../hooks/useSagas'
 
 // SagasPage
-// Inputs: how far the page was scrolled, read from the router's state.
+// Inputs: the search and how far the page was scrolled, read from the router's state.
 // Output: the Sagas page (#/sagas): the sagas guessed from the titles, to
-// confirm or refuse; then the sagas from A to Z, each with its volumes read,
+// confirm or refuse; a search field; then the sagas found, from A to Z, each with its volumes read,
 // in progress, planned and missing. A click on a book opens its page; on a
 // missing volume, the add-a-book page, which searches the name of the saga.
 // Effects: database (live reads of books and sagas; saves an answer or a
@@ -28,11 +29,13 @@ export function SagasPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [place] = useState(() => parseSagasPlace(location.state))
+  const [search, setSearch] = useState(place?.search ?? '')
   const [failed, setFailed] = useState(false)
   const pageRef = useRef<HTMLDivElement>(null)
   const restored = useRef(false)
   const loaded = books !== undefined && sagas !== undefined
   const rows = useMemo(() => sagaRows(sagas ?? [], books ?? []), [sagas, books])
+  const found = useMemo(() => searchSagas(rows, search), [rows, search])
   const proposals = useMemo(() => sagaProposals(books ?? []), [books])
 
   // Scrolls to where the page was, once, as soon as the sagas are there. The
@@ -52,7 +55,7 @@ export function SagasPage() {
   // Effects: navigation. Notes the place of this page on its own history
   // entry first, for the browser's « back ».
   function leaveFor(to: string, stateFrom?: (left: SagasPlace) => SagaBookPageState) {
-    const left: SagasPlace = { scroll: pageRef.current?.closest('main')?.scrollTop ?? 0 }
+    const left: SagasPlace = { search, scroll: pageRef.current?.closest('main')?.scrollTop ?? 0 }
     void navigate(paths.sagas, { replace: true, state: left })
     void navigate(to, { state: stateFrom?.(left) })
   }
@@ -68,8 +71,8 @@ export function SagasPage() {
   // In: the saga that misses a volume. Out: nothing.
   // Effects: navigation to the add-a-book page, which searches its name.
   function addVolume(saga: Saga) {
-    const search = serializeAddBookState({ title: saga.name, author: '', status: DEFAULT_STATUS })
-    leaveFor(`${paths.addBook}?${search.toString()}`)
+    const query = serializeAddBookState({ title: saga.name, author: '', status: DEFAULT_STATUS })
+    leaveFor(`${paths.addBook}?${query.toString()}`)
   }
 
   // save
@@ -103,7 +106,19 @@ export function SagasPage() {
       {loaded && rows.length === 0 && proposals.length === 0 && (
         <Message>Aucune saga pour l’instant. La saga d’un livre s’ajoute sur sa page.</Message>
       )}
-      {rows.map((row) => (
+      {rows.length > 0 && (
+        <Input
+          type="search"
+          aria-label="Saga, titre ou auteur"
+          placeholder="Saga, titre ou auteur"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      )}
+      {rows.length > 0 && found.length === 0 && (
+        <Message role="status">Aucune saga ne correspond à cette recherche.</Message>
+      )}
+      {found.map((row) => (
         <SagaSection
           key={row.saga.id}
           row={row}

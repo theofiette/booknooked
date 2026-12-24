@@ -148,6 +148,21 @@ function volumesOf(saga: Saga, books: readonly Book[]): SagaVolume[] {
 }
 
 /**
+ * Keeps the rows of the Sagas page that match a search.
+ * In: the rows and the typed text. Out: the sagas with the text in their
+ * name, or in the title or an author of one of their books (case, accents and
+ * spaces ignored); all of them for an empty text. Effects: none.
+ */
+export function searchSagas(rows: readonly SagaRow[], text: string): SagaRow[] {
+  const search = normalizeForComparison(text)
+  return rows.filter(({ saga, volumes }) =>
+    [saga.name, ...volumes.flatMap(({ book }) => (book ? [book.title, ...book.authors] : []))].some((t) =>
+      normalizeForComparison(t).includes(search),
+    ),
+  )
+}
+
+/**
  * Counts the volumes read of a saga.
  * In: a row of the Sagas page. Out: « 3 lus » or, when the user typed a
  * number of volumes, « 1 lu sur 5 ». Beside a total, a volume counts once, and

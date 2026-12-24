@@ -13,6 +13,7 @@ import {
   sagaProposals,
   sagaRows,
   sagaToPropose,
+  searchSagas,
 } from './sagas'
 import type { Book, Saga } from './types'
 
@@ -125,6 +126,29 @@ describe('sagaRows', () => {
     const sagas: Saga[] = [{ id: 'z', name: 'Zoo' }, { id: 'e', name: 'Émeraude' }, { id: 'n', name: 'Nulle' }, { id: 'a', name: 'à la croisée' }]
     const books = ['z', 'e', 'a'].map((id) => book(id, { sagaId: id }))
     expect(sagaRows(sagas, books).map((r) => r.saga.name)).toEqual(['à la croisée', 'Émeraude', 'Zoo'])
+  })
+})
+
+describe('searchSagas', () => {
+  const rows = sagaRows(
+    [saga, { id: 'g', name: 'Grisha' }],
+    [
+      book('Les Fiancés de l’hiver', { sagaId: 's', authors: ['Christelle Dabos'], volume: 2 }),
+      book('L’Oiseau de feu', { sagaId: 'g', authors: ['Leigh Bardugo'] }),
+    ],
+  )
+  const found = (text: string) => searchSagas(rows, text).map((r) => r.saga.name)
+
+  it('looks in the name, the titles and the authors, ignoring case, accents and spaces', () => {
+    expect(found('PASSE-miroir')).toEqual(['La Passe-miroir'])
+    expect(found('fiances')).toEqual(['La Passe-miroir'])
+    expect(found(' bardugo ')).toEqual(['Grisha'])
+    expect(found('dune')).toEqual([])
+  })
+
+  it('keeps every saga, and every volume of a saga found', () => {
+    expect(found(' ')).toEqual(['Grisha', 'La Passe-miroir'])
+    expect(searchSagas(rows, 'fiances')[0]?.volumes).toHaveLength(2)
   })
 })
 
