@@ -28,7 +28,8 @@ export function StatusTabs({
   )
 }
 
-const Row = styled.div`
+/** A row of tabs, also used by the timeline page. */
+export const Row = styled.div`
   display: flex;
   flex-wrap: wrap;
   align-self: flex-start;
@@ -40,7 +41,7 @@ const Row = styled.div`
 `
 
 // Old printed letters; the chosen one is highlighted with a marker.
-const Tab = styled.button`
+export const Tab = styled.button`
   padding: ${statusRow.padding};
   border: none;
   border-radius: 0;

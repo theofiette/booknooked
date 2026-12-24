@@ -393,6 +393,7 @@ export const theme = {
     planCoverTextPadding: '6px 5px 4px 10px',
     selectedOutline: '3px', // around the selected book
     dropZoneBorderWidth: '2px', // dashed outline of a list of books
+    statisticsMonthWidth: '110px', // name of a month, on the left of its covers
     // Sagas page.
     sagaNameWidth: '172px', // name of a saga, on the left of its covers
     sagaHeadHeight: '124px', // the name is centered beside one row of covers

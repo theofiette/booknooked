@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import styled from 'styled-components'
-import { parseGoalsPlace, type GoalBookPageState, type GoalsPlace } from '../app/listReturn'
+import { parseScrollPlace, type GoalBookPageState, type ScrollPlace } from '../app/listReturn'
 import { bookPath, paths } from '../app/routes'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -36,7 +36,7 @@ export function GoalsPage() {
   const location = useLocation()
   const [params, setParams] = useSearchParams()
   const [today] = useState(() => dayOf(new Date()))
-  const [place] = useState(() => parseGoalsPlace(location.state))
+  const [place] = useState(() => parseScrollPlace(location.state))
   const [dialog, setDialog] = useState<Goal | 'new'>()
   const [deleting, setDeleting] = useState<Goal>()
   const [failed, setFailed] = useState(false)
@@ -73,7 +73,7 @@ export function GoalsPage() {
   // the place of this page on its own history entry first, for the browser's
   // « back ».
   function openBook(book: Book) {
-    const left: GoalsPlace = { scroll: pageRef.current?.closest('main')?.scrollTop ?? 0 }
+    const left: ScrollPlace = { scroll: pageRef.current?.closest('main')?.scrollTop ?? 0 }
     const state: GoalBookPageState = { goalsSearch: location.search, goalsPlace: left }
     void navigate(paths.goals + location.search, { replace: true, state: left })
     void navigate(bookPath(book.id), { state })

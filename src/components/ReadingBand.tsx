@@ -495,6 +495,7 @@ function everyFrame(run: (seconds: number) => void): () => void {
 
 const Header = styled.div`
   display: flex;
+  flex-wrap: wrap; /* in a narrow window, the buttons go under the title */
   align-items: flex-end;
   justify-content: space-between;
   margin-bottom: ${({ theme }) => theme.spacing.xs};

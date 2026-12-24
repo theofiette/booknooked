@@ -4,8 +4,8 @@ import { monthName } from '../domain/readingPlan'
 import { STATUS_LABELS } from '../domain/status'
 import type { Book, BookGoal, BoxesGoal, CountGoal, Goal, ListGoal, Tag } from '../domain/types'
 import { serifTitle } from '../theme/mixins'
-import { BookCover } from './BookCover'
 import { TextButton } from './Button'
+import { CoverButton } from './CoverButton'
 import { GoalTick } from './GoalTick'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
@@ -255,25 +255,6 @@ function Missing({ text, action, onEdit }: { text: string; action: string; onEdi
   )
 }
 
-// CoverButton
-// Inputs: book; size, see BookCover; onOpen, called with the book on a click.
-// Output: its cover, as a button. Effects: none besides calling onOpen.
-function CoverButton({
-  book,
-  size,
-  onOpen,
-}: {
-  book: Book
-  size: 'band' | 'preview'
-  onOpen: (book: Book) => void
-}) {
-  return (
-    <Cover type="button" title={book.title} aria-label={book.title} onClick={() => onOpen(book)}>
-      <BookCover url={book.coverUrl} title={book.title} size={size} />
-    </Cover>
-  )
-}
-
 const Card = styled.section`
   padding: ${({ theme }) => theme.spacing.md};
   border: 1px solid ${({ theme }) => theme.line.soft};
@@ -347,17 +328,6 @@ const Covers = styled.ul`
   margin: 0;
   padding: 0;
   list-style: none;
-`
-
-const Cover = styled.button`
-  display: block;
-  flex: none;
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 `
 
 const One = styled.div`
