@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createBook } from './book'
-import { firstYearRead, withoutDateSentence, yearSentence, yearStatistics } from './statistics'
+import { busiestLabel, monthStatistics, parseMonth, withoutDateSentence, yearsRead, yearStatistics } from './statistics'
 import type { Book, Tag } from './types'
 
 /** Builds a book read. In: its title, its last day, other values. Out: the book. Effects: none. */
@@ -60,23 +60,81 @@ describe('yearStatistics', () => {
       ['D', 1],
     ])
   })
-})
 
-describe('firstYearRead', () => {
-  it('finds the oldest year of a book read, or the current one', () => {
-    expect(firstYearRead([read('a', '2024-02-01'), read('b', '2025-02-01')], 2026)).toBe(2024)
-    expect(firstYearRead([read('a', '2020-02-01', { status: 'dnf' }), read('b', undefined)], 2026)).toBe(2026)
+  it('keeps the five best rated books, the last finished first between equals', () => {
+    const books = [
+      read('old 5', '2026-01-05', { rating: 5 }),
+      read('4', '2026-06-01', { rating: 4 }),
+      read('same day B', '2026-05-01', { rating: 5 }),
+      read('same day A', '2026-05-01', { rating: 5 }),
+      read('4.5', '2026-02-01', { rating: 4.5 }),
+      read('3', '2026-12-01', { rating: 3 }),
+      read('not rated', '2026-12-02'),
+    ]
+    expect(yearStatistics(books, tags, 2026).best.map((b) => b.title)).toEqual(['same day A', 'same day B', 'old 5', '4.5', '4'])
+  })
+
+  it('keeps the five authors most read, from two books', () => {
+    const by = (author: string, count: number) =>
+      Array.from({ length: count }, (_, i) => read(`${author}${i}`, '2026-05-01', { authors: [author, author] }))
+    const books = [...by('Zoé', 3), ...['F', 'E', 'D', 'C', 'B'].flatMap((a) => by(a, 2)), ...by('Once', 1)]
+    expect(yearStatistics(books, tags, 2026).authors.map((a) => [a.name, a.count])).toEqual([
+      ['Zoé', 3],
+      ['B', 2],
+      ['C', 2],
+      ['D', 2],
+      ['E', 2],
+    ])
+  })
+
+  it('names one busiest month or two equal ones, not three', () => {
+    const busiest = (...days: string[]) => yearStatistics(days.map((d) => read(d, d)), tags, 2026).busiest
+    expect(busiest()).toBeUndefined()
+    expect(busiest('2026-07-01', '2026-07-02', '2026-08-01')).toEqual({ months: ['2026-07'], books: 2 })
+    expect(busiest('2026-07-01', '2026-08-01')).toEqual({ months: ['2026-07', '2026-08'], books: 1 })
+    expect(busiest('2026-07-01', '2026-08-01', '2026-09-01')).toBeUndefined()
   })
 })
 
-describe('yearSentence', () => {
-  it('leaves out what is unknown', () => {
-    const sentence = (books: Book[]) => yearSentence(yearStatistics(books, tags, 2026)).replace(/\s/g, ' ')
-    expect(sentence([])).toBe('Aucun livre lu.')
-    expect(sentence([read('a', '2026-05-01')])).toBe('1 livre lu.')
-    expect(
-      sentence([read('a', '2026-05-01', { pageCount: 4000, rating: 4 }), read('b', '2026-05-02', { pageCount: 230, rating: 4.5 })]),
-    ).toBe('2 livres lus, 4 230 pages, note moyenne de 4,3.')
+describe('monthStatistics', () => {
+  it('counts only the books of the month, first finished first, with three tags', () => {
+    const books = [
+      read('b', '2026-07-20', { pageCount: 200, rating: 4, tagIds: ['a', 'b', 'c', 'd'] }),
+      read('a', '2026-07-02', { pageCount: 100, rating: 5, tagIds: ['d'] }),
+      read('other month', '2026-08-01', { pageCount: 999, rating: 1 }),
+      read('other year', '2025-07-02', { pageCount: 999, rating: 1 }),
+    ]
+    const result = monthStatistics(books, tags, '2026-07')
+    expect(result).toMatchObject({ pages: 300, rating: 4.5, best: { title: 'a' } })
+    expect(result.books.map((b) => b.title)).toEqual(['a', 'b'])
+    expect(result.tags.map((t) => t.name)).toEqual(['D', 'A', 'B'])
+  })
+
+  it('has a best rated book only from two rated ones', () => {
+    const books = [read('a', '2026-07-02', { rating: 5 }), read('b', '2026-07-03')]
+    expect(monthStatistics(books, tags, '2026-07')).not.toHaveProperty('best')
+    expect(monthStatistics([], tags, '2026-07')).toEqual({ books: [], pages: 0, tags: [] })
+  })
+})
+
+describe('busiestLabel', () => {
+  it('names the months and the books of each', () => {
+    expect(busiestLabel({ months: ['2026-07'], books: 8 })).toBe('juillet (8)')
+    expect(busiestLabel({ months: ['2026-07', '2026-08'], books: 8 })).toBe('juillet et août (8)')
+  })
+})
+
+describe('yearsRead', () => {
+  it('lists the current year and those of the books read, latest first', () => {
+    const books = [read('a', '2023-02-01'), read('b', '2025-02-01'), read('c', '2025-03-01'), read('d', undefined)]
+    expect(yearsRead([...books, read('dnf', '2020-02-01', { status: 'dnf' })], 2026)).toEqual([2026, 2025, 2023])
+  })
+})
+
+describe('parseMonth', () => {
+  it('reads a month of the year, or nothing', () => {
+    expect(parseMonth('07', 2025)).toBe('2025-07')
+    expect(['7', '00', '13', '', null].map((text) => parseMonth(text, 2025))).toEqual(Array(5).fill(undefined))
   })
 })
 

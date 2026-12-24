@@ -11,7 +11,7 @@ export function CoverButton({
   onOpen,
 }: {
   book: Book
-  size: 'band' | 'preview'
+  size: 'band' | 'plan' | 'preview'
   onOpen: (book: Book) => void
 }) {
   return (

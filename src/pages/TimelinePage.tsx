@@ -39,14 +39,15 @@ const bandOnly: CollisionDetection = ({ pointerCoordinates: pointer, droppableRe
 /** The two views of the page. */
 type View = 'band' | 'statistics'
 
-/** Names of the address parameters (#/chronologie?vue=statistiques&annee=2025). */
+/** Names of the address parameters (#/chronologie?vue=statistiques&annee=2025&mois=07). */
 const VIEW_PARAM = 'vue'
 const YEAR_PARAM = 'annee'
+const MONTH_PARAM = 'mois'
 const STATISTICS = 'statistiques'
 
 // TimelinePage
-// Inputs: the view and the year of the statistics, read from the address;
-// absent = the timeline, the current year.
+// Inputs: the view, the year and the month of the statistics, read from the
+// address; absent = the timeline, the current year, the whole year.
 // Output: the reading timeline page (#/chronologie), in two views chosen
 // beside its title: « Statistiques » (see ReadingStatistics) and « Frise »: the horizontal timeline
 // of the books read, abandoned or being read. A book is dragged to another
@@ -108,9 +109,17 @@ export function TimelinePage() {
           title={title}
           books={books}
           year={parseYear(params.get(YEAR_PARAM)) ?? currentYear}
+          month={params.get(MONTH_PARAM)}
           currentYear={currentYear}
-          onYear={(year) =>
-            setParams({ [VIEW_PARAM]: STATISTICS, ...(year === currentYear ? {} : { [YEAR_PARAM]: String(year) }) }, { replace: true })
+          onShow={(year, month) =>
+            setParams(
+              {
+                [VIEW_PARAM]: STATISTICS,
+                ...(year === currentYear ? {} : { [YEAR_PARAM]: String(year) }),
+                ...(month === undefined ? {} : { [MONTH_PARAM]: month.slice(5) }),
+              },
+              { replace: true },
+            )
           }
         />
       </Page>
