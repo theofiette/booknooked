@@ -2,12 +2,12 @@ import styled from 'styled-components'
 import { stablePick } from '../domain/variety'
 import type { AppTheme } from '../theme/theme'
 
-type CoverSize = 'band' | 'plan' | 'thumb' | 'preview' | 'modal' | 'fill'
+type CoverSize = 'band' | 'plan' | 'row' | 'stamp' | 'thumb' | 'preview' | 'modal' | 'fill' | 'mini'
 
 /**
  * Gives the width of a cover size.
- * In: the theme and the size. Out: a CSS width; 'fill' takes the whole
- * width of its container (book grid). Effects: none.
+ * In: the theme and the size. Out: a CSS width; 'fill' (book grid) and
+ * 'mini' (month of a goal) take the whole width of their container. Effects: none.
  */
 function coverWidth(theme: AppTheme, size: CoverSize): string {
   switch (size) {
@@ -15,6 +15,10 @@ function coverWidth(theme: AppTheme, size: CoverSize): string {
       return theme.layout.coverBandWidth
     case 'plan':
       return theme.layout.planCoverWidth
+    case 'row':
+      return theme.layout.coverRowWidth
+    case 'stamp':
+      return theme.layout.coverStampWidth
     case 'thumb':
       return theme.layout.coverThumbWidth
     case 'preview':
@@ -22,14 +26,23 @@ function coverWidth(theme: AppTheme, size: CoverSize): string {
     case 'modal':
       return theme.layout.coverModalWidth
     case 'fill':
+    case 'mini':
       return '100%'
   }
 }
 
+/** Tells whether a cover is too small to write on. In: its size. Out: true or
+ * false. Effects: none. */
+function isTiny(size: CoverSize): boolean {
+  return size === 'thumb' || size === 'band' || size === 'row' || size === 'stamp' || size === 'mini'
+}
+
 // BookCover
 // Inputs: url, the cover address (may be missing); title, used as the
-// image's alternative text; size, 'band' (horizontal timeline), 'plan' (reading plan), 'thumb' (search results), 'preview'
-// (form), 'modal' (book page) or 'fill' (book grid, full width).
+// image's alternative text; size, 'band' (horizontal timeline), 'plan' (reading plan),
+// 'row' (list of a goal), 'stamp' (yearly goal), 'thumb' (search results), 'preview'
+// (form), 'modal' (book page) 'fill' (book grid, full width) or
+// 'mini' (month of a goal, full width).
 // Output: the cover seen as a book lying flat (shaded spine on the left,
 // shadow), always with the same proportions (cropped if needed). Without
 // an address: a washed color, always the same for a given title, with the
@@ -41,7 +54,7 @@ export function BookCover({ url, title, size }: { url?: string; title: string; s
     return (
       <CoverFrame $size={size} role="img" aria-label={`Pas de couverture pour ${title}`}>
         <Fake $title={title} $size={size}>
-          {size !== 'thumb' && size !== 'band' && title}
+          {!isTiny(size) && title}
         </Fake>
       </CoverFrame>
     )
@@ -71,7 +84,7 @@ export const CoverFrame = styled.span<{ $size: CoverSize }>`
     position: absolute;
     inset: 0 auto 0 0;
     width: ${({ theme, $size }) =>
-      $size === 'thumb' || $size === 'band' || $size === 'plan' ? theme.layout.coverThumbSpineWidth : theme.layout.coverSpineWidth};
+      isTiny($size) || $size === 'plan' ? theme.layout.coverThumbSpineWidth : theme.layout.coverSpineWidth};
     border-radius: ${({ theme }) => theme.radii.cover};
     background: ${({ theme }) => theme.coverSpine};
   }
@@ -91,7 +104,8 @@ const Fake = styled.span<{ $title: string; $size: CoverSize }>`
   display: block;
   height: 100%;
   overflow: hidden;
-  padding: ${({ theme, $size }) => ($size === 'plan' ? theme.layout.planCoverTextPadding : theme.layout.coverTextPadding)};
+  padding: ${({ theme, $size }) =>
+    isTiny($size) ? 0 : $size === 'plan' ? theme.layout.planCoverTextPadding : theme.layout.coverTextPadding};
   border-radius: inherit;
   background: ${({ theme, $title }) => stablePick($title, theme.coverTints)};
   color: ${({ theme }) => theme.text.main};

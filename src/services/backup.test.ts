@@ -103,6 +103,17 @@ describe('parseBackup', () => {
     expect(parse(validBackup())).toEqual(validBackup())
   })
 
+  it('reads back a goal of each kind', () => {
+    const base = { year: 2026, createdAt: goal.createdAt }
+    const goals: Goal[] = [
+      goal,
+      { ...base, id: 'g2', kind: 'book', bookId: 'b1' },
+      { ...base, id: 'g3', kind: 'list', name: 'Classiques', bookIds: ['b1', 'gone'] },
+      { ...base, id: 'g4', kind: 'boxes', name: 'Défis', boxes: [{ id: 'a', text: 'Relire', done: true }] },
+    ]
+    expect(parse({ ...validBackup(), goals }).goals).toEqual(goals)
+  })
+
   it('accepts an empty library, and a book whose tag no longer exists', () => {
     expect(parse({ ...validBackup(), books: [], tagCategories: [], tags: [] }).books).toEqual([])
     expect(parse({ ...validBackup(), tags: [] }).books).toHaveLength(1)
@@ -128,6 +139,13 @@ describe('parseBackup', () => {
     ['a goal of zero books', { goals: [{ ...goal, count: 0 }] }],
     ['a goal over an unknown period', { goals: [{ ...goal, period: 'week' }] }],
     ['a goal without a first month', { goals: [{ ...goal, startMonth: '2026' }] }],
+    ['a goal of an unknown kind', { goals: [{ id: 'g', kind: 'pages', year: 2026, createdAt: goal.createdAt }] }],
+    ['a goal of one book without a book', { goals: [{ id: 'g', kind: 'book', year: 2026, createdAt: goal.createdAt }] }],
+    ['a list without a year', { goals: [{ id: 'g', kind: 'list', name: 'X', bookIds: [], createdAt: goal.createdAt }] }],
+    [
+      'a box neither ticked nor empty',
+      { goals: [{ id: 'g', kind: 'boxes', year: 2026, name: 'X', boxes: [{ id: 'a', text: 'A' }], createdAt: goal.createdAt }] },
+    ],
     ['an unknown shape', { tags: [{ id: 't1', name: 'X', color: 'pink', shape: 'heart' }] }],
     ['a category without a name', { tagCategories: [{ id: 'c1', color: 'pink', shape: 'star', order: 0 }] }],
     ['a picture that is a web address', { images: [{ id: 'i1', bookId: 'b1', dataUrl: 'https://example.com/a.jpg' }] }],

@@ -19,6 +19,7 @@ import {
   type Book,
   type Fastener,
   type Goal,
+  type GoalBox,
   type PaperKind,
   type PieceLook,
   type PiecePlace,
@@ -349,19 +350,39 @@ function isSaga(value: unknown): value is Saga {
   return isRecord(value) && isId(value.id) && isId(value.name) && isOptional(value.total, isTotal)
 }
 
-/** Checks a goal. In: any value. Out: true if valid. Effects: none. */
+/** Checks a goal, of any kind. In: any value. Out: true if valid. Effects: none. */
 function isGoal(value: unknown): value is Goal {
-  return (
-    isRecord(value) &&
-    isId(value.id) &&
-    isPosition(value.count) &&
-    value.count > 0 &&
-    (value.period === 'month' || value.period === 'year') &&
-    isOptional(value.language, isId) &&
-    isOptional(value.tagId, isId) &&
-    isMonth(value.startMonth) &&
-    isDate(value.createdAt)
-  )
+  if (!isRecord(value) || !isId(value.id) || !isDate(value.createdAt)) {
+    return false
+  }
+  if (value.kind === undefined) {
+    return (
+      isPosition(value.count) &&
+      value.count > 0 &&
+      (value.period === 'month' || value.period === 'year') &&
+      isOptional(value.language, isId) &&
+      isOptional(value.tagId, isId) &&
+      isMonth(value.startMonth)
+    )
+  }
+  if (!isPosition(value.year)) {
+    return false
+  }
+  switch (value.kind) {
+    case 'book':
+      return isId(value.bookId)
+    case 'list':
+      return isString(value.name) && isListOf(value.bookIds, isId)
+    case 'boxes':
+      return isString(value.name) && isListOf(value.boxes, isGoalBox)
+    default:
+      return false
+  }
+}
+
+/** Checks a box of a goal. In: any value. Out: true if valid. Effects: none. */
+function isGoalBox(value: unknown): value is GoalBox {
+  return isRecord(value) && isId(value.id) && isString(value.text) && typeof value.done === 'boolean'
 }
 
 /** Checks a tag category. In: any value. Out: true if valid. Effects: none. */

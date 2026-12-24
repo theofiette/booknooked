@@ -8,6 +8,7 @@ describe('routes', () => {
       books: '/livres',
       book: '/livres/:id',
       sagas: '/sagas',
+      goals: '/objectifs',
       timeline: '/chronologie',
       addBook: '/ajouter',
       settings: '/reglages',
@@ -19,6 +20,7 @@ describe('routes', () => {
       '/',
       '/livres',
       '/sagas',
+      '/objectifs',
       '/chronologie',
     ])
     expect(bottomNav.map((item) => item.path)).toEqual(['/reglages'])

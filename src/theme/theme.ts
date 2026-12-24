@@ -363,7 +363,9 @@ export const theme = {
     coverSpineWidth: '10px',
     coverThumbWidth: '48px', // cover in the search results
     coverThumbSpineWidth: '4px',
-    coverBandWidth: '36px', // cover on the horizontal timeline
+    coverBandWidth: '36px', // cover on the horizontal timeline and in a month of a goal
+    coverRowWidth: '24px', // cover in the list of a goal
+    coverStampWidth: '30px', // cover on a stamp of a yearly goal
     coverPreviewWidth: '96px', // cover preview in the add-a-book form
     coverModalWidth: '180px', // cover in the book preview and on its page
     coverTextPadding: '14px 12px 14px 20px', // title on a fake cover
