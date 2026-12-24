@@ -248,6 +248,7 @@ export const theme = {
   },
   fontSizes: {
     label: '12px', // capitals above a field
+    missingVolume: '21px', // « + » in the place of a missing volume
     planCover: '10px', // title on a small fake cover
     small: '13px',
     body: '15px',
@@ -392,6 +393,11 @@ export const theme = {
     planCoverTextPadding: '6px 5px 4px 10px',
     selectedOutline: '3px', // around the selected book
     dropZoneBorderWidth: '2px', // dashed outline of a list of books
+    // Sagas page.
+    sagaNameWidth: '210px', // name of a saga, on the left of its covers
+    sagaVolumeWidth: '66px', // a cover (planCoverWidth) and « À acheter » below it
+    sagaVolumeGap: '14px',
+    sagaTotalWidth: '90px', // field « Nombre de tomes »
     // Horizontal timeline. Numbers are pixels, used in computations.
     bandDayWidth: 10,
     bandBookMinWidth: 210, // room for a cover and the start of a title

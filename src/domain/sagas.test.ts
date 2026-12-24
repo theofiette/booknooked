@@ -1,5 +1,33 @@
 import { describe, expect, it } from 'vitest'
-import { isTotal, isVolume } from './sagas'
+import { createBook } from './book'
+import {
+  checkSagaName,
+  findSaga,
+  formatVolume,
+  guessSaga,
+  isTotal,
+  isVolume,
+  parseTotal,
+  parseVolume,
+  readCount,
+  sagaProposals,
+  sagaRows,
+  sagaToPropose,
+} from './sagas'
+import type { Book, Saga } from './types'
+
+/** Builds a book. In: its title and any other field. Out: the book. Effects: none. */
+function book(title: string, more: Partial<Book> = {}): Book {
+  return { ...createBook({ title, authors: [] }, title, '2026-12-24T10:00:00.000Z'), ...more }
+}
+
+const saga: Saga = { id: 's', name: 'La Passe-miroir' }
+
+/** Lists the volumes of the saga as « number:title », a missing one as « number ». */
+function volumes(books: Book[], total?: number): string[] {
+  const [row] = sagaRows([{ ...saga, total }], books.map((b) => ({ ...b, sagaId: 's' })))
+  return (row?.volumes ?? []).map((v) => (v.book ? `${v.volume ?? '-'}:${v.book.title}` : String(v.volume)))
+}
 
 describe('isVolume', () => {
   it('accepts whole numbers and one decimal, from 0', () => {
@@ -15,5 +43,112 @@ describe('isTotal', () => {
   it('accepts whole numbers from 1 only', () => {
     expect([1, 7].every(isTotal)).toBe(true)
     expect([0, 1.5, '3'].some(isTotal)).toBe(false)
+  })
+})
+
+describe('typed numbers', () => {
+  it('reads a volume with a comma or a dot', () => {
+    expect([' 2 ', '1,5', '1.5', ''].map(parseVolume)).toEqual([2, 1.5, 1.5, undefined])
+    expect(['a', '-1', '1,25', '1000'].map(parseVolume)).toEqual([null, null, null, null])
+  })
+
+  it('reads a number of volumes', () => {
+    expect(['5', '', '0', '1,5', 'x'].map(parseTotal)).toEqual([5, undefined, null, null, null])
+  })
+
+  it('writes a volume with a comma', () => {
+    expect([formatVolume(1.5), formatVolume(3)]).toEqual(['1,5', '3'])
+  })
+})
+
+describe('guessSaga', () => {
+  it.each([
+    ['Fourth Wing, tome 2 : Iron Flame', 'Fourth Wing', 2],
+    ['Les Fiancés de l’hiver - Tome 1', 'Les Fiancés de l’hiver', 1],
+    ['Hunger Games T2', 'Hunger Games', 2],
+    ['Grisha vol. 3', 'Grisha', 3],
+    ['Grisha, volume 3', 'Grisha', 3],
+    ['Shatter Me #1,5', 'Shatter Me', 1.5],
+    ['Iron Flame (Fourth Wing #2)', 'Fourth Wing', 2],
+    ['Harry Potter (Tome 1)', 'Harry Potter', 1],
+  ])('reads %s', (title, name, volume) => {
+    expect(guessSaga(title)).toEqual({ name, volume })
+  })
+
+  it.each(['Emma', '1984', 'Tome 2', 'Atome 2', 'Volt 3', 'T', 'Catch 22'])('says nothing for %s', (title) => {
+    expect(guessSaga(title)).toBeUndefined()
+  })
+})
+
+describe('proposals', () => {
+  it('leaves out a book with a saga, or whose saga was refused', () => {
+    expect(sagaToPropose(book('Dune, tome 1'))).toEqual({ name: 'Dune', volume: 1 })
+    expect(sagaToPropose(book('Dune, tome 1', { sagaId: 's' }))).toBeUndefined()
+    expect(sagaToPropose(book('Dune, tome 1', { sagaRefused: true }))).toBeUndefined()
+  })
+
+  it('sorts them by saga, then by volume', () => {
+    const books = [book('Zoo, tome 1'), book('Dune, tome 10'), book('Emma'), book('Dune, tome 2')]
+    expect(sagaProposals(books).map((p) => p.book.title)).toEqual(['Dune, tome 2', 'Dune, tome 10', 'Zoo, tome 1'])
+  })
+})
+
+describe('names', () => {
+  it('finds a saga whatever the case, accents and spaces', () => {
+    expect(findSaga([saga], 'la passe-MIROIR ')).toBe(saga)
+    expect(findSaga([saga], 'Passe')).toBeUndefined()
+  })
+
+  it('refuses an empty name or the name of another saga', () => {
+    const other: Saga = { id: 'o', name: 'Grisha' }
+    expect(checkSagaName(' ', [saga, other], 's')).toBe('empty')
+    expect(checkSagaName('grisha', [saga, other], 's')).toBe('taken')
+    expect(checkSagaName('La passe-miroir', [saga, other], 's')).toBeUndefined()
+  })
+})
+
+describe('sagaRows', () => {
+  it('shows the volumes missing before and between the owned ones', () => {
+    expect(volumes([book('C', { volume: 4 }), book('B', { volume: 2 })])).toEqual(['1', '2:B', '3', '4:C'])
+  })
+
+  it('shows the volumes missing up to the total', () => {
+    expect(volumes([book('A', { volume: 1 })], 3)).toEqual(['1:A', '2', '3'])
+  })
+
+  it('accepts 0, 1.5, twice the same number, and puts no number last', () => {
+    const books = [book('Z'), book('B', { volume: 1.5 }), book('D', { volume: 1 }), book('A', { volume: 1 }), book('P', { volume: 0 })]
+    expect(volumes(books)).toEqual(['0:P', '1:A', '1:D', '1.5:B', '-:Z'])
+  })
+
+  it('sorts the sagas from A to Z and hides those without a book', () => {
+    const sagas: Saga[] = [{ id: 'z', name: 'Zoo' }, { id: 'e', name: 'Émeraude' }, { id: 'n', name: 'Nulle' }, { id: 'a', name: 'à la croisée' }]
+    const books = ['z', 'e', 'a'].map((id) => book(id, { sagaId: id }))
+    expect(sagaRows(sagas, books).map((r) => r.saga.name)).toEqual(['à la croisée', 'Émeraude', 'Zoo'])
+  })
+})
+
+describe('readCount', () => {
+  /** Gives the count of a saga. In: its books and total. Out: the text. Effects: none. */
+  function count(books: Book[], total?: number): string {
+    const [row] = sagaRows([{ ...saga, total }], books.map((b) => ({ ...b, sagaId: 's' })))
+    return row ? readCount(row) : ''
+  }
+  const read = (title: string, volume?: number) => book(title, { volume, status: 'lu' })
+
+  it('counts every book read without a total', () => {
+    expect(count([book('A', { volume: 1 })])).toBe('0 lu')
+    expect(count([read('A', 1)])).toBe('1 lu')
+    expect(count([read('A', 1), read('B', 1.5), read('C')])).toBe('3 lus')
+  })
+
+  it('counts each whole volume once beside a total', () => {
+    expect(count([read('A', 1), read('B', 1.5), book('C', { volume: 2 })], 5)).toBe('1 lu sur 5')
+    expect(count([read('A', 1), read('Autre édition', 1), read('C', 2)], 5)).toBe('2 lus sur 5')
+  })
+
+  it('never goes past the total', () => {
+    expect(count([read('A', 1), read('B', 2), read('C', 3)], 2)).toBe('3 lus sur 3')
+    expect(count([read('A', 1), read('B')], 1)).toBe('1 lu sur 1')
   })
 })
