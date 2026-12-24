@@ -41,3 +41,11 @@ Images made by AI with Canva, from a written description only. Canva's terms
 give the output to the account holder:
 
 - `lune.webp`, `bruyere.webp`, `dragon.webp`.
+
+Engravings of the goals' sheet, in `../ornaments/`: only the ink was kept, in
+brown. The Metropolitan Museum of Art, New York, Open Access (CC0):
+
+- `griffon.webp`: Martin Schongauer, Griffin, 1470–91 (object 336196).
+- `elephant.webp`: Martin Schongauer, The Elephant, 1470–91 (object 336141).
+- `heron.webp`: Master ES, Leaf-ornament with a Heron, 15th century (object
+  364587).

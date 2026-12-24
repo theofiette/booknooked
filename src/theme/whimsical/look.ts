@@ -6,6 +6,9 @@ import type { AppPath } from '../../app/routes'
 import corner from './ornaments/coin.svg'
 import side from './ornaments/frise-cote.svg'
 import row from './ornaments/frise.svg'
+import elephant from './ornaments/elephant.webp'
+import griffon from './ornaments/griffon.webp'
+import heron from './ornaments/heron.webp'
 import paper from './ornaments/papier.webp'
 import bruyere from './stickers/bruyere.webp'
 import chateau from './stickers/chateau.webp'
@@ -232,6 +235,69 @@ export const bookmark = {
   smallPadding: '16px 14px 15px 16px',
   smallMargin: '0 -4px', // a little wider than the fields below
   tilts: ['rotate(-0.35deg)', 'rotate(0.2deg)', 'rotate(-0.15deg)', 'rotate(0.35deg)', 'rotate(0deg)'],
+} as const
+
+const brownInk = '#54341c'
+const goalPaper = '#f1dfc3'
+
+/** Draws a goal's box as a CSS background. In: whether it is ticked. Out: a
+ * `url()`. Effects: none. */
+function tickBox(ticked: boolean): string {
+  const tick = '<path d="M5 14c2 2 3.5 3.5 5 6C12.5 14 17 8 22 3" fill="none" stroke="#7a2a2a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+  return `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 1.5 24 24"><rect x="3.7" y="6.2" width="14.6" height="14.6" rx="2" fill="none" stroke="${brownInk}" stroke-width="1.4"/>${ticked ? tick : ''}</svg>`,
+  )}") 0 0 / 100% 100%`
+}
+
+/** Sheet of the goals: old paper, ruled in brown ink, with three engravings
+ * (rights: see stickers/SOURCES.md). */
+export const goalSheet = {
+  ink: brownInk,
+  mutedInk: '#6d4a2c',
+  background: `radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(150, 95, 35, 0.17)), radial-gradient(circle at 12% 88%, rgba(150, 95, 35, 0.14), transparent 22%), linear-gradient(rgba(253, 244, 226, 0.62), rgba(253, 244, 226, 0.62)), url("${paper}") 0 0 / 260px`,
+  shadow: '0 1px 1px rgba(60, 40, 15, 0.3), 0 7px 12px rgba(60, 40, 15, 0.2)',
+  padding: '52px 54px 26px',
+  narrowPadding: '44px 40px 24px',
+  gap: '28px 32px',
+  frame: {
+    outer: `2.2px solid ${brownInk}`,
+    outerInset: '18px',
+    inner: `1px solid ${brownInk}`,
+    innerInset: '24px',
+  },
+  rule: `1px solid ${brownInk}`,
+  ruleGap: '24px',
+  heron: {
+    image: heron,
+    width: '168px',
+    ratio: '360 / 504',
+    top: '-26px', // against the frame
+    right: '-28px',
+    room: { width: '156px', height: '212px' },
+  },
+  elephant: { image: elephant, width: 'min(42%, 200px)' },
+  griffin: { image: griffon, width: 'min(56%, 268px)', narrowWidth: '210px' },
+  endingMargin: '0 -28px 0 0',
+  narrowEndingMargin: '0 -14px 0 0',
+  tick: { size: '24px', box: tickBox(false), boxTicked: tickBox(true) },
+  // Months of a goal: dots along a line.
+  months: {
+    dot: '13px',
+    dotBorder: `1.4px solid ${brownInk}`,
+    empty: goalPaper,
+    reached: `radial-gradient(circle, ${brownInk} 3.5px, ${goalPaper} 4.5px)`,
+    currentRing: `1px solid ${brownInk}`,
+    currentRingGap: '3px',
+    line: `1.3px solid ${brownInk}`,
+    lineTop: '6px', // through the middle of the dots
+    pile: '16px', // what shows of a cover under the next one
+    coversHeight: '58px', // one cover, so that a month without any keeps its place
+  },
+  // Covers standing on ruled lines, then the numbers of the books to come.
+  row: { cell: '46px', height: '66px', line: `1.2px solid ${brownInk}`, numberGap: '7px' },
+  maxNumbers: 100, // above, the places to come are not drawn
+  listLine: '1px solid rgba(84, 52, 28, 0.6)',
+  listRow: '46px',
 } as const
 
 const burgundyThread = 'rgba(122, 42, 42, 0.6)'

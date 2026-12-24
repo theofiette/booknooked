@@ -1,9 +1,10 @@
 import styled from 'styled-components'
 import { booksOfIds, countGoalName, countProgress, monthsSummary, type GoalMonth } from '../domain/goals'
-import { monthName } from '../domain/readingPlan'
+import { monthName, shortMonthName } from '../domain/readingPlan'
 import { STATUS_LABELS } from '../domain/status'
 import type { Book, BookGoal, BoxesGoal, CountGoal, Goal, ListGoal, Tag } from '../domain/types'
 import { serifTitle } from '../theme/mixins'
+import { goalSheet } from '../theme/whimsical/look'
 import { TextButton } from './Button'
 import { CoverButton } from './CoverButton'
 import { GoalTick } from './GoalTick'
@@ -24,8 +25,8 @@ interface CardProps {
 // Inputs: goal, the goal shown; books and tags, all of them; year, the year
 // shown; today, the current day; onOpen, called with the book clicked; onEdit,
 // called on the pencil; onTick, called with the id of a box and whether it is done.
-// Output: the card of the goal, with its name, its progress and its content:
-// twelve months, covers, one book, a list of books or boxes.
+// Output: the goal, written on the sheet, with its name, its progress and its
+// content: twelve months, covers, one book, a list of books or boxes.
 // Effects: none besides calling the handlers.
 export function GoalCard({
   goal,
@@ -47,7 +48,8 @@ export function GoalCard({
 // CountCard
 // Inputs: goal, a number of books; the others, see GoalCard.
 // Output: its card: the twelve months of a monthly goal, or the covers of a
-// yearly one; then, when it applies, the books that cannot
+// yearly one, followed by the numbers of the books to come (not above
+// goalSheet.maxNumbers); then, when it applies, the books that cannot
 // count for lack of a language, or the way to replace a deleted tag.
 // Effects: none besides calling the handlers.
 function CountCard({ goal, books, tags, year, today, onOpen, onEdit }: CardProps & { goal: CountGoal }) {
@@ -55,6 +57,7 @@ function CountCard({ goal, books, tags, year, today, onOpen, onEdit }: CardProps
   const name = countGoalName(goal, tag?.name)
   const { books: counted, months, withoutLanguage } = countProgress(goal, books, year, today)
   const monthly = goal.period === 'month'
+  const toCome = goal.count > goalSheet.maxNumbers ? 0 : Math.max(0, goal.count - counted.length)
   const tagDeleted = goal.tagId !== undefined && tag === undefined
   return (
     <Card aria-label={name}>
@@ -74,6 +77,11 @@ function CountCard({ goal, books, tags, year, today, onOpen, onEdit }: CardProps
               <CoverButton book={book} size="band" onOpen={onOpen} />
             </li>
           ))}
+          {Array.from({ length: toCome }, (_, i) => (
+            <li key={i} aria-hidden="true">
+              <Place>{counted.length + i + 1}</Place>
+            </li>
+          ))}
         </Covers>
       )}
       {withoutLanguage > 0 && (
@@ -90,8 +98,9 @@ function CountCard({ goal, books, tags, year, today, onOpen, onEdit }: CardProps
 // MonthBox
 // Inputs: month, the month and its books; count, the number of books to read;
 // onOpen, called with the book clicked.
-// Output: the box of one month: its name, « 1 sur 2 » once it has begun, a
-// tick once the number is reached, and its covers. A month missed or before
+// Output: one month of the line: its covers in a pile, a dot, full once the
+// number is reached and circled for the current month, its name, and « 1 sur 2 »
+// once it has begun (only read aloud when one book is enough). A month before
 // the goal is faded.
 // Effects: none besides calling onOpen.
 function MonthBox({
@@ -104,20 +113,27 @@ function MonthBox({
   onOpen: (book: Book) => void
 }) {
   const begun = state === 'past' || state === 'current'
+  const progress = begun ? `${books.length} sur ${count}` : undefined
   return (
-    <Month $current={state === 'current'} $faded={state === 'before' || (state === 'past' && !reached)}>
-      <MonthName>{monthName(month)}</MonthName>
-      <MonthCount>
-        {begun && `${books.length} sur ${count}`}
-        {reached && <Icon name="check" />}
-      </MonthCount>
-      <Covers>
+    <Month
+      aria-label={progress ? `${monthName(month)}, ${progress}` : monthName(month)}
+      aria-current={state === 'current' ? 'date' : undefined}
+      $faded={state === 'before'}
+    >
+      <Pile>
         {books.map((book) => (
           <li key={book.id}>
             <CoverButton book={book} size="band" onOpen={onOpen} />
           </li>
         ))}
-      </Covers>
+      </Pile>
+      <Line aria-hidden="true">
+        <Dot $reached={reached} $current={state === 'current'} />
+      </Line>
+      <MonthName aria-hidden="true" $current={state === 'current'}>
+        {shortMonthName(month)}
+        {count > 1 && progress && <span>{progress}</span>}
+      </MonthName>
     </Month>
   )
 }
@@ -256,24 +272,26 @@ function Missing({ text, action, onEdit }: { text: string; action: string; onEdi
 }
 
 const Card = styled.section`
-  padding: ${({ theme }) => theme.spacing.md};
-  border: 1px solid ${({ theme }) => theme.line.soft};
-  border-radius: ${({ theme }) => theme.radii.control};
-
   & p {
     margin: 0;
+  }
+
+  & small {
+    color: ${goalSheet.mutedInk};
   }
 `
 
 const Header = styled.div`
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.md};
-  margin-bottom: ${({ theme }) => theme.spacing.sm};
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 ${({ theme }) => theme.spacing.md};
+  margin-bottom: ${({ theme }) => theme.spacing.md};
+  padding-right: ${({ theme }) => theme.spacing.xl};
 
   & > h2 {
     ${serifTitle}
-    flex: 1;
     min-width: 0;
     margin: 0;
     font-size: ${({ theme }) => theme.fontSizes.sectionTitle};
@@ -281,53 +299,136 @@ const Header = styled.div`
   }
 
   & > span {
-    color: ${({ theme }) => theme.text.muted};
+    color: ${goalSheet.mutedInk};
+    font-size: ${({ theme }) => theme.fontSizes.small};
+  }
+
+  & > button {
+    position: absolute;
+    top: 0;
+    right: 0;
   }
 `
 
 const Months = styled.ol`
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: ${({ theme }) => theme.spacing.sm};
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: end;
   margin: 0;
   padding: 0;
   list-style: none;
 
   @media ${({ theme }) => theme.narrow.window} {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    row-gap: ${({ theme }) => theme.spacing.md};
   }
 `
 
-const Month = styled.li<{ $current: boolean; $faded: boolean }>`
-  min-width: 0;
-  padding: ${({ theme }) => theme.spacing.sm};
-  border: 1px solid ${({ theme, $current }) => ($current ? theme.line.strong : theme.line.soft)};
-  border-radius: ${({ theme }) => theme.radii.sm};
-  font-size: ${({ theme }) => theme.fontSizes.small};
-  opacity: ${({ theme, $faded }) => ($faded ? theme.opacity.emptyMonth : 1)};
+const Dot = styled.span<{ $reached: boolean; $current: boolean }>`
+  box-sizing: border-box;
+  width: ${goalSheet.months.dot};
+  height: ${goalSheet.months.dot};
+  border: ${goalSheet.months.dotBorder};
+  border-radius: 50%;
+  position: relative; /* above the line */
+  background: ${({ $reached }) => ($reached ? goalSheet.months.reached : goalSheet.months.empty)};
+  outline: ${({ $current }) => ($current ? goalSheet.months.currentRing : 'none')};
+  outline-offset: ${goalSheet.months.currentRingGap};
 `
 
-const MonthName = styled.div`
-  overflow-wrap: anywhere;
-`
-
-// Keeps its height while it is empty, so that the covers of a row line up.
-const MonthCount = styled.div`
+const MonthName = styled.span<{ $current: boolean }>`
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: ${({ theme }) => theme.spacing.xs};
-  min-height: ${({ theme }) => theme.layout.checkboxSize};
-  margin-bottom: ${({ theme }) => theme.spacing.xs};
-  color: ${({ theme }) => theme.text.muted};
+  font-size: ${({ theme }) => theme.fontSizes.small};
+  font-weight: ${({ $current }) => ($current ? 'bold' : 'normal')};
+  white-space: nowrap;
 `
 
-const Covers = styled.ul`
+// Each month draws its own piece of the line, so that the line can be cut
+// between two rows in a narrow window. It stops at the first and last dots.
+const Line = styled.span`
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
+  align-self: stretch;
+  justify-content: center;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: ${goalSheet.months.lineTop};
+    right: 0;
+    left: 0;
+    border-top: ${goalSheet.months.line};
+  }
+
+  li:first-child > &::before {
+    left: 50%;
+  }
+
+  li:last-child > &::before {
+    right: 50%;
+  }
+
+  @media ${({ theme }) => theme.narrow.window} {
+    li:nth-child(7) > &::before {
+      left: 50%;
+    }
+
+    li:nth-child(6) > &::before {
+      right: 50%;
+    }
+  }
+`
+
+const Month = styled.li<{ $faded: boolean }>`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
+  min-width: 0;
+
+  & > * {
+    opacity: ${({ theme, $faded }) => ($faded ? theme.opacity.emptyMonth : 1)};
+  }
+`
+
+const Pile = styled.ul`
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: ${goalSheet.months.coversHeight};
   margin: 0;
   padding: 0;
   list-style: none;
+
+  & > li + li {
+    margin-top: calc(${goalSheet.months.pile} - ${goalSheet.months.coversHeight});
+  }
+`
+
+// The covers stand on ruled lines, as on a shelf.
+const Covers = styled.ul`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(${goalSheet.row.cell}, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & > li {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    box-sizing: border-box;
+    height: ${goalSheet.row.height};
+    border-bottom: ${goalSheet.row.line};
+  }
+`
+
+const Place = styled.span`
+  padding-bottom: ${goalSheet.row.numberGap};
+  color: ${goalSheet.mutedInk};
+  font-size: ${({ theme }) => theme.fontSizes.small};
 `
 
 const One = styled.div`
@@ -358,8 +459,13 @@ const Row = styled.li<{ $done: boolean }>`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
+  min-height: ${goalSheet.listRow};
   padding: ${({ theme }) => theme.spacing.xs} 0;
   line-height: ${({ theme }) => theme.lineHeights.band};
+
+  &:not(:last-child) {
+    border-bottom: ${goalSheet.listLine};
+  }
 
   & > span:last-child {
     display: flex;
@@ -369,11 +475,11 @@ const Row = styled.li<{ $done: boolean }>`
   }
 
   & small {
-    color: ${({ theme }) => theme.text.muted};
     font-size: ${({ theme }) => theme.fontSizes.small};
   }
 
   & ${RowTitle} {
+    text-decoration-color: ${({ theme }) => theme.text.error};
     text-decoration-line: ${({ $done }) => ($done ? 'line-through' : 'none')};
   }
 `
@@ -392,6 +498,6 @@ const Note = styled.p`
     margin: ${({ theme }) => theme.spacing.sm} 0;
   }
 
-  color: ${({ theme }) => theme.text.muted};
+  color: ${goalSheet.mutedInk};
   font-size: ${({ theme }) => theme.fontSizes.small};
 `

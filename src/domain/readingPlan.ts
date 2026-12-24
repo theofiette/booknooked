@@ -178,6 +178,19 @@ const MONTH_NAMES = [
 ]
 
 /**
+ * Names a month in a few letters, without its year.
+ * In: a month. Out: e.g. 'Déc.'. Effects: none.
+ */
+export function shortMonthName(month: string): string {
+  return SHORT_MONTH_NAMES[Number(month.slice(5)) - 1] ?? month
+}
+
+const SHORT_MONTH_NAMES = [
+  'Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin',
+  'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.',
+]
+
+/**
  * Finds the slot that shows a book.
  * In: the columns and a book id. Out: the slot, or undefined. Effects: none.
  */
