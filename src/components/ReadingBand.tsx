@@ -1,7 +1,19 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core'
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react'
 import styled, { useTheme } from 'styled-components'
-import { bandMonths, bandSpan, booksInTheWay, edgeScroll, monthLabel, placeOnRows, spanLabel, type BandSpan, type PlacedSpan } from '../domain/readingBand'
+import {
+  bandMonths,
+  bandSpan,
+  booksInTheWay,
+  edgeScroll,
+  monthLabel,
+  placeOnRows,
+  placePlanned,
+  plannedSpans,
+  spanLabel,
+  type BandSpan,
+  type PlacedSpan,
+} from '../domain/readingBand'
 import { dayToNumber, numberToDay } from '../domain/readingDates'
 import { STATUS_LABELS } from '../domain/status'
 import type { Book, BookStatus } from '../domain/types'
@@ -72,7 +84,7 @@ interface Resize {
 }
 
 // ReadingBand
-// Inputs: books, the whole library; today, the current day; drop, where
+// Inputs: title, the heading shown beside the buttons; books, the whole library; today, the current day; drop, where
 // the book being dragged would land, if it is over the timeline; onOpen, called when the user
 // clicks a book; onPlanEnd, called with a book being read and its new planned last
 // day, gives false if the save failed; onStatus, called by « Terminer »
@@ -81,11 +93,14 @@ interface Resize {
 // scrolled with the mouse or with the buttons above, a red line on today,
 // and each book started or finished from its first to its last day, on as many rows as
 // needed. A book can be dragged to another row, which it then keeps.
+// Planned books are see-through covers over a dashed bar, on their month
+// (see plannedSpans): they are only moved in the plan below.
 // The end of the bar of a book being read is pulled to plan its last day (Échap to cancel).
 // Effects: scrolls itself when it appears, to today or to the place kept
 // before a book was opened, and registers itself
 // as a drop target with dnd-kit; the page saves the drops.
 export function ReadingBand({
+  title,
   books,
   today,
   drop,
@@ -94,6 +109,7 @@ export function ReadingBand({
   onStatus,
   ref,
 }: {
+  title: ReactNode
   books: readonly Book[]
   today: string
   drop: BandDrop | undefined
@@ -112,12 +128,14 @@ export function ReadingBand({
   const [cutMonth, setCutMonth] = useState<number | null>(null)
 
   const spans = books.map((b) => bandSpan(b, today)).filter((s): s is BandSpan => s !== undefined)
-  const months = bandMonths(spans, today)
+  const plans = plannedSpans(books, today)
+  const months = bandMonths([...spans, ...plans], today)
   const minDays = Math.ceil(theme.layout.bandBookMinWidth / dayWidth)
   const placed = placeOnRows(spans, minDays)
+  const planned = placePlanned(placed, minDays, plans, Math.ceil(theme.layout.bandPlannedWidth / dayWidth))
   const firstDay = months[0]?.start ?? dayToNumber(today)
   const dayCount = months.reduce((sum, m) => sum + m.length, 0)
-  const usedRows = placed.reduce((max, p) => Math.max(max, p.row + 1), 0)
+  const usedRows = [...placed, ...planned].reduce((max, p) => Math.max(max, p.row + 1), 0)
   // One more row during a drag, to put a book under all the others.
   const rowCount = Math.max(theme.layout.bandMinRows, usedRows + (drop ? 1 : 0))
   const todayLeft = (dayToNumber(today) - firstDay) * dayWidth
@@ -287,17 +305,20 @@ export function ReadingBand({
 
   return (
     <section aria-label="Frise des lectures">
-      <Controls>
-        <IconButton type="button" aria-label="Mois précédent" title="Mois précédent" onClick={() => scrollToMonth(-1)}>
-          <Icon name="back" />
-        </IconButton>
-        <TextButton type="button" onClick={() => scrollTo(todayLeft - (scroller.current?.clientWidth ?? 0) / 3)}>
-          Aujourd’hui
-        </TextButton>
-        <IconButton type="button" aria-label="Mois suivant" title="Mois suivant" onClick={() => scrollToMonth(1)}>
-          <Icon name="forward" />
-        </IconButton>
-      </Controls>
+      <Header>
+        {title}
+        <Controls>
+          <IconButton type="button" aria-label="Mois précédent" title="Mois précédent" onClick={() => scrollToMonth(-1)}>
+            <Icon name="back" />
+          </IconButton>
+          <TextButton type="button" onClick={() => scrollTo(todayLeft - (scroller.current?.clientWidth ?? 0) / 3)}>
+            Aujourd’hui
+          </TextButton>
+          <IconButton type="button" aria-label="Mois suivant" title="Mois suivant" onClick={() => scrollToMonth(1)}>
+            <Icon name="forward" />
+          </IconButton>
+        </Controls>
+      </Header>
       <Scroller
         ref={(element) => {
           scroller.current = element
@@ -326,6 +347,9 @@ export function ReadingBand({
           ))}
           <Today style={{ left: todayLeft }} title="Aujourd’hui" />
           <Rows ref={rowList} style={{ height: rowCount * theme.layout.bandRowHeight }}>
+            {planned.map((span) => (
+              <PlannedBook key={span.book.id} span={span} firstDay={firstDay} />
+            ))}
             {placed.map((span) => (
               <BandBook
                 key={span.book.id}
@@ -431,6 +455,29 @@ function BandBook({
   )
 }
 
+// PlannedBook
+// Inputs: span, the planned book, the days given to it and its row;
+// firstDay, the first day drawn.
+// Output: its cover, see-through, over a dashed bar; its title shows under
+// the mouse. Hidden from screen readers: the plan below lists the same book.
+// Effects: none.
+function PlannedBook({ span: { book, start, end, row }, firstDay }: { span: PlacedSpan; firstDay: number }) {
+  const { bandDayWidth, bandRowHeight } = useTheme().layout
+  return (
+    <Planned
+      aria-hidden="true"
+      title={book.title}
+      style={{
+        left: (start - firstDay) * bandDayWidth,
+        top: row * bandRowHeight,
+        width: (end - start + 1) * bandDayWidth,
+      }}
+    >
+      <BookCover url={book.coverUrl} title={book.title} size="band" />
+    </Planned>
+  )
+}
+
 /**
  * Runs a function on every frame drawn by the browser.
  * In: the function, called with the seconds since the previous frame.
@@ -446,11 +493,16 @@ function everyFrame(run: (seconds: number) => void): () => void {
   return () => cancelAnimationFrame(frame)
 }
 
+const Header = styled.div`
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: ${({ theme }) => theme.spacing.xs};
+`
+
 const Controls = styled.div`
   display: flex;
-  justify-content: flex-end;
   gap: ${({ theme }) => theme.spacing.sm};
-  margin-bottom: ${({ theme }) => theme.spacing.xs};
 `
 
 const Scroller = styled.div<{ $over: boolean }>`
@@ -522,6 +574,24 @@ const Item = styled.li<{ $faded: boolean }>`
   position: absolute;
   height: ${({ theme }) => theme.layout.bandBookHeight};
   opacity: ${({ theme, $faded }) => ($faded ? theme.opacity.dragSource : 1)};
+`
+
+// The cover sits where the one of a reading does, inside its padding.
+const Planned = styled.li`
+  position: absolute;
+  box-sizing: border-box;
+  height: ${({ theme }) => theme.layout.bandBookHeight};
+  padding: ${({ theme }) => theme.spacing.xs};
+  opacity: ${({ theme }) => theme.opacity.planned};
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: ${({ theme }) => theme.layout.bandBarHeight};
+    border: 1px dashed ${({ theme }) => theme.text.muted};
+    border-radius: ${({ theme }) => theme.radii.pill};
+  }
 `
 
 // The bar covers the exact days of the reading; the title above may go past it.

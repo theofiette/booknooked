@@ -123,7 +123,7 @@ export async function updateBook(id: string, changes: BookChanges): Promise<Book
 }
 
 /**
- * Puts a book to read in a slot of the « Prévisions » page, at a given place.
+ * Puts a book to read in a slot of « Prévisions », at a given place.
  * In: the book id, a month or UNDATED, and the book's new index in it
  * (0 = first; clamped to the end). Out: the updated book. Another slot
  * erases the days planned by the V1. Effects: database, all in one

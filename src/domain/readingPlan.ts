@@ -1,4 +1,4 @@
-// Logic of the « Prévisions » page: the books to read (« a_lire »), by
+// Logic of « Prévisions »: the books to read (« a_lire »), by
 // month from the current one, or without a month. A month that is over
 // gives its unread books back to those without a month: nothing is written,
 // it is only how they are shown. Also the order of the books to buy.
@@ -239,7 +239,9 @@ interface Box {
 /**
  * Finds where an arrow key moves the dragged book. Left and right follow the
  * order of the list, then go to the month beside; up and down follow the
- * rows, then go between the months and the books without a month, under them.
+ * rows. Down from a month goes to the books without a month, shown at the
+ * right of the band; up, or left from the first one, goes back to the last
+ * month whole on screen.
  * In: the columns, the id of the book whose place it has, the code of the key ('ArrowLeft'…),
  * and a function giving the place on screen of a slot or a book. Out: the id
  * of the book, or of the empty slot, to go to; undefined if there is none.
@@ -258,10 +260,24 @@ export function arrowTarget(
   }
   const ids = columns[slot] ?? []
   const months = Object.keys(columns).filter((s) => s !== UNDATED)
+  // backToMonths
+  // In: nothing. Out: the target in the closest month left of the books
+  // without a month. Effects: none.
+  const backToMonths = () => {
+    const edge = boxOf(UNDATED)?.left ?? 0
+    const closest = months.findLast((month) => {
+      const b = boxOf(month)
+      return b !== undefined && b.left + b.width <= edge
+    })
+    return closest && (columns[closest]?.[0] ?? closest)
+  }
   if (key === 'ArrowLeft' || key === 'ArrowRight') {
     const step = key === 'ArrowLeft' ? -1 : 1
     const month = slot === UNDATED ? undefined : months[months.indexOf(slot) + step]
     const beside = ids[ids.indexOf(id) + step]
+    if (beside === undefined && slot === UNDATED && step === -1) {
+      return backToMonths()
+    }
     return beside ?? (month && (columns[month]?.at(step === 1 ? 0 : -1) ?? month))
   }
   if (key !== 'ArrowUp' && key !== 'ArrowDown') {
@@ -279,11 +295,7 @@ export function arrowTarget(
     return inOtherRow.x
   }
   if (slot === UNDATED && side === -1) {
-    const above = months.find((month) => {
-      const b = boxOf(month)
-      return b !== undefined && b.left <= box.left && box.left < b.left + b.width
-    })
-    return above && (columns[above]?.[0] ?? above)
+    return backToMonths()
   }
   return slot !== UNDATED && side === 1 ? (columns[UNDATED]?.[0] ?? UNDATED) : undefined
 }

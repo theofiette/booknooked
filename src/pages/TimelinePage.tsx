@@ -16,6 +16,7 @@ import { bookPath } from '../app/routes'
 import { BookCover } from '../components/BookCover'
 import { PageTitle } from '../components/PageTitle'
 import { BAND_ID, ReadingBand, type ReadingBandHandle } from '../components/ReadingBand'
+import { ReadingPlan } from '../components/ReadingPlan'
 import { placeOnBand, updateBook } from '../db/books'
 import { bandSpan } from '../domain/readingBand'
 import { dayOf } from '../domain/readingDates'
@@ -36,8 +37,9 @@ const bandOnly: CollisionDetection = ({ pointerCoordinates: pointer, droppableRe
 // Inputs: none.
 // Output: the reading timeline page (#/chronologie): the horizontal timeline
 // of the books read, abandoned or being read. A book is dragged to another
-// row; the end of the bar of a book being read is dragged to plan its last day. « Terminer » sets
+// row; planned books show through on it; the end of the bar of a book being read is dragged to plan its last day. « Terminer » sets
 // it to « lu ». A click on a book opens its page, where dates can be typed.
+// Under it, the reading plan (see ReadingPlan).
 // Effects: database (live reads; saves each drop and « Terminer »);
 // navigation to the book page.
 export function TimelinePage() {
@@ -135,7 +137,6 @@ export function TimelinePage() {
 
   return (
     <Page>
-      <PageTitle>Chronologie</PageTitle>
       {saveFailed && <ErrorText role="alert">La modification a échoué. Réessayer.</ErrorText>}
       <DndContext
         sensors={sensors}
@@ -148,6 +149,7 @@ export function TimelinePage() {
       >
         <ReadingBand
           ref={band}
+          title={<PageTitle>Chronologie</PageTitle>}
           books={books}
           today={today}
           drop={drop}
@@ -164,6 +166,7 @@ export function TimelinePage() {
           )}
         </DragOverlay>
       </DndContext>
+      <ReadingPlan books={books} />
     </Page>
   )
 }
@@ -171,9 +174,9 @@ export function TimelinePage() {
 const Page = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.lg};
+  gap: ${({ theme }) => theme.spacing.md};
 
-  /* The title's own margin is replaced by the gap above. */
+  /* The title's own margin is replaced by the gaps around it. */
   & h1 {
     margin-bottom: 0;
   }

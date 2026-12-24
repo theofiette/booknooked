@@ -3,6 +3,7 @@
 // here (see dayToNumber). Pure functions: no React, no database.
 
 import { dayToNumber, numberToDay } from './readingDates'
+import { planColumns, UNDATED } from './readingPlan'
 import type { Book } from './types'
 
 /** Days covered by a book, first and last included. */
@@ -48,6 +49,30 @@ export function bandSpan(book: Book, today: string): BandSpan | undefined {
     return undefined
   }
   return { book, start: dayToNumber(start), end: Math.max(dayToNumber(start), dayToNumber(end)) }
+}
+
+/**
+ * Gives the days where the planned books are drawn on the timeline. A plan
+ * only has a month: its books share it in equal parts, in reading order;
+ * those of the current month share the days left after today.
+ * In: the whole library and today. Out: a span per book to read with a
+ * month, in reading order. Effects: none.
+ */
+export function plannedSpans(books: readonly Book[], today: string): BandSpan[] {
+  const byId = new Map(books.map((b) => [b.id, b]))
+  return Object.entries(planColumns(books, today.slice(0, 7))).flatMap(([month, ids]) => {
+    if (month === UNDATED) {
+      return []
+    }
+    const first = dayToNumber(`${month}-01`)
+    const end = monthStart(monthIndex(first) + 1) // the day after its last one
+    const from = Math.min(Math.max(first, dayToNumber(today) + 1), end - 1)
+    const day = (index: number) => from + Math.floor((index * (end - from)) / ids.length)
+    return ids.flatMap((id, index) => {
+      const book = byId.get(id)
+      return book ? [{ book, start: day(index), end: Math.max(day(index), day(index + 1) - 1) }] : []
+    })
+  })
 }
 
 /**
@@ -106,6 +131,32 @@ export function placeOnRows(spans: readonly BandSpan[], minDays: number): Placed
 }
 
 /**
+ * Gives each planned book a row, without moving any reading.
+ * In: the readings already placed and the days the shortest one takes on
+ * screen; the planned spans and the days the shortest one takes (a cover
+ * alone). Out: the planned spans, each on the highest free row. Effects: none.
+ */
+export function placePlanned(
+  placed: readonly PlacedSpan[],
+  minDays: number,
+  planned: readonly BandSpan[],
+  plannedMinDays: number,
+): PlacedSpan[] {
+  const result: PlacedSpan[] = []
+  for (const span of planned) {
+    const isTaken = (row: number) =>
+      placed.some((s) => s.row === row && touch(s, minDays, span, plannedMinDays)) ||
+      result.some((s) => s.row === row && touch(s, plannedMinDays, span, plannedMinDays))
+    let row = 0
+    while (isTaken(row)) {
+      row += 1
+    }
+    result.push({ ...span, row })
+  }
+  return result
+}
+
+/**
  * Finds the books that must leave a row to make room for another one.
  * In: every span, the span to put there, its row, and the days the
  * shortest book takes on screen. Out: the ids of the other books that chose
@@ -121,8 +172,14 @@ export function booksInTheWay(spans: readonly BandSpan[], span: BandSpan, row: n
  * the days the shortest one takes on screen. Out: true or false. Effects:
  * none. */
 function overlap(a: BandSpan, b: BandSpan, minDays: number): boolean {
-  const after = (s: BandSpan) => Math.max(s.end + 1, s.start + minDays)
-  return a.start < after(b) && b.start < after(a)
+  return touch(a, minDays, b, minDays)
+}
+
+/** The same for books that do not take the same room. In: each span with
+ * the days it takes at least. Out: true or false. Effects: none. */
+function touch(a: BandSpan, aMinDays: number, b: BandSpan, bMinDays: number): boolean {
+  const after = (s: BandSpan, minDays: number) => Math.max(s.end + 1, s.start + minDays)
+  return a.start < after(b, bMinDays) && b.start < after(a, aMinDays)
 }
 
 /**

@@ -120,11 +120,12 @@ describe('planColumns', () => {
 })
 
 describe('arrowTarget', () => {
-  // Two months of 200 pixels, with two covers a row, above the other books.
-  const columns = { '2027-01': ['a', 'b', 'c'], '2027-02': [], [UNDATED]: ['d', 'e'] }
+  // Two months of 200 pixels and one cut by the edge of the band, with two
+  // covers a row, left of the other books.
+  const columns = { '2027-01': ['a', 'b', 'c'], '2027-02': [], '2027-03': [], [UNDATED]: ['d', 'e'] }
   const places: Record<string, [number, number]> = {
-    '2027-01': [0, 0], '2027-02': [200, 0], [UNDATED]: [0, 300],
-    a: [10, 10], b: [90, 10], c: [10, 110], d: [10, 310], e: [210, 310],
+    '2027-01': [0, 0], '2027-02': [200, 0], '2027-03': [400, 0], [UNDATED]: [500, 0],
+    a: [10, 10], b: [90, 10], c: [10, 110], d: [510, 10], e: [590, 10],
   }
   const go = (id: string, key: string) =>
     arrowTarget(columns, id, key, (x) => {
@@ -137,9 +138,9 @@ describe('arrowTarget', () => {
     expect([go('b', 'ArrowLeft'), go('a', 'ArrowLeft'), go('e', 'ArrowRight')]).toEqual(['a', undefined, undefined])
   })
 
-  it('follows the rows, then goes between the months and the other books', () => {
+  it('follows the rows, then goes between the months and the books beside them', () => {
     expect([go('b', 'ArrowDown'), go('c', 'ArrowUp'), go('c', 'ArrowDown')]).toEqual(['c', 'a', 'd'])
-    expect([go('d', 'ArrowUp'), go('e', 'ArrowUp'), go('d', 'ArrowDown')]).toEqual(['a', '2027-02', undefined])
+    expect([go('d', 'ArrowUp'), go('d', 'ArrowLeft'), go('e', 'ArrowLeft'), go('d', 'ArrowDown')]).toEqual(['2027-02', '2027-02', 'd', undefined])
   })
 
   it('ignores the other keys', () => {

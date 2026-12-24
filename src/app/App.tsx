@@ -4,7 +4,6 @@ import { AddBookPage } from '../pages/AddBookPage'
 import { BookListPage } from '../pages/BookListPage'
 import { BookPage } from '../pages/BookPage'
 import { HomePage } from '../pages/HomePage'
-import { PlanPage } from '../pages/PlanPage'
 import { SettingsPage } from '../pages/SettingsPage'
 import { TimelinePage } from '../pages/TimelinePage'
 import { GlobalStyle } from '../theme/GlobalStyle'
@@ -27,7 +26,6 @@ export function App() {
             <Route path={paths.home} element={<HomePage />} />
             <Route path={paths.books} element={<BookListPage />} />
             <Route path={paths.book} element={<BookPage />} />
-            <Route path={paths.plan} element={<PlanPage />} />
             <Route path={paths.timeline} element={<TimelinePage />} />
             <Route path={paths.addBook} element={<AddBookPage />} />
             <Route path={paths.settings} element={<SettingsPage />} />

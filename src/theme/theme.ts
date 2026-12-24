@@ -297,6 +297,7 @@ export const theme = {
   opacity: {
     emptyMonth: 0.5, // name of a month without any planned book
     disabled: 0.5,
+    planned: 0.5, // planned book on the horizontal timeline
     dragSource: 0.4, // place left by a book being dragged
     tagOff: '40%', // share of its color kept by a tag that is not chosen
   },
@@ -384,8 +385,8 @@ export const theme = {
     dropZoneMinHeight: '80px', // empty list of books, still a drop target
     // « Prévisions ». Numbers are pixels, used in computations.
     planMonthWidth: 196, // two covers side by side
-    planMonthHeight: '206px', // two rows of covers, then the month scrolls
-    planZoneMinHeight: '110px', // one row of covers, then the zone scrolls
+    planMonthHeight: '150px', // a row of covers and a half, then the month scrolls
+    planTbrWidth: '262px', // « TBR », three covers side by side
     planCoverWidth: '60px',
     planCoverTextPadding: '6px 5px 4px 10px',
     selectedOutline: '3px', // around the selected book
@@ -397,7 +398,8 @@ export const theme = {
     bandBookHeight: '76px', // the cover and title, a gap, then the bar
     bandCardHeight: '64px', // the cover and title alone
     bandBarHeight: '9px', // bar as long as the reading
-    bandMinRows: 3,
+    bandMinRows: 2,
+    bandPlannedWidth: 44, // a planned book: its cover alone
     bandHeaderHeight: '56px',
     bandTicks: [5, 10, 15, 20, 25], // days written under each month
     bandMarkWidth: '2px', // line of today and of the drop day

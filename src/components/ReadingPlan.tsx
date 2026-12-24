@@ -20,12 +20,11 @@ import {
 import { rectSortingStrategy, SortableContext } from '@dnd-kit/sortable'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import styled, { useTheme } from 'styled-components'
-import { TextButton } from '../components/Button'
-import { FloatingPanel, type WindowPoint } from '../components/FloatingPanel'
-import { Icon } from '../components/Icon'
-import { IconButton } from '../components/IconButton'
-import { PageTitle } from '../components/PageTitle'
-import { DraggedPlanBook, PlanBook } from '../components/PlanBook'
+import { TextButton } from './Button'
+import { FloatingPanel, type WindowPoint } from './FloatingPanel'
+import { Icon } from './Icon'
+import { IconButton } from './IconButton'
+import { DraggedPlanBook, PlanBook } from './PlanBook'
 import { placeInPlan, updateBook } from '../db/books'
 import { dayOf } from '../domain/readingDates'
 import {
@@ -40,7 +39,6 @@ import {
   type PlanSlot,
 } from '../domain/readingPlan'
 import type { Book } from '../domain/types'
-import { useBooks } from '../hooks/useBooks'
 import { serifTitle } from '../theme/mixins'
 
 /** Columns shown while a drag runs or its save is pending, with the
@@ -60,18 +58,17 @@ interface Selection {
 /** Keys of a drag: Entrée is left out, since it selects the book. */
 const DRAG_KEYS = { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] }
 
-// PlanPage
-// Inputs: none.
-// Output: the « Prévisions » page (#/previsions), only about the books to read: a
+// ReadingPlan
+// Inputs: books, the whole library.
+// Output: « Prévisions », under the timeline, only about the books to read: a
 // band of months, from the current one, scrolled with the mouse or the
-// arrows, and under it « TBR », the books without a month, always visible. A
+// arrows, and beside it « TBR », the books without a month, always visible. A
 // cover is dragged, with the mouse or the keyboard, to a month, back to
 // « TBR », or inside a list to change its order. A click on a cover selects
 // it: a small panel gives its title, its authors and « Commencer », which
-// sets it to « en_cours »: it leaves this page for the timeline.
-// Effects: database (live reads; saves each drop and « Commencer »).
-export function PlanPage() {
-  const books = useBooks()
+// sets it to « en_cours »: it leaves the plan for the timeline.
+// Effects: database (saves each drop and « Commencer »).
+export function ReadingPlan({ books }: { books: readonly Book[] }) {
   const theme = useTheme()
   const [thisMonth] = useState(() => dayOf(new Date()).slice(0, 7))
   const [pending, setPending] = useState<PendingColumns | null>(null)
@@ -100,24 +97,13 @@ export function PlanPage() {
     useSensor(KeyboardSensor, { coordinateGetter: moveWithArrows, keyboardCodes: DRAG_KEYS }),
   )
 
-  const latest = !books || pending?.books === books ? pending?.columns : planColumns(books, thisMonth)
+  const saved = planColumns(books, thisMonth)
+  const columns = pending?.books === books ? pending.columns : saved
   useLayoutEffect(() => {
-    shown.current = latest ?? {}
+    shown.current = columns
   })
 
-  if (!books || !latest) {
-    return (
-      <Page>
-        <PageTitle>Prévisions</PageTitle>
-        <Muted role="status">Chargement…</Muted>
-      </Page>
-    )
-  }
-
-  const loadedBooks = books
-  const columns = latest
-  const saved = planColumns(loadedBooks, thisMonth)
-  const byId = new Map(loadedBooks.map((b) => [b.id, b]))
+  const byId = new Map(books.map((b) => [b.id, b]))
   const activeBook = activeId === null ? undefined : byId.get(activeId)
   const selectedBook = selection === null ? undefined : byId.get(selection.id)
 
@@ -185,7 +171,7 @@ export function PlanPage() {
     setSaveFailed(false)
     setSelection(null)
     setActiveId(String(active.id))
-    setPending({ books: loadedBooks, columns: saved })
+    setPending({ books: books, columns: saved })
   }
 
   // handleDragOver
@@ -207,7 +193,7 @@ export function PlanPage() {
     const dragged = active.rect.current.translated
     const after = dragged !== null && (dragged.left > over.rect.left + over.rect.width / 2 || dragged.top > over.rect.top + over.rect.height / 2)
     const index = overIndex < 0 ? ids.length : overIndex + (after ? 1 : 0)
-    setPending({ books: loadedBooks, columns: moveBook(columns, id, to, index) })
+    setPending({ books: books, columns: moveBook(columns, id, to, index) })
   }
 
   // handleDragEnd
@@ -228,7 +214,7 @@ export function PlanPage() {
       setPending(null)
       return
     }
-    setPending({ books: loadedBooks, columns: final })
+    setPending({ books: books, columns: final })
     void save(() => placeInPlan(id, slot, index))
   }
 
@@ -297,9 +283,9 @@ export function PlanPage() {
     })
 
   return (
-    <Page>
+    <Plan aria-labelledby="plan-title">
       <Header>
-        <PageTitle>Prévisions</PageTitle>
+        <SectionTitle id="plan-title">Prévisions</SectionTitle>
         <div>
           <Arrow type="button" aria-label="Mois précédent" title="Mois précédent" onClick={() => scrollMonths(-1)}>
             <Icon name="back" />
@@ -330,22 +316,24 @@ export function PlanPage() {
           },
         }}
       >
-        <Band ref={band} role="group" aria-label="Mois à venir" onScroll={() => setSelection(null)}>
-          {Object.keys(columns)
-            .filter((slot) => slot !== UNDATED)
-            .map((month) => (
-              <PlanMonth key={month} month={month} ids={columns[month] ?? []}>
-                {booksOf(month)}
-              </PlanMonth>
-            ))}
-        </Band>
-        <Undated aria-labelledby="tbr-title">
-          <ZoneTitle id="tbr-title">TBR</ZoneTitle>
-          <PlanList slot={UNDATED} ids={columns[UNDATED] ?? []}>
-            {booksOf(UNDATED)}
-            {!loadedBooks.some((b) => b.status === 'a_lire') && <EmptyItem>Aucun livre TBR pour l’instant.</EmptyItem>}
-          </PlanList>
-        </Undated>
+        <Lists>
+          <Band ref={band} role="group" aria-label="Mois à venir" onScroll={() => setSelection(null)}>
+            {Object.keys(columns)
+              .filter((slot) => slot !== UNDATED)
+              .map((month) => (
+                <PlanMonth key={month} month={month} ids={columns[month] ?? []}>
+                  {booksOf(month)}
+                </PlanMonth>
+              ))}
+          </Band>
+          <Undated aria-labelledby="tbr-title">
+            <ZoneTitle id="tbr-title">TBR</ZoneTitle>
+            <PlanList slot={UNDATED} ids={columns[UNDATED] ?? []}>
+              {booksOf(UNDATED)}
+              {!books.some((b) => b.status === 'a_lire') && <EmptyItem>Aucun livre TBR pour l’instant.</EmptyItem>}
+            </PlanList>
+          </Undated>
+        </Lists>
         <DragOverlay>{activeBook && <DraggedPlanBook book={activeBook} />}</DragOverlay>
       </DndContext>
       {selection && selectedBook && (
@@ -359,7 +347,7 @@ export function PlanPage() {
           </Details>
         </FloatingPanel>
       )}
-    </Page>
+    </Plan>
   )
 }
 
@@ -406,23 +394,22 @@ function PlanList({ slot, ids, children }: { slot: PlanSlot; ids: readonly strin
   )
 }
 
-// As tall as the window: the months keep their height, « TBR » takes the
-// rest and scrolls by itself, so that both always stay visible.
-const Page = styled.div`
+const Plan = styled.section`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.md};
-  height: 100%;
+  gap: ${({ theme }) => theme.spacing.xs};
+`
+
+const Lists = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) ${({ theme }) => theme.layout.planTbrWidth};
+  gap: ${({ theme }) => theme.spacing.lg};
 `
 
 const Header = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
-
-  & h1 {
-    margin: 0;
-  }
 `
 
 const Arrow = styled(IconButton)`
@@ -453,7 +440,7 @@ const Month = styled.section`
   }
 `
 
-const MonthTitle = styled.h2<{ $dimmed: boolean }>`
+const MonthTitle = styled.h3<{ $dimmed: boolean }>`
   ${serifTitle}
   margin: 0;
   padding: ${({ theme }) => `${theme.spacing.sm} ${theme.spacing.md} 0`};
@@ -466,19 +453,27 @@ const MonthTitle = styled.h2<{ $dimmed: boolean }>`
   }
 `
 
+// As tall as the months, whatever its books: it scrolls by itself.
 const Undated = styled.section`
   display: flex;
-  flex: 1;
   flex-direction: column;
-  min-height: 0;
+  height: 0;
+  min-height: 100%;
 
   & > ul {
     flex: 1;
-    min-height: ${({ theme }) => theme.layout.planZoneMinHeight};
+    min-height: 0;
   }
 `
 
-const ZoneTitle = styled.h2`
+const SectionTitle = styled.h2`
+  ${serifTitle}
+  margin: 0;
+  border-bottom: 1px solid ${({ theme }) => theme.line.soft};
+  font-size: ${({ theme }) => theme.fontSizes.month};
+`
+
+const ZoneTitle = styled.h3`
   ${serifTitle}
   margin: 0;
   border-bottom: 1px solid ${({ theme }) => theme.line.soft};
