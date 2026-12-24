@@ -22,6 +22,16 @@ export interface AddedBookPageState {
   addSearch: string // query of that page's address, e.g. '?titre=dune'; may be ''
 }
 
+/** What the Sagas page looked like. */
+export interface SagasPlace {
+  scroll: number // how far the page was scrolled, in pixels
+}
+
+/** State of a book's page opened from the Sagas page. */
+export interface SagaBookPageState {
+  sagasPlace: SagasPlace
+}
+
 /**
  * Tells whether a value is an object whose fields can be read.
  * In: any value. Out: true for a non-null object. Effects: none.
@@ -43,15 +53,28 @@ export function parseListPlace(state: unknown): ListPlace | undefined {
 }
 
 /**
+ * Reads the place of the Sagas page from the router's state.
+ * In: the state, of unknown origin. Out: the place, or undefined when
+ * there is none (page opened from the navigation). Effects: none.
+ */
+export function parseSagasPlace(state: unknown): SagasPlace | undefined {
+  return isRecord(state) && typeof state.scroll === 'number' ? { scroll: state.scroll } : undefined
+}
+
+/**
  * Computes where « Retour » leads.
  * In: the state of the book's page, of unknown origin. Out: the address of
  * the add-a-book page with its search, when the book was opened from it;
- * else the address and the state of the list as it was left, or the plain
+ * the Sagas page as it was left, when it was opened from there; else the address and the state of the list as it was left, or the plain
  * list when the book was opened from elsewhere. Effects: none.
  */
-export function listReturn(state: unknown): { to: string; state?: ListPlace } {
+export function listReturn(state: unknown): { to: string; state?: ListPlace | SagasPlace } {
   if (isRecord(state) && typeof state.addSearch === 'string') {
     return { to: paths.addBook + state.addSearch }
+  }
+  const sagasPlace = isRecord(state) ? parseSagasPlace(state.sagasPlace) : undefined
+  if (sagasPlace) {
+    return { to: paths.sagas, state: sagasPlace }
   }
   if (!isRecord(state) || typeof state.listSearch !== 'string') {
     return { to: paths.books }
