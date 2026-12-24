@@ -4,20 +4,18 @@ import type { PaperKind } from '../domain/types'
 import { pickAt } from '../domain/variety'
 import { capsLabel } from '../theme/mixins'
 import type { AppTheme } from '../theme/theme'
-import { EngravedFrame } from './EngravedFrame'
 
 // Notebook
 // Inputs: children, the papers; read, true when the book is « lu »: the
 // « LU » stamp is in the top right corner; justRead, true when it has just been
 // finished: the stamp is then put down with a short movement.
-// Output: a ring-bound page with small dots, with an engraved border.
+// Output: a ring-bound page with small dots.
 // Effects: none.
 export function Notebook({ read, justRead, children }: { read: boolean; justRead: boolean; children: ReactNode }) {
   return (
     <Binding aria-label="Fiche de lecture">
       <Rings aria-hidden="true" />
       <Page>
-        <EngravedFrame of="notebook" />
         {read && (
           <Stamp $animated={justRead} aria-hidden="true">
             LU

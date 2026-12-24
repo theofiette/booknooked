@@ -551,6 +551,11 @@ const WaitingRow = styled.div<{ $over: boolean }>`
   margin: 0 ${({ theme }) => `${theme.layout.stampSpace} ${theme.spacing.lg}`} 0;
   border-radius: ${({ theme }) => theme.radii.control};
   background: ${({ theme, $over }) => ($over ? theme.surface.dropZone : 'none')};
+
+  /* No room beside the stamp: the tags go below it. */
+  @media ${({ theme }) => theme.narrow.window} {
+    margin: ${({ theme }) => `${theme.narrow.stampSpace} 0 ${theme.spacing.lg}`};
+  }
 `
 
 const Corner = styled.button`

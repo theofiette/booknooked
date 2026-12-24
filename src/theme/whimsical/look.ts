@@ -8,12 +8,14 @@ import side from './ornaments/frise-cote.svg'
 import row from './ornaments/frise.svg'
 import paper from './ornaments/papier.webp'
 import ange from './stickers/ange.webp'
+import astrolabe from './stickers/astrolabe.webp'
 import bruyere from './stickers/bruyere.webp'
 import chateau from './stickers/chateau.webp'
 import cle from './stickers/cle.webp'
 import colombes from './stickers/colombes.webp'
 import comete from './stickers/comete.webp'
 import couronne from './stickers/couronne.webp'
+import cygne from './stickers/cygne.webp'
 import digitale from './stickers/digitale.webp'
 import dragon from './stickers/dragon.webp'
 import enveloppe from './stickers/enveloppe.webp'
@@ -32,15 +34,9 @@ import soleil from './stickers/soleil.webp'
 const gold = '#a57c34'
 const parchment = '#e6d8ae'
 
-/** Things that have an engraved border. */
-export type FrameKind = 'window' | 'notebook'
-
-/** Place of the border: its gap with the edge, its width, and where the
- * content starts (windows only: the notebook uses theme.layout.pagePadding). */
-export const frames = {
-  window: { margin: '7px', band: '36px', content: '45px' },
-  notebook: { margin: '6px', band: '32px', content: '0' },
-} as const satisfies Record<FrameKind, unknown>
+/** Place of the border of the window: its gap with the edge, its width, and
+ * where the content starts. */
+export const frame = { margin: '7px', band: '36px', content: '45px' } as const
 
 /** The border itself. Its drawings come from tools/engrave.mjs; 'round'
  * fits a whole number of patterns in each side. */
@@ -138,6 +134,10 @@ export const pageStickers: Readonly<Partial<Record<AppPath, readonly StickerPlac
     { image: soleil, width: 124, top: '-38px', right: '4px', transform: 'rotate(6deg)', needs: always },
     { image: lapin, width: 112, bottom: '44px', left: '-42px', transform: 'rotate(-6deg)', needs: always },
     { image: chateau, width: 172, left: 'calc(100% + 34px)', transform: 'translateY(-50%) rotate(3deg)', ...onWool },
+  ],
+  '/livres/:id': [
+    { image: cygne, width: 112, top: '-34px', right: '-4px', transform: 'rotate(7deg)', needs: always },
+    { image: astrolabe, width: 146, left: 'calc(100% + 44px)', transform: 'translateY(-50%) rotate(6deg)', ...onWool },
   ],
   '/objectifs': [
     { image: comete, width: 128, top: '-40px', right: '-14px', transform: 'rotate(8deg)', needs: always },

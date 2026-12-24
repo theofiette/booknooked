@@ -34,6 +34,7 @@ The Metropolitan Museum of Art, New York, Open Access (CC0):
   The rays and the gold are drawn by us.
 - `ange.webp`: Leaf from a Beatus Manuscript: the Fourth Angel Sounds the
   Trumpet, about 1180 (object 466204).
+- `astrolabe.webp`: Astrolabe, 1462 (object 923639).
 
 Drawn by us:
 
@@ -42,4 +43,5 @@ Drawn by us:
 Images made by AI with Canva, from a written description only. Canva's terms
 give the output to the account holder:
 
-- `lune.webp`, `bruyere.webp`, `dragon.webp`, `comete.webp`, `ours.webp`.
+- `lune.webp`, `bruyere.webp`, `dragon.webp`, `comete.webp`, `ours.webp`,
+  `cygne.webp`.
