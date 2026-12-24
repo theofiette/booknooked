@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canRate, effectiveRating, isBookStatus, STATUS_LABELS, STATUS_STEPS } from './status'
+import { canBorrow, canRate, effectiveRating, isBookStatus, STATUS_LABELS, STATUS_STEPS } from './status'
 import { BOOK_STATUSES } from './types'
 
 describe('STATUS_LABELS', () => {
@@ -33,6 +33,12 @@ describe('isBookStatus', () => {
 describe('canRate', () => {
   it('allows rating only for a book read', () => {
     expect(BOOK_STATUSES.filter(canRate)).toEqual(['lu'])
+  })
+})
+
+describe('canBorrow', () => {
+  it('allows the libraries only for a book not started', () => {
+    expect(BOOK_STATUSES.filter(canBorrow).sort()).toEqual(['a_lire', 'voulu'])
   })
 })
 

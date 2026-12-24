@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Field, Select } from '../components/Field'
 import { Icon } from '../components/Icon'
 import { IconButton } from '../components/IconButton'
+import { LibrariesField } from '../components/LibrariesField'
 import { Notebook } from '../components/Notebook'
 import { PageTitle } from '../components/PageTitle'
 import { PlanField } from '../components/PlanField'
@@ -35,7 +36,8 @@ import { capsLabel, serifTitle } from '../theme/mixins'
 // Inputs: the book id, read from the address (#/livres/:id).
 // Output: the book page: « Retour »; in a column on the left,
 // the cover, title and authors, its saga on a small bookmark, status with its quick changes, month
-// planned for a book to read, reading dates once it is started, then
+// planned for a book to read, libraries that have it and a link to the
+// catalog of Paris before it is started, reading dates once it is started, then
 // half-star rating for a book read
 // (« lu ») only; the book's information (pages, language, publication
 // date, publisher's summary when there is one), which only becomes
@@ -258,6 +260,7 @@ function BookDetails({
             {book.status === 'a_lire' && (
               <PlanField book={book} books={books ?? []} onSave={(plannedFor) => void save({ plannedFor })} />
             )}
+            <LibrariesField book={book} onSave={(libraries) => void save({ libraries })} />
             <ReadingDateFields book={book} onSave={(changes) => void save(changes)} />
             {canRate(book.status) && (
               <div>

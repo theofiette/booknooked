@@ -50,6 +50,15 @@ export function canRate(status: BookStatus): boolean {
 }
 
 /**
+ * Tells whether the libraries that have a book are useful: only before it is
+ * started (« À acheter » or « TBR »).
+ * In: the book's status. Out: true for 'voulu' and 'a_lire'. Effects: none.
+ */
+export function canBorrow(status: BookStatus): boolean {
+  return status === 'voulu' || status === 'a_lire'
+}
+
+/**
  * Gives the rating that counts for a book: the saved one is kept when the
  * book leaves « lu », but only counts while the book is read.
  * In: the book's status and saved rating. Out: the rating, or undefined

@@ -176,6 +176,17 @@ describe('deleteBook', () => {
   })
 })
 
+describe('updateBook and libraries', () => {
+  it('keeps the libraries noted when the status changes, and removes an emptied text', async () => {
+    const { id } = await addBook({ title: 'A', authors: [], status: 'voulu' })
+    await updateBook(id, { libraries: 'Marguerite Duras' })
+    await updateBook(id, { status: 'a_lire' })
+    await updateBook(id, { status: 'lu' })
+    expect((await getBook(id))?.libraries).toBe('Marguerite Duras')
+    expect(await updateBook(id, { libraries: undefined })).not.toHaveProperty('libraries')
+  })
+})
+
 describe('updateBook and duplicates', () => {
   it('refuses a new title that makes the book identical to another one', async () => {
     await addBook({ title: 'Fourth Wing', authors: ['Rebecca Yarros'] })
