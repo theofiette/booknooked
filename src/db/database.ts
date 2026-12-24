@@ -1,10 +1,10 @@
 import { Dexie, type EntityTable } from 'dexie'
 import { convertOldSheet, type OldReadingSheet } from '../domain/oldSheet'
-import type { Book, ReadingSheet, StoredImage, Tag, TagCategory } from '../domain/types'
+import type { Book, Goal, ReadingSheet, Saga, StoredImage, Tag, TagCategory } from '../domain/types'
 import { seedTags } from './seed'
 
 /**
- * The local IndexedDB database "booknooked" (Dexie), with its four tables.
+ * The local IndexedDB database "booknooked" (Dexie), with its six tables.
  * Only db/ talks to it: components and pages go through hooks and db/.
  */
 export class BookNookedDatabase extends Dexie {
@@ -12,6 +12,8 @@ export class BookNookedDatabase extends Dexie {
   tagCategories!: EntityTable<TagCategory, 'id'>
   tags!: EntityTable<Tag, 'id'>
   images!: EntityTable<StoredImage, 'id'>
+  sagas!: EntityTable<Saga, 'id'>
+  goals!: EntityTable<Goal, 'id'>
 
   /**
    * Declares the schema and the first-launch seeding.
@@ -43,6 +45,9 @@ export class BookNookedDatabase extends Dexie {
         }
       }),
     )
+    // Version 4 (V2 of the app): sagas and goals. It only adds: the books of
+    // the V1 stay as they are, their new fields being optional.
+    this.version(4).stores({ sagas: 'id', goals: 'id, createdAt' })
     // "populate" runs once, inside the transaction that creates the database.
     this.on('populate', (tx) => seedTags(tx.table('tagCategories'), tx.table('tags')))
   }

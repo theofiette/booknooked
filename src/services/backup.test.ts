@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { BackupFile, Book } from '../domain/types'
+import type { BackupFile, Book, Goal } from '../domain/types'
 import { backupFileName, buildBackup, downloadBackup, InvalidBackupError, parseBackup, safetyCopyFileName } from './backup'
 
 const book: Book = {
@@ -13,6 +13,12 @@ const book: Book = {
   startDate: '2026-12-01',
   endDate: '2026-12-20',
   tagIds: ['t1', 't2'],
+  plannedFor: '2026-12',
+  sagaId: 's1',
+  volume: 1.5,
+  libraries: 'Médiathèque Marguerite Duras',
+  shelf: 0,
+  shelfPlace: 3,
   sheet: {
     summary: 'Résumé',
     papers: [
@@ -34,6 +40,15 @@ const book: Book = {
   updatedAt: '2026-12-22T10:00:00.000Z',
 }
 
+const goal: Goal = {
+  id: 'g1',
+  count: 1,
+  period: 'month',
+  language: 'en',
+  startMonth: '2026-12',
+  createdAt: '2026-12-24T10:00:00.000Z',
+}
+
 /** Builds a valid backup with one book. */
 function validBackup(): BackupFile {
   return buildBackup(
@@ -45,6 +60,8 @@ function validBackup(): BackupFile {
         { id: 't2', name: 'Coup de cœur', color: 'mint', shape: 'star' },
       ],
       images: [{ id: 'i1', bookId: 'b1', dataUrl: 'data:image/jpeg;base64,AAAA' }],
+      sagas: [{ id: 's1', name: 'La Passe-miroir', total: 4 }],
+      goals: [goal],
     },
     new Date('2026-12-22T12:00:00Z'),
   )
@@ -54,17 +71,20 @@ function validBackup(): BackupFile {
 const parse = (value: unknown) => parseBackup(JSON.stringify(value))
 
 describe('buildBackup', () => {
-  it('writes the app, the schema version, the date and the four tables only', () => {
+  it('writes the app, the schema version, the date and the six tables only', () => {
     const backup = validBackup()
     expect(backup).toMatchObject({
       app: 'booknooked',
-      schemaVersion: 2,
+      schemaVersion: 3,
       exportedAt: '2026-12-22T12:00:00.000Z',
     })
     expect(Object.keys(backup).sort()).toEqual([
       'app',
       'books',
-      'exportedAt', 'images',
+      'exportedAt',
+      'goals',
+      'images',
+      'sagas',
       'schemaVersion',
       'tagCategories',
       'tags',
@@ -99,9 +119,15 @@ describe('parseBackup', () => {
 
   it.each<[string, object]>([
     ['another app', { app: 'other' }],
-    ['a newer schema version', { schemaVersion: 3 }],
+    ['a newer schema version', { schemaVersion: 4 }],
     ['an unreadable date', { exportedAt: 'yesterday' }],
     ['a missing table', { tags: undefined }],
+    ['a missing table of sagas', { sagas: undefined }],
+    ['a saga without a name', { sagas: [{ id: 's1', name: '' }] }],
+    ['a saga without any volume', { sagas: [{ id: 's1', name: 'X', total: 0 }] }],
+    ['a goal of zero books', { goals: [{ ...goal, count: 0 }] }],
+    ['a goal over an unknown period', { goals: [{ ...goal, period: 'week' }] }],
+    ['a goal without a first month', { goals: [{ ...goal, startMonth: '2026' }] }],
     ['an unknown shape', { tags: [{ id: 't1', name: 'X', color: 'pink', shape: 'heart' }] }],
     ['a category without a name', { tagCategories: [{ id: 'c1', color: 'pink', shape: 'star', order: 0 }] }],
     ['a picture that is a web address', { images: [{ id: 'i1', bookId: 'b1', dataUrl: 'https://example.com/a.jpg' }] }],
@@ -116,6 +142,9 @@ describe('parseBackup', () => {
     ['a reading date that does not exist', { endDate: '2026-02-30' }],
     ['a missing title', { title: undefined }],
     ['a negative position', { queuePosition: -1 }],
+    ['an impossible month', { plannedFor: '2026-13' }],
+    ['an invalid volume number', { volume: 1.25 }],
+    ['a negative shelf', { shelf: -1 }],
     ['a row that is not whole', { bandRow: 1.5 }],
     ['authors that are not texts', { authors: [3] }],
     ['a missing reading sheet', { sheet: null }],
@@ -153,7 +182,7 @@ describe('older backups', () => {
 
   it('turns the sections of a version 1 file into papers and blocks', () => {
     const backup = parseOld({})
-    expect(backup.schemaVersion).toBe(2)
+    expect(backup.schemaVersion).toBe(3)
     const [people, review] = book.sheet.papers
     expect(backup.books).toEqual([
       { ...book, sheet: { ...book.sheet, papers: [people, { ...review, blocks: [review?.blocks[0]] }] } },
@@ -166,6 +195,11 @@ describe('older backups', () => {
     ['a missing opinion', { review: undefined }],
   ])('refuses a version 1 file with %s', (_name, change) => {
     expect(() => parseOld({ sheet: { ...oldSheet, ...change } })).toThrow(InvalidBackupError)
+  })
+
+  it('reads a version 2 file, without sagas nor goals', () => {
+    const old = { ...validBackup(), sagas: undefined, goals: undefined }
+    expect(parse({ ...old, schemaVersion: 2 })).toEqual({ ...validBackup(), sagas: [], goals: [] })
   })
 
   it('reads a file saved before pictures existed', () => {

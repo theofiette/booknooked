@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { buildBackup, parseBackup } from '../services/backup'
 import format1 from '../test/v1-backup-format-1.json'
 import format2 from '../test/v1-backup-format-2.json'
-import { leaveV1, losses, read, v1Database, V2Database } from '../test/v1Database'
-import type { BookNookedDatabase } from './database'
+import { leaveV1, losses, read, v1Database } from '../test/v1Database'
+import { BookNookedDatabase } from './database'
 import { readLibrary, replaceLibrary } from './library'
 
 const NAME = 'migration-test'
@@ -18,7 +18,7 @@ afterEach(async () => {
 
 /** Opens the library with the V2. In: nothing. Out: the database, open. Effects: database (upgrade). */
 async function openV2(): Promise<BookNookedDatabase> {
-  const v2 = new V2Database(NAME)
+  const v2 = new BookNookedDatabase(NAME)
   await v2.open()
   return v2
 }
@@ -51,6 +51,14 @@ describe('from the V1 to the V2', () => {
     v2.close()
   })
 
+  it('starts without any saga or goal, and leaves the books as they were', async () => {
+    await leaveV1(NAME, format2)
+    const v2 = await openV2()
+    expect([await v2.sagas.count(), await v2.goals.count()]).toEqual([0, 0])
+    expect(await v2.books.toArray()).toEqual([...format2.books].sort((a, b) => (a.id < b.id ? -1 : 1)))
+    v2.close()
+  })
+
   it('still finds the books by tag and by status', async () => {
     await leaveV1(NAME, format2)
     const v2 = await openV2()
@@ -64,8 +72,8 @@ describe('back to the V1', () => {
   it('loses nothing, neither from the V1 nor from the V2', async () => {
     await leaveV1(NAME, format2)
     const v2 = await openV2()
-    await v2.table('trials').add({ id: 'trial-1' })
-    await v2.table('books').update('book-1', { trialId: 'trial-1' })
+    await v2.sagas.add({ id: 'saga-1', name: 'La Passe-miroir', total: 4 })
+    await v2.books.update('book-1', { sagaId: 'saga-1', volume: 1 })
     v2.close()
 
     const v1 = v1Database(NAME)
@@ -77,8 +85,8 @@ describe('back to the V1', () => {
     v1.close()
 
     const again = await openV2()
-    expect(await again.table('trials').count()).toBe(1)
-    expect(await again.table('books').get('book-1')).toMatchObject({ trialId: 'trial-1', rating: 5 })
+    expect(await again.sagas.count()).toBe(1)
+    expect(await again.table('books').get('book-1')).toMatchObject({ sagaId: 'saga-1', volume: 1, rating: 5 })
     again.close()
   })
 })

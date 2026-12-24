@@ -95,8 +95,18 @@ export interface Book {
   publishedDate?: string
   description?: string // publisher's summary (Google Books)
   status: BookStatus
+  // Month ('YYYY-MM') or year ('YYYY') the book is planned for.
+  // (see domain/readingPlan.ts); absent = not planned this way.
+  plannedFor?: string
   queuePosition?: number // order in the timeline, only when status = 'a_lire' without startDate
   wantedPosition?: number // order in the wanted list, only when status = 'voulu'
+  sagaId?: string // absent = in no saga
+  volume?: number // number in the saga, such as 1.5; only with sagaId
+  sagaRefused?: true // the user refused the saga guessed from the title
+  libraries?: string // libraries that have the book, free text
+  // Place chosen in the bookcase of the home page; absent = placed by the app.
+  shelf?: number // 0 = top
+  shelfPlace?: number // 0 = first of the shelf
   bandRow?: number // row chosen on the horizontal timeline, 0 = top; absent = placed by the app
   // Reading dates, 'YYYY-MM-DD'. Planned or real depending on the status
   // (see domain/readingDates.ts); absent = not known, or not planned.
@@ -144,9 +154,31 @@ export interface StoredImage {
   dataUrl: string // 'data:image/jpeg;base64,…'
 }
 
+/** A series of books. It exists as long as one book is in it. */
+export interface Saga {
+  id: string // UUID
+  name: string // unique, whatever the case, accents and spaces
+  total?: number // number of volumes, typed by the user; absent = unknown
+}
+
+/** What a goal counts over. */
+export type GoalPeriod = 'month' | 'year'
+
+/** A reading goal: a number of books, over and over until it is deleted. */
+export interface Goal {
+  id: string // UUID
+  count: number // 1 or more
+  period: GoalPeriod
+  // At most one of the two; both absent = any book.
+  language?: string // ISO code, lowercase: 'fr', 'en'…
+  tagId?: string // may be a tag deleted since: the user then picks another one
+  startMonth: string // 'YYYY-MM', month of its creation
+  createdAt: string // ISO 8601
+}
+
 /** Current version of the data model, written in every export. Version 1
- * had no blocks of text (see domain/oldSheet.ts). */
-export const SCHEMA_VERSION = 2
+ * had no blocks of text (see domain/oldSheet.ts), version 2 neither sagas nor goals. */
+export const SCHEMA_VERSION = 3
 
 export interface BackupFile {
   app: 'booknooked'
@@ -156,4 +188,6 @@ export interface BackupFile {
   tagCategories: TagCategory[]
   tags: Tag[]
   images: StoredImage[]
+  sagas: Saga[]
+  goals: Goal[]
 }

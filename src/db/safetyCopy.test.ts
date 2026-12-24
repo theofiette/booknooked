@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseBackup } from '../services/backup'
 import format1 from '../test/v1-backup-format-1.json'
 import format2 from '../test/v1-backup-format-2.json'
-import { leaveV1, losses, read, v1Database, V2Database } from '../test/v1Database'
+import { leaveV1, losses, read, v1Database } from '../test/v1Database'
 import { BookNookedDatabase } from './database'
 import { copyBeforeUpgrade, findV1Copy, readCopy, SafetyCopyDatabase } from './safetyCopy'
 
@@ -25,7 +25,7 @@ afterEach(async () => {
 describe('copyBeforeUpgrade', () => {
   it('copies the whole V1 as a backup that can be imported', async () => {
     await leaveV1(NAME, format2)
-    expect(await copyBeforeUpgrade(new V2Database(NAME), copies, NOW)).toBe(true)
+    expect(await copyBeforeUpgrade(new BookNookedDatabase(NAME), copies, NOW)).toBe(true)
     expect(await findV1Copy(copies)).toEqual({ id: 3, copiedAt: NOW.toISOString() })
     const backup = await readCopy(3, copies)
     expect(backup).toEqual({ ...format2, exportedAt: NOW.toISOString() })
@@ -34,7 +34,7 @@ describe('copyBeforeUpgrade', () => {
 
   it('does not upgrade the library itself', async () => {
     await leaveV1(NAME, format2)
-    await copyBeforeUpgrade(new V2Database(NAME), copies, NOW)
+    await copyBeforeUpgrade(new BookNookedDatabase(NAME), copies, NOW)
     const asItIs = new Dexie(NAME)
     await asItIs.open()
     expect(asItIs.verno).toBe(3)
@@ -42,29 +42,29 @@ describe('copyBeforeUpgrade', () => {
   })
 
   it('does nothing on the first launch', async () => {
-    expect(await copyBeforeUpgrade(new V2Database(NAME), copies, NOW)).toBe(false)
+    expect(await copyBeforeUpgrade(new BookNookedDatabase(NAME), copies, NOW)).toBe(false)
     expect(await findV1Copy(copies)).toBeNull()
     expect(await Dexie.exists(NAME)).toBe(false)
   })
 
   it('does nothing once the library is up to date, and keeps the first copy', async () => {
     await leaveV1(NAME, format2)
-    await copyBeforeUpgrade(new V2Database(NAME), copies, NOW)
-    const v2 = new V2Database(NAME)
+    await copyBeforeUpgrade(new BookNookedDatabase(NAME), copies, NOW)
+    const v2 = new BookNookedDatabase(NAME)
     await v2.open()
     await v2.books.clear()
     v2.close()
-    expect(await copyBeforeUpgrade(new V2Database(NAME), copies, new Date())).toBe(false)
+    expect(await copyBeforeUpgrade(new BookNookedDatabase(NAME), copies, new Date())).toBe(false)
     expect((await readCopy(3, copies)).books).toHaveLength(format2.books.length)
   })
 
   it('makes the copy again when the upgrade did not go through', async () => {
     await leaveV1(NAME, format2)
-    await copyBeforeUpgrade(new V2Database(NAME), copies, new Date('2026-12-30T10:00:00.000Z'))
+    await copyBeforeUpgrade(new BookNookedDatabase(NAME), copies, new Date('2026-12-30T10:00:00.000Z'))
     const v1 = v1Database(NAME)
     await v1.table('books').delete('book-9')
     v1.close()
-    await copyBeforeUpgrade(new V2Database(NAME), copies, NOW)
+    await copyBeforeUpgrade(new BookNookedDatabase(NAME), copies, NOW)
     expect((await findV1Copy(copies))?.copiedAt).toBe(NOW.toISOString())
     expect((await readCopy(3, copies)).books).toHaveLength(format2.books.length - 1)
   })
@@ -82,10 +82,10 @@ describe('copyBeforeUpgrade', () => {
 
   it('throws when the browser refuses the copy, and leaves the library and the earlier copy alone', async () => {
     await leaveV1(NAME, format2)
-    await copyBeforeUpgrade(new V2Database(NAME), copies, NOW)
+    await copyBeforeUpgrade(new BookNookedDatabase(NAME), copies, NOW)
     // The second of the two writes fails: neither must stay.
     vi.spyOn(copies.copies, 'put').mockRejectedValue(new DOMException('Full', 'QuotaExceededError'))
-    await expect(copyBeforeUpgrade(new V2Database(NAME), copies, new Date())).rejects.toThrow('Full')
+    await expect(copyBeforeUpgrade(new BookNookedDatabase(NAME), copies, new Date())).rejects.toThrow('Full')
     expect((await readCopy(3, copies)).exportedAt).toBe(NOW.toISOString())
     const v1 = v1Database(NAME)
     await v1.open()

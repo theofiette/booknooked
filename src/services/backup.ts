@@ -3,8 +3,10 @@
 // replaced by db/library.ts.
 
 import { isDay } from '../domain/readingDates'
+import { isMonth, isPlan } from '../domain/readingPlan'
 import { isValidRating } from '../domain/rating'
 import { QUOTES_PAPER, REVIEW_PAPER } from '../domain/readingSheet'
+import { isTotal, isVolume } from '../domain/sagas'
 import { convertOldSheet, type OldReadingSheet } from '../domain/oldSheet'
 import { isBookStatus } from '../domain/status'
 import {
@@ -16,11 +18,13 @@ import {
   type BackupFile,
   type Book,
   type Fastener,
+  type Goal,
   type PaperKind,
   type PieceLook,
   type PiecePlace,
   type ReadingSheet,
   type RetiredFastener,
+  type Saga,
   type SheetImage,
   type SheetPaper,
   type StoredImage,
@@ -42,18 +46,23 @@ export class InvalidBackupError extends Error {
   }
 }
 
-/** A backup as it was read, with nothing checked yet: of any version. */
-export type RawBackup = Omit<BackupFile, 'books' | 'tagCategories' | 'tags' | 'images'> &
-  Record<'books' | 'tagCategories' | 'tags' | 'images', unknown[]>
+/** Everything a backup holds besides its header. */
+type BackupTables = Omit<BackupFile, 'app' | 'schemaVersion' | 'exportedAt'>
+
+/** A backup as it was read, with nothing checked yet: of any version. The
+ * sagas and the goals are absent before version 3. */
+export type RawBackup = Omit<BackupFile, keyof BackupTables> &
+  Record<'books' | 'tagCategories' | 'tags' | 'images', unknown[]> &
+  Partial<Record<'sagas' | 'goals', unknown[]>>
 
 /**
  * Builds the content of a backup.
  * In: the whole library and the current date. Out: the backup, which
- * holds the four tables and nothing else (never the Google Books key).
+ * holds the six tables and nothing else (never the Google Books key).
  * Effects: none.
  */
 export function buildBackup(
-  data: Pick<BackupFile, 'books' | 'tagCategories' | 'tags' | 'images'>,
+  data: BackupTables,
   now: Date,
 ): BackupFile {
   return {
@@ -64,6 +73,8 @@ export function buildBackup(
     tagCategories: data.tagCategories,
     tags: data.tags,
     images: data.images,
+    sagas: data.sagas,
+    goals: data.goals,
   }
 }
 
@@ -92,7 +103,7 @@ export function safetyCopyFileName(copiedAt: Date): string {
  * In: the file's text. Out: the backup. Effects: none. Throws
  * InvalidBackupError on invalid JSON, another app's file, an unknown schema
  * version, an id used twice in a table, or a single invalid item.
- * A tag id that matches no tag is accepted: the app ignores it, and
+ * An id that matches no tag or no saga is accepted: the app ignores it, and
  * refusing it could make the user's only backup unusable.
  */
 export function parseBackup(text: string): BackupFile {
@@ -105,9 +116,10 @@ export function parseBackup(text: string): BackupFile {
   if (!isRecord(value) || value.app !== 'booknooked') {
     throw new InvalidBackupError('Not a BookNooked backup')
   }
-  const old = value.schemaVersion === 1
-  if (!old && value.schemaVersion !== SCHEMA_VERSION) {
-    throw new InvalidBackupError(`Unsupported schema version: ${String(value.schemaVersion)}`)
+  const version = value.schemaVersion
+  const old = version === 1
+  if (!old && version !== 2 && version !== SCHEMA_VERSION) {
+    throw new InvalidBackupError(`Unsupported schema version: ${String(version)}`)
   }
   if (!isDate(value.exportedAt)) {
     throw new InvalidBackupError('Invalid export date')
@@ -123,6 +135,9 @@ export function parseBackup(text: string): BackupFile {
     tags: checkTable(value.tags, 'tags', isTag),
     // Absent from the files saved before pictures existed.
     images: value.images === undefined ? [] : checkTable(value.images, 'images', isStoredImage),
+    // Added by version 3.
+    sagas: version === SCHEMA_VERSION ? checkTable(value.sagas, 'sagas', isSaga) : [],
+    goals: version === SCHEMA_VERSION ? checkTable(value.goals, 'goals', isGoal) : [],
   }
 }
 
@@ -206,6 +221,13 @@ function hasBookFields(value: unknown): value is Omit<Book, 'sheet'> & { sheet?:
     isOptional(value.description, isString) &&
     isOptional(value.queuePosition, isPosition) &&
     isOptional(value.wantedPosition, isPosition) &&
+    isOptional(value.plannedFor, isPlan) &&
+    isOptional(value.sagaId, isId) &&
+    isOptional(value.volume, isVolume) &&
+    isOptional(value.sagaRefused, (r): r is true => r === true) &&
+    isOptional(value.libraries, isString) &&
+    isOptional(value.shelf, isPosition) &&
+    isOptional(value.shelfPlace, isPosition) &&
     isOptional(value.bandRow, isPosition) &&
     isOptional(value.startDate, isDay) &&
     isOptional(value.endDate, isDay) &&
@@ -320,6 +342,26 @@ function isBuiltIn(value: unknown): value is string {
 /** Checks a stored picture. In: any value. Out: true if valid. Effects: none. */
 function isStoredImage(value: unknown): value is StoredImage {
   return isRecord(value) && isId(value.id) && isId(value.bookId) && isString(value.dataUrl) && value.dataUrl.startsWith('data:image/')
+}
+
+/** Checks a saga. In: any value. Out: true if valid. Effects: none. */
+function isSaga(value: unknown): value is Saga {
+  return isRecord(value) && isId(value.id) && isId(value.name) && isOptional(value.total, isTotal)
+}
+
+/** Checks a goal. In: any value. Out: true if valid. Effects: none. */
+function isGoal(value: unknown): value is Goal {
+  return (
+    isRecord(value) &&
+    isId(value.id) &&
+    isPosition(value.count) &&
+    value.count > 0 &&
+    (value.period === 'month' || value.period === 'year') &&
+    isOptional(value.language, isId) &&
+    isOptional(value.tagId, isId) &&
+    isMonth(value.startMonth) &&
+    isDate(value.createdAt)
+  )
 }
 
 /** Checks a tag category. In: any value. Out: true if valid. Effects: none. */
