@@ -6,9 +6,6 @@ import type { AppPath } from '../../app/routes'
 import corner from './ornaments/coin.svg'
 import side from './ornaments/frise-cote.svg'
 import row from './ornaments/frise.svg'
-import elephant from './ornaments/elephant.webp'
-import griffon from './ornaments/griffon.webp'
-import heron from './ornaments/heron.webp'
 import paper from './ornaments/papier.webp'
 import bruyere from './stickers/bruyere.webp'
 import chateau from './stickers/chateau.webp'
@@ -249,15 +246,14 @@ function tickBox(ticked: boolean): string {
   )}") 0 0 / 100% 100%`
 }
 
-/** Sheet of the goals: old paper, ruled in brown ink, with three engravings
- * (rights: see stickers/SOURCES.md). */
+/** Sheet of the goals: old paper, ruled in brown ink. */
 export const goalSheet = {
   ink: brownInk,
   mutedInk: '#6d4a2c',
   background: `radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(150, 95, 35, 0.17)), radial-gradient(circle at 12% 88%, rgba(150, 95, 35, 0.14), transparent 22%), linear-gradient(rgba(253, 244, 226, 0.62), rgba(253, 244, 226, 0.62)), url("${paper}") 0 0 / 260px`,
   shadow: '0 1px 1px rgba(60, 40, 15, 0.3), 0 7px 12px rgba(60, 40, 15, 0.2)',
-  padding: '52px 54px 26px',
-  narrowPadding: '44px 40px 24px',
+  padding: '48px 54px',
+  narrowPadding: '44px 40px',
   gap: '28px 32px',
   frame: {
     outer: `2.2px solid ${brownInk}`,
@@ -267,18 +263,6 @@ export const goalSheet = {
   },
   rule: `1px solid ${brownInk}`,
   ruleGap: '24px',
-  heron: {
-    image: heron,
-    width: '168px',
-    ratio: '360 / 504',
-    top: '-26px', // against the frame
-    right: '-28px',
-    room: { width: '156px', height: '212px' },
-  },
-  elephant: { image: elephant, width: 'min(42%, 200px)' },
-  griffin: { image: griffon, width: 'min(56%, 268px)', narrowWidth: '210px' },
-  endingMargin: '0 -28px 0 0',
-  narrowEndingMargin: '0 -14px 0 0',
   tick: { size: '24px', box: tickBox(false), boxTicked: tickBox(true) },
   // Months of a goal: dots along a line.
   months: {

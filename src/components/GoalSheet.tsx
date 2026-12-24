@@ -11,27 +11,21 @@ export interface GoalSheetItem {
 
 // GoalSheet
 // Inputs: items, the goals to lay out, in order.
-// Output: a sheet of old paper with an engraved frame. The first goal takes
-// the whole width, beside a heron; the others take the width they need, two
-// halves side by side. A griffin and an elephant fill the end of the sheet.
-// In a narrow window, there is one column and only the griffin stays.
+// Output: a sheet of old paper with a drawn frame. A wide goal takes the
+// whole width; the others go two by two, the last one alone taking the whole
+// width. In a narrow window, there is one column.
 // Effects: none.
 export function GoalSheet({ items }: { items: readonly GoalSheetItem[] }) {
-  const isWide = (item: GoalSheetItem, i: number) => i === 0 || item.wide
-  const halves = items.filter((item, i) => !isWide(item, i)).length
+  const halves = items.filter((item) => !item.wide)
+  const alone = halves.length % 2 === 1 ? halves.at(-1) : undefined
   return (
     <Sheet>
       <List>
-        {items.map((item, i) => (
-          <Item key={item.id} $wide={isWide(item, i)}>
+        {items.map((item) => (
+          <Item key={item.id} $wide={item.wide || item === alone}>
             {item.content}
           </Item>
         ))}
-        {/* Fills the place left beside the last half, or a row of its own. */}
-        <Ending aria-hidden="true" $wide={halves % 2 === 0}>
-          <Elephant src={goalSheet.elephant.image} alt="" />
-          <Griffin src={goalSheet.griffin.image} alt="" />
-        </Ending>
       </List>
     </Sheet>
   )
@@ -93,67 +87,7 @@ const Item = styled.li<{ $wide: boolean }>`
     border-top: ${goalSheet.rule};
   }
 
-  &:first-child {
-    position: relative;
-    min-height: ${goalSheet.heron.room.height};
-    padding-right: ${goalSheet.heron.room.width};
-  }
-
-  &:first-child::after {
-    content: '';
-    position: absolute;
-    top: ${goalSheet.heron.top};
-    right: ${goalSheet.heron.right};
-    width: ${goalSheet.heron.width};
-    aspect-ratio: ${goalSheet.heron.ratio};
-    background: url('${goalSheet.heron.image}') 0 0 / 100% 100%;
-    pointer-events: none;
-  }
-
   @media ${({ theme }) => theme.narrow.window} {
     grid-column: auto;
-
-    &:first-child {
-      min-height: 0;
-      padding-right: 0;
-    }
-
-    &:first-child::after {
-      display: none;
-    }
-  }
-`
-
-const Ending = styled.li<{ $wide: boolean }>`
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  min-width: 0;
-  margin: ${goalSheet.endingMargin};
-  grid-column: ${({ $wide }) => ($wide ? '1 / -1' : 'auto')};
-  pointer-events: none;
-
-  @media ${({ theme }) => theme.narrow.window} {
-    justify-content: flex-end;
-    grid-column: auto;
-    margin: ${goalSheet.narrowEndingMargin};
-  }
-`
-
-const Elephant = styled.img`
-  width: ${goalSheet.elephant.width};
-  min-width: 0;
-
-  @media ${({ theme }) => theme.narrow.window} {
-    display: none;
-  }
-`
-
-const Griffin = styled.img`
-  width: ${goalSheet.griffin.width};
-  min-width: 0;
-
-  @media ${({ theme }) => theme.narrow.window} {
-    width: ${goalSheet.griffin.narrowWidth};
   }
 `

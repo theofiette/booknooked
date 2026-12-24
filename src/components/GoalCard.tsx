@@ -313,14 +313,12 @@ const Header = styled.div`
 const Months = styled.ol`
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  align-items: end;
   margin: 0;
   padding: 0;
   list-style: none;
 
   @media ${({ theme }) => theme.narrow.window} {
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    row-gap: ${({ theme }) => theme.spacing.md};
   }
 `
 
@@ -342,7 +340,7 @@ const MonthName = styled.span<{ $current: boolean }>`
   align-items: center;
   font-size: ${({ theme }) => theme.fontSizes.small};
   font-weight: ${({ $current }) => ($current ? 'bold' : 'normal')};
-  white-space: nowrap;
+  text-align: center;
 `
 
 // Each month draws its own piece of the line, so that the line can be cut
@@ -350,7 +348,7 @@ const MonthName = styled.span<{ $current: boolean }>`
 const Line = styled.span`
   position: relative;
   display: flex;
-  align-self: stretch;
+  justify-self: stretch;
   justify-content: center;
 
   &::before {
@@ -381,12 +379,21 @@ const Line = styled.span`
   }
 `
 
+// The covers, the dots and the names are three rows shared by all the months
+// (subgrid): the dots stay on one line, whatever is written below them.
 const Month = styled.li<{ $faded: boolean }>`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.sm};
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  justify-items: center;
+  row-gap: ${({ theme }) => theme.spacing.sm};
   min-width: 0;
+
+  @media ${({ theme }) => theme.narrow.window} {
+    &:nth-child(n + 7) {
+      padding-top: ${({ theme }) => theme.spacing.md};
+    }
+  }
 
   & > * {
     opacity: ${({ theme, $faded }) => ($faded ? theme.opacity.emptyMonth : 1)};
