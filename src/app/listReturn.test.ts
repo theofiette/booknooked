@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { listReturn, parseListPlace, parseSagasPlace, parseSagaTarget, type AddedBookPageState, type BookPageState, type SagaBookPageState } from './listReturn'
+import { listReturn, parseGoalsPlace, parseListPlace, parseSagasPlace, parseSagaTarget, type AddedBookPageState, type BookPageState, type GoalBookPageState, type SagaBookPageState } from './listReturn'
 
 const place = { scroll: 700, tagsOpen: true }
 
@@ -43,6 +43,12 @@ describe('listReturn', () => {
     const state: AddedBookPageState = { addSearch: '?titre=dune&statut=lu' }
     expect(listReturn(state)).toEqual({ to: '/ajouter?titre=dune&statut=lu' })
     expect(listReturn({ addSearch: '' })).toEqual({ to: '/ajouter' })
+  })
+
+  it('leads back to the Objectifs page as it was left', () => {
+    const state: GoalBookPageState = { goalsSearch: '?annee=2026', goalsPlace: { scroll: 300 } }
+    expect(listReturn(state)).toEqual({ to: '/objectifs?annee=2026', state: { scroll: 300 } })
+    expect(parseGoalsPlace({ scroll: '300' })).toBeUndefined()
   })
 
   it('leads back to the Sagas page as it was left', () => {

@@ -6,6 +6,7 @@ export const paths = {
   books: '/livres',
   book: '/livres/:id',
   sagas: '/sagas',
+  goals: '/objectifs',
   timeline: '/chronologie',
   addBook: '/ajouter',
   settings: '/reglages',
@@ -27,6 +28,7 @@ export const mainNav: readonly NavItem[] = [
   { path: paths.home, label: 'Accueil', tint: 'burgundy' },
   { path: paths.books, label: 'Mes livres', tint: 'mustard' },
   { path: paths.sagas, label: 'Sagas', tint: 'pink' },
+  { path: paths.goals, label: 'Objectifs', tint: 'blue' },
   { path: paths.timeline, label: 'Chronologie', tint: 'sage' },
 ]
 

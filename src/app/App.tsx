@@ -3,6 +3,7 @@ import { ThemeProvider } from 'styled-components'
 import { AddBookPage } from '../pages/AddBookPage'
 import { BookListPage } from '../pages/BookListPage'
 import { BookPage } from '../pages/BookPage'
+import { GoalsPage } from '../pages/GoalsPage'
 import { HomePage } from '../pages/HomePage'
 import { SagasPage } from '../pages/SagasPage'
 import { SettingsPage } from '../pages/SettingsPage'
@@ -28,6 +29,7 @@ export function App() {
             <Route path={paths.books} element={<BookListPage />} />
             <Route path={paths.book} element={<BookPage />} />
             <Route path={paths.sagas} element={<SagasPage />} />
+            <Route path={paths.goals} element={<GoalsPage />} />
             <Route path={paths.timeline} element={<TimelinePage />} />
             <Route path={paths.addBook} element={<AddBookPage />} />
             <Route path={paths.settings} element={<SettingsPage />} />

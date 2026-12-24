@@ -1,4 +1,4 @@
-import { Dexie, type EntityTable } from 'dexie'
+import { Dexie, type EntityTable, type Table } from 'dexie'
 import { convertOldSheet, type OldReadingSheet } from '../domain/oldSheet'
 import type { Book, Goal, ReadingSheet, Saga, StoredImage, Tag, TagCategory } from '../domain/types'
 import { seedTags } from './seed'
@@ -13,7 +13,7 @@ export class BookNookedDatabase extends Dexie {
   tags!: EntityTable<Tag, 'id'>
   images!: EntityTable<StoredImage, 'id'>
   sagas!: EntityTable<Saga, 'id'>
-  goals!: EntityTable<Goal, 'id'>
+  goals!: Table<Goal, string> // EntityTable does not know types with several shapes
 
   /**
    * Declares the schema and the first-launch seeding.

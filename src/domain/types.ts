@@ -164,17 +164,56 @@ export interface Saga {
 /** What a goal counts over. */
 export type GoalPeriod = 'month' | 'year'
 
-/** A reading goal: a number of books, over and over until it is deleted. */
-export interface Goal {
+/** What every reading goal has. */
+interface GoalBase {
   id: string // UUID
+  createdAt: string // ISO 8601
+}
+
+/** A number of books, over and over until it is deleted. The only goal that
+ * existed at first: it has no kind, so that it stays readable. */
+export interface CountGoal extends GoalBase {
+  kind?: undefined
   count: number // 1 or more
   period: GoalPeriod
   // At most one of the two; both absent = any book.
   language?: string // ISO code, lowercase: 'fr', 'en'…
   tagId?: string // may be a tag deleted since: the user then picks another one
   startMonth: string // 'YYYY-MM', month of its creation
-  createdAt: string // ISO 8601
 }
+
+/** One book to read during a year. */
+export interface BookGoal extends GoalBase {
+  kind: 'book'
+  year: number
+  bookId: string // may be a book deleted since: the user then picks another one
+}
+
+/** A list of books to read during a year. */
+export interface ListGoal extends GoalBase {
+  kind: 'list'
+  year: number
+  name: string
+  bookIds: string[] // in the order chosen; a book deleted since is ignored
+}
+
+/** A box ticked by hand, with its text. */
+export interface GoalBox {
+  id: string // unique in its goal
+  text: string
+  done: boolean
+}
+
+/** Boxes to tick by hand during a year. */
+export interface BoxesGoal extends GoalBase {
+  kind: 'boxes'
+  year: number
+  name: string
+  boxes: GoalBox[]
+}
+
+/** A reading goal. */
+export type Goal = CountGoal | BookGoal | ListGoal | BoxesGoal
 
 /** Current version of the data model, written in every export. Version 1
  * had no blocks of text (see domain/oldSheet.ts), version 2 neither sagas nor goals. */
