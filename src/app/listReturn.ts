@@ -24,6 +24,7 @@ export interface AddedBookPageState {
 
 /** What the Sagas page looked like. */
 export interface SagasPlace {
+  search: string // text typed in the search field; may be ''
   scroll: number // how far the page was scrolled, in pixels
 }
 
@@ -58,7 +59,10 @@ export function parseListPlace(state: unknown): ListPlace | undefined {
  * there is none (page opened from the navigation). Effects: none.
  */
 export function parseSagasPlace(state: unknown): SagasPlace | undefined {
-  return isRecord(state) && typeof state.scroll === 'number' ? { scroll: state.scroll } : undefined
+  if (!isRecord(state) || typeof state.scroll !== 'number' || typeof state.search !== 'string') {
+    return undefined
+  }
+  return { search: state.search, scroll: state.scroll }
 }
 
 /**

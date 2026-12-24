@@ -394,10 +394,14 @@ export const theme = {
     selectedOutline: '3px', // around the selected book
     dropZoneBorderWidth: '2px', // dashed outline of a list of books
     // Sagas page.
-    sagaNameWidth: '210px', // name of a saga, on the left of its covers
+    sagaNameWidth: '172px', // name of a saga, on the left of its covers
+    sagaHeadHeight: '124px', // the name is centered beside one row of covers
     sagaVolumeWidth: '66px', // a cover (planCoverWidth) and « À acheter » below it
-    sagaVolumeGap: '14px',
+    sagaVolumeGap: '14px 8px', // between two rows, then between two covers
     sagaTotalWidth: '90px', // field « Nombre de tomes »
+    sagaTotalColumn: '170px', // the same field in the window « Nouvelle saga »
+    sagaVolumeFieldWidth: '54px', // number of a book in this window
+    sagaDialogMaxHeight: '90vh', // then its content scrolls
     // Horizontal timeline. Numbers are pixels, used in computations.
     bandDayWidth: 10,
     bandBookMinWidth: 210, // room for a cover and the start of a title

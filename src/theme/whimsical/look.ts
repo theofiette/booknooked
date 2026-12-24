@@ -6,6 +6,7 @@ import type { AppPath } from '../../app/routes'
 import corner from './ornaments/coin.svg'
 import side from './ornaments/frise-cote.svg'
 import row from './ornaments/frise.svg'
+import paper from './ornaments/papier.webp'
 import bruyere from './stickers/bruyere.webp'
 import chateau from './stickers/chateau.webp'
 import cle from './stickers/cle.webp'
@@ -169,12 +170,13 @@ export const gingham = {
 
 /**
  * Tears the four edges of a paper of any size, always in the same way.
- * In: the depth of the teeth, in pixels. Out: a clip-path. Effects: none.
+ * In: the depth of the teeth, in pixels, and where to start in the series of
+ * teeth, for another tear. Out: a clip-path. Effects: none.
  */
-function tornEdges(depth: number): string {
+function tornEdges(depth: number, start = 0): string {
   // A small fixed series of irregular depths, from 0 to 1.
   const teeth = [0.1, 0.8, 0.3, 1, 0, 0.6, 0.2, 0.9, 0.4, 0.7, 0, 0.5]
-  const at = (i: number) => ((teeth[i % teeth.length] ?? 0) * depth).toFixed(1)
+  const at = (i: number) => ((teeth[(i + start) % teeth.length] ?? 0) * depth).toFixed(1)
   const across = 44 // teeth along the top and bottom
   const down = 14 // teeth along the sides
   const points: string[] = []
@@ -206,6 +208,23 @@ export const quoteScrap = {
   lines: 4, // then cut
   tape: { top: '-14px', left: '37%', width: '90px', height: '26px', tilt: 'rotate(4deg)' },
   butterfly: { image: papillonCorail, right: '-26px', bottom: '-34px', width: '88px', tilt: 'rotate(10deg)' },
+} as const
+
+/** Bookmark of a saga: a strip of handmade paper, torn by hand, whose white
+ * core shows along the tears. Each saga keeps the same tilt and tear. */
+export const bookmark = {
+  core: '#fffaf0',
+  coreSpread: '-2px',
+  paper: `url("${paper}") 0 0 / 260px`, // drawn by us
+  inset: '2px',
+  shadow: 'drop-shadow(0 1px 1px rgba(60, 40, 15, 0.22)) drop-shadow(0 4px 6px rgba(60, 40, 15, 0.14))',
+  padding: '20px 20px 16px 28px',
+  tears: [
+    { core: tornEdges(3), paper: tornEdges(4, 5) },
+    { core: tornEdges(3, 4), paper: tornEdges(4, 9) },
+    { core: tornEdges(3, 7), paper: tornEdges(4, 2) },
+  ],
+  tilts: ['rotate(-0.35deg)', 'rotate(0.2deg)', 'rotate(-0.15deg)', 'rotate(0.35deg)', 'rotate(0deg)'],
 } as const
 
 const burgundyThread = 'rgba(122, 42, 42, 0.6)'

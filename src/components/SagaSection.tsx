@@ -1,20 +1,25 @@
 import { useState } from 'react'
 import styled, { css } from 'styled-components'
+import { stableIndex, stablePick } from '../domain/variety'
 import { formatVolume, readCount, type SagaRow } from '../domain/sagas'
 import { STATUS_LABELS } from '../domain/status'
 import type { NameProblem } from '../domain/tagColors'
 import type { Book, Saga } from '../domain/types'
 import { serifTitle } from '../theme/mixins'
+import { bookmark } from '../theme/whimsical/look'
 import { BookCover, CoverFrame } from './BookCover'
 import { TextButton } from './Button'
+import { ConfirmDialog } from './ConfirmDialog'
 import { SagaForm } from './SagaForm'
 
 // SagaSection
 // Inputs: row, a saga and its volumes in order; check, which tells whether a
 // new name can be used; onSave, called with the new name and number of
-// volumes, which gives back a promise of true once they are saved; onOpen,
-// called with the book clicked; onAdd, called on a click on a missing volume.
-// Output: on the left, the name of the saga, how many volumes are read and
+// volumes, which gives back a promise of true once they are saved; onDelete,
+// called once the user confirmed; onOpen,
+// called with the book clicked; onAdd, called with the number of the missing
+// volume clicked.
+// Output: a bookmark of torn paper, a little tilted. On the left, the name of the saga, how many volumes are read and
 // « Modifier », which puts a form in their place; on the right, the covers,
 // with the number and the status under each. A book to read or to buy is
 // faded, as on the timeline; a missing volume is a dashed frame.
@@ -23,16 +28,19 @@ export function SagaSection({
   row,
   check,
   onSave,
+  onDelete,
   onOpen,
   onAdd,
 }: {
   row: SagaRow
   check: (name: string) => NameProblem
   onSave: (values: Pick<Saga, 'name' | 'total'>) => Promise<boolean>
+  onDelete: () => void
   onOpen: (book: Book) => void
-  onAdd: () => void
+  onAdd: (volume: number) => void
 }) {
   const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const { saga, volumes } = row
 
   // save
@@ -45,10 +53,18 @@ export function SagaSection({
   }
 
   return (
-    <Section aria-label={saga.name}>
-      <Head>
+    <Section aria-label={saga.name} $tilt={stablePick(saga.id, bookmark.tilts)}>
+      <Paper aria-hidden="true" $tear={stableIndex(saga.id, bookmark.tears.length)} />
+      <Head $centered={!editing}>
         {editing ? (
-          <SagaForm saga={saga} check={check} onSave={(values) => void save(values)} onCancel={() => setEditing(false)} />
+          <SagaForm
+            saga={saga}
+            volumes={volumes.flatMap((v) => (v.book ? [v.volume] : []))}
+            check={check}
+            onSave={(values) => void save(values)}
+            onCancel={() => setEditing(false)}
+            onDelete={() => setDeleting(true)}
+          />
         ) : (
           <>
             <Name>{saga.name}</Name>
@@ -65,7 +81,7 @@ export function SagaSection({
           if (!book) {
             return (
               <li key={`missing-${volume}`}>
-                <Volume type="button" aria-label={`${number}, manquant : ajouter un livre`} onClick={onAdd}>
+                <Volume type="button" aria-label={`${number}, manquant : ajouter un livre`} onClick={() => onAdd(volume)}>
                   <Missing aria-hidden="true">+</Missing>
                   <Number>{number}</Number>
                   <Muted>Manquant</Muted>
@@ -91,16 +107,25 @@ export function SagaSection({
           )
         })}
       </Volumes>
+      {deleting && (
+        <ConfirmDialog
+          message={`Supprimer la saga « ${saga.name} » ? Ses livres restent dans Mes livres.`}
+          choices={[{ label: 'Supprimer', onChoose: onDelete }]}
+          onCancel={() => setDeleting(false)}
+        />
+      )}
     </Section>
   )
 }
 
-const Section = styled.section`
+const Section = styled.section<{ $tilt: string }>`
+  position: relative;
+  isolation: isolate; /* the paper stays behind the content, above the page */
   display: grid;
   grid-template-columns: ${({ theme }) => theme.layout.sagaNameWidth} minmax(0, 1fr);
   gap: ${({ theme }) => theme.spacing.md};
-  padding-top: ${({ theme }) => theme.spacing.md};
-  border-top: 1px solid ${({ theme }) => theme.line.soft};
+  padding: ${bookmark.padding};
+  transform: ${({ $tilt }) => $tilt};
 
   /* The name goes above the covers. */
   @media ${({ theme }) => theme.narrow.window} {
@@ -108,11 +133,43 @@ const Section = styled.section`
   }
 `
 
-const Head = styled.div`
+// Apart from the content, so that the shadow follows the tears only.
+const Paper = styled.span<{ $tear: number }>`
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  filter: ${bookmark.shadow};
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+  }
+
+  &::before {
+    inset: ${bookmark.coreSpread};
+    background: ${bookmark.core};
+    clip-path: ${({ $tear }) => bookmark.tears[$tear]?.core};
+  }
+
+  &::after {
+    inset: ${bookmark.inset};
+    background: ${bookmark.paper};
+    clip-path: ${({ $tear }) => bookmark.tears[$tear]?.paper};
+  }
+`
+
+const Head = styled.div<{ $centered: boolean }>`
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: ${({ theme }) => theme.spacing.xs};
+
+  @media not all and ${({ theme }) => theme.narrow.window} {
+    align-self: start;
+    justify-content: center;
+    min-height: ${({ theme, $centered }) => ($centered ? theme.layout.sagaHeadHeight : 0)};
+  }
 `
 
 const Name = styled.h2`

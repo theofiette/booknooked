@@ -18,9 +18,10 @@ describe('parseListPlace', () => {
 
 describe('parseSagasPlace', () => {
   it('reads a place and ignores anything else', () => {
-    expect(parseSagasPlace({ scroll: 300 })).toEqual({ scroll: 300 })
+    expect(parseSagasPlace({ search: 'dune', scroll: 300 })).toEqual({ search: 'dune', scroll: 300 })
+    expect(parseSagasPlace({ scroll: 300 })).toBeUndefined()
     expect(parseSagasPlace(null)).toBeUndefined()
-    expect(parseSagasPlace({ scroll: '300' })).toBeUndefined()
+    expect(parseSagasPlace({ search: '', scroll: '300' })).toBeUndefined()
   })
 })
 
@@ -37,8 +38,8 @@ describe('listReturn', () => {
   })
 
   it('leads back to the Sagas page as it was left', () => {
-    const state: SagaBookPageState = { sagasPlace: { scroll: 300 } }
-    expect(listReturn(state)).toEqual({ to: '/sagas', state: { scroll: 300 } })
+    const state: SagaBookPageState = { sagasPlace: { search: 'dune', scroll: 300 } }
+    expect(listReturn(state)).toEqual({ to: '/sagas', state: { search: 'dune', scroll: 300 } })
   })
 
   it('leads to the plain list when the book was opened from elsewhere', () => {

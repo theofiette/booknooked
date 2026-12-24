@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createBook } from './book'
 import {
+  booksToOffer,
   checkSagaName,
   findSaga,
   formatVolume,
@@ -12,7 +13,10 @@ import {
   readCount,
   sagaProposals,
   sagaRows,
+  smallestTotal,
+  totalMessage,
   sagaToPropose,
+  searchSagas,
 } from './sagas'
 import type { Book, Saga } from './types'
 
@@ -107,6 +111,25 @@ describe('names', () => {
   })
 })
 
+describe('smallestTotal', () => {
+  it('is the highest number, or the count of volumes', () => {
+    expect(smallestTotal([])).toBe(1)
+    expect(smallestTotal([2, 7])).toBe(7)
+    expect(smallestTotal([1, 1, 1.5, undefined, undefined])).toBe(3)
+  })
+})
+
+describe('totalMessage', () => {
+  it('accepts an empty text and a number the books allow', () => {
+    expect([totalMessage('', [7]), totalMessage('7', [7]), totalMessage('999', [])]).toEqual([undefined, undefined, undefined])
+  })
+
+  it('gives the range otherwise', () => {
+    expect(totalMessage('0', [])).toBe('Le nombre de tomes doit être compris entre 1 et 999.')
+    expect(totalMessage('3', [7])).toBe('Le nombre de tomes doit être compris entre 7 et 999, à cause des livres de la saga.')
+  })
+})
+
 describe('sagaRows', () => {
   it('shows the volumes missing before and between the owned ones', () => {
     expect(volumes([book('C', { volume: 4 }), book('B', { volume: 2 })])).toEqual(['1', '2:B', '3', '4:C'])
@@ -121,10 +144,57 @@ describe('sagaRows', () => {
     expect(volumes(books)).toEqual(['0:P', '1:A', '1:D', '1.5:B', '-:Z'])
   })
 
-  it('sorts the sagas from A to Z and hides those without a book', () => {
+  it('sorts the sagas from A to Z, with those without a book', () => {
     const sagas: Saga[] = [{ id: 'z', name: 'Zoo' }, { id: 'e', name: 'Émeraude' }, { id: 'n', name: 'Nulle' }, { id: 'a', name: 'à la croisée' }]
     const books = ['z', 'e', 'a'].map((id) => book(id, { sagaId: id }))
-    expect(sagaRows(sagas, books).map((r) => r.saga.name)).toEqual(['à la croisée', 'Émeraude', 'Zoo'])
+    expect(sagaRows(sagas, books).map((r) => r.saga.name)).toEqual(['à la croisée', 'Émeraude', 'Nulle', 'Zoo'])
+  })
+
+  it('shows every volume of a saga without a book as missing, up to its total', () => {
+    expect(volumes([], 2)).toEqual(['1', '2'])
+    expect(volumes([])).toEqual([])
+  })
+})
+
+describe('booksToOffer', () => {
+  const books = [
+    book('Zoo', { authors: ['Christelle Dabos'] }),
+    book('Autre', { authors: ['X'] }),
+    book('Les Fiancés', { authors: ['Christelle Dabos'], googleBooksId: 'g' }),
+  ]
+  const titles = (text: string, results: { googleBooksId?: string; title: string; authors: string[] }[]) =>
+    booksToOffer(books, text, results).map((b) => b.title)
+
+  it('finds the books by title or author, sorted by title', () => {
+    expect(titles('dabos', [])).toEqual(['Les Fiancés', 'Zoo'])
+  })
+
+  it('adds, once, the books of the library that Google Books found', () => {
+    const results = [{ googleBooksId: 'g', title: 'Autre titre', authors: [] }, { title: 'ZOO', authors: ['christelle dabos'] }]
+    expect(titles('zoo', results)).toEqual(['Les Fiancés', 'Zoo'])
+  })
+})
+
+describe('searchSagas', () => {
+  const rows = sagaRows(
+    [saga, { id: 'g', name: 'Grisha' }],
+    [
+      book('Les Fiancés de l’hiver', { sagaId: 's', authors: ['Christelle Dabos'], volume: 2 }),
+      book('L’Oiseau de feu', { sagaId: 'g', authors: ['Leigh Bardugo'] }),
+    ],
+  )
+  const found = (text: string) => searchSagas(rows, text).map((r) => r.saga.name)
+
+  it('looks in the name, the titles and the authors, ignoring case, accents and spaces', () => {
+    expect(found('PASSE-miroir')).toEqual(['La Passe-miroir'])
+    expect(found('fiances')).toEqual(['La Passe-miroir'])
+    expect(found(' bardugo ')).toEqual(['Grisha'])
+    expect(found('dune')).toEqual([])
+  })
+
+  it('keeps every saga, and every volume of a saga found', () => {
+    expect(found(' ')).toEqual(['Grisha', 'La Passe-miroir'])
+    expect(searchSagas(rows, 'fiances')[0]?.volumes).toHaveLength(2)
   })
 })
 

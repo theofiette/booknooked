@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { addBook, deleteBook, getBook } from './books'
+import { addBook, deleteBook, DuplicateBookError, getBook, listBooks } from './books'
 import { db, openDatabase } from './database'
-import { DuplicateSagaError, listSagas, refuseSaga, setBookSaga, updateSaga } from './sagas'
+import { addToSaga, createSaga, deleteSaga, DuplicateSagaError, listSagas, refuseSaga, setBookSaga, updateSaga } from './sagas'
 
 beforeEach(async () => {
   await db.delete()
@@ -22,18 +22,11 @@ describe('setBookSaga', () => {
     expect(await getBook(b.id)).toMatchObject({ sagaId: a.sagaId, volume: 1.5 })
   })
 
-  it('takes a book out with its number, and deletes the saga left empty', async () => {
+  it('takes a book out with its number, and keeps the saga left empty', async () => {
     const a = await bookIn('A', 'Dune', 1)
     const out = await setBookSaga(a.id, '', 2)
     expect('sagaId' in out || 'volume' in out).toBe(false)
-    expect(await listSagas()).toEqual([])
-  })
-
-  it('keeps the old saga while another book is in it', async () => {
-    const a = await bookIn('A', 'Dune', 1)
-    await bookIn('B', 'Dune', 2)
-    await setBookSaga(a.id, 'Autre')
-    expect((await listSagas()).map((s) => s.name).sort()).toEqual(['Autre', 'Dune'])
+    expect((await listSagas()).map((s) => s.name)).toEqual(['Dune'])
   })
 
   it('saves nothing for an invalid number or an unknown book', async () => {
@@ -72,12 +65,67 @@ describe('updateSaga', () => {
 })
 
 describe('deleteBook', () => {
-  it('deletes the saga with its last book only', async () => {
-    const a = await bookIn('A', 'Dune', 1)
-    const b = await bookIn('B', 'Dune', 2)
-    await deleteBook(a.id)
+  it('keeps the saga of its last book', async () => {
+    await deleteBook((await bookIn('A', 'Dune', 1)).id)
     expect(await listSagas()).toHaveLength(1)
-    await deleteBook(b.id)
-    expect(await listSagas()).toEqual([])
+  })
+})
+
+describe('createSaga', () => {
+  it('creates a saga without any book', async () => {
+    const saga = await createSaga({ name: ' Dune ', total: 6 }, [])
+    expect(await listSagas()).toEqual([{ id: saga.id, name: 'Dune', total: 6 }])
+  })
+
+  it('takes books of the library, even from another saga, and adds new ones', async () => {
+    const a = await bookIn('A', 'Autre', 4)
+    const input = { title: 'B', authors: ['X'], status: 'lu' } as const
+    const saga = await createSaga({ name: 'Dune' }, [{ bookId: a.id, volume: 1 }, { input: { ...input, authors: ['X'] } }])
+    const books = await listBooks()
+    expect(books).toHaveLength(2)
+    expect(books.find((b) => b.title === 'A')).toMatchObject({ sagaId: saga.id, volume: 1 })
+    expect(books.find((b) => b.title === 'B')).toMatchObject({ sagaId: saga.id, status: 'lu' })
+    expect('volume' in books.find((b) => b.title === 'B')!).toBe(false)
+  })
+
+  it('puts a new book to read at the end of the reading plan', async () => {
+    await addBook({ title: 'A', authors: [] })
+    await createSaga({ name: 'Dune' }, [{ input: { title: 'B', authors: [] }, volume: 1 }])
+    expect((await listBooks()).find((b) => b.title === 'B')).toMatchObject({ status: 'a_lire', queuePosition: 1 })
+  })
+
+  it('saves nothing when a name, a number or a book is wrong', async () => {
+    const a = await bookIn('A', 'Autre')
+    const fresh = { input: { title: 'New', authors: [] } }
+    await expect(createSaga({ name: 'AUTRE' }, [fresh])).rejects.toBeInstanceOf(DuplicateSagaError)
+    await expect(createSaga({ name: ' ' }, [fresh])).rejects.toThrow('Invalid')
+    await expect(createSaga({ name: 'Dune' }, [fresh, { bookId: a.id, volume: 1.25 }])).rejects.toThrow('Invalid volume')
+    await expect(createSaga({ name: 'Dune' }, [fresh, { bookId: 'nope' }])).rejects.toThrow('not found')
+    await expect(createSaga({ name: 'Dune' }, [fresh, { input: { title: 'a', authors: [] } }])).rejects.toBeInstanceOf(
+      DuplicateBookError,
+    )
+    expect((await listSagas()).map((s) => s.name)).toEqual(['Autre'])
+    expect(await listBooks()).toHaveLength(1)
+  })
+})
+
+describe('addToSaga', () => {
+  it('adds a new book to the library and to the saga', async () => {
+    const saga = await createSaga({ name: 'Dune' }, [])
+    await addToSaga(saga.id, [{ input: { title: 'B', authors: [] }, volume: 2 }])
+    expect(await listBooks()).toMatchObject([{ title: 'B', sagaId: saga.id, volume: 2 }])
+    await expect(addToSaga('nope', [])).rejects.toThrow('not found')
+  })
+})
+
+describe('deleteSaga', () => {
+  it('keeps the books, without saga or number, and the other sagas', async () => {
+    const a = await bookIn('A', 'Dune', 1)
+    const b = await bookIn('B', 'Autre', 2)
+    await deleteSaga(a.sagaId!)
+    expect((await listSagas()).map((s) => s.name)).toEqual(['Autre'])
+    const kept = (await getBook(a.id))!
+    expect('sagaId' in kept || 'volume' in kept).toBe(false)
+    expect(await getBook(b.id)).toMatchObject({ sagaId: b.sagaId, volume: 2 })
   })
 })

@@ -10,6 +10,7 @@ import {
   parseSearchResponse,
   parseVolume,
   searchBooks,
+  searchBooksByText,
   type FetchFunction,
 } from './googleBooks'
 
@@ -160,6 +161,21 @@ function routedFetch(answer: (url: URL) => unknown): FetchFunction & { calls: UR
   }
   return Object.assign(fn, { calls })
 }
+
+describe('searchBooksByText', () => {
+  it('searches the words anywhere, in one request', async () => {
+    const fetchFn = routedFetch(() => ({ totalItems: 1, items: [frenchVolume] }))
+    const page = await searchBooksByText('dabos hiver', { apiKey: '', fetchFn })
+    expect(fetchFn.calls.map((u) => u.searchParams.get('q'))).toEqual(['dabos hiver'])
+    expect(page.results.map((r) => r.googleBooksId)).toEqual(['fr123'])
+  })
+
+  it('does not call the network for a blank text', async () => {
+    const fetchFn = fakeFetch({ items: [] })
+    expect((await searchBooksByText(' ', { fetchFn })).results).toEqual([])
+    expect(fetchFn.calls).toHaveLength(0)
+  })
+})
 
 describe('searchBooks', () => {
   it('calls Google Books in strict mode and returns the first page', async () => {
