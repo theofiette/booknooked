@@ -33,6 +33,19 @@ export interface SagaBookPageState {
   sagasPlace: SagasPlace
 }
 
+/** State of the Sagas page opened from « Voir la saga », on a book's page. */
+export interface SagaTargetState {
+  sagaId: string // the saga to scroll to
+}
+
+/**
+ * Names the place of a saga in the Sagas page.
+ * In: the id of the saga. Out: the id of its HTML element. Effects: none.
+ */
+export function sagaAnchor(sagaId: string): string {
+  return `saga-${sagaId}`
+}
+
 /**
  * Tells whether a value is an object whose fields can be read.
  * In: any value. Out: true for a non-null object. Effects: none.
@@ -63,6 +76,15 @@ export function parseSagasPlace(state: unknown): SagasPlace | undefined {
     return undefined
   }
   return { search: state.search, scroll: state.scroll }
+}
+
+/**
+ * Reads the saga to scroll to from the router's state.
+ * In: the state, of unknown origin. Out: the id of the saga, or undefined.
+ * Effects: none.
+ */
+export function parseSagaTarget(state: unknown): string | undefined {
+  return isRecord(state) && typeof state.sagaId === 'string' ? state.sagaId : undefined
 }
 
 /**

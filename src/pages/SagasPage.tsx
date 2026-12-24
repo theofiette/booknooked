@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import styled from 'styled-components'
-import { parseSagasPlace, type SagaBookPageState, type SagasPlace } from '../app/listReturn'
+import { parseSagasPlace, parseSagaTarget, sagaAnchor, type SagaBookPageState, type SagasPlace } from '../app/listReturn'
 import { bookPath, paths } from '../app/routes'
 import { Button } from '../components/Button'
 import { Input } from '../components/Field'
@@ -16,7 +16,8 @@ import { useBooks } from '../hooks/useBooks'
 import { useSagas } from '../hooks/useSagas'
 
 // SagasPage
-// Inputs: the search and how far the page was scrolled, read from the router's state.
+// Inputs: the search and how far the page was scrolled, read from
+// the router's state; or the saga to show, when coming from a book's page.
 // Output: the Sagas page (#/sagas): the sagas guessed from the titles, to
 // confirm or refuse; a search field and « Nouvelle saga »; then the sagas found, from A to Z, each with its volumes read,
 // in progress, planned and missing. A click on a book opens its page; on a
@@ -29,6 +30,7 @@ export function SagasPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [place] = useState(() => parseSagasPlace(location.state))
+  const [target] = useState(() => parseSagaTarget(location.state))
   const [search, setSearch] = useState(place?.search ?? '')
   const [failed, setFailed] = useState(false)
   const [dialog, setDialog] = useState<{ saga: Saga; volume: number } | 'new'>()
@@ -39,7 +41,7 @@ export function SagasPage() {
   const found = useMemo(() => searchSagas(rows, search), [rows, search])
   const proposals = useMemo(() => sagaProposals(books ?? []), [books])
 
-  // Scrolls to where the page was, once, as soon as the sagas are there. The
+  // Scrolls to where the page was, or to the saga asked for, once, as soon as the sagas are there. The
   // window (<main>), shared by every page, scrolls, not the page itself.
   useLayoutEffect(() => {
     const scroller = pageRef.current?.closest('main')
@@ -47,8 +49,12 @@ export function SagasPage() {
       return
     }
     restored.current = true
-    scroller.scrollTop = place?.scroll ?? 0
-  }, [loaded, place])
+    if (target === undefined) {
+      scroller.scrollTop = place?.scroll ?? 0
+    } else {
+      document.getElementById(sagaAnchor(target))?.scrollIntoView()
+    }
+  }, [loaded, place, target])
 
   // openBook
   // In: the book clicked. Out: nothing.

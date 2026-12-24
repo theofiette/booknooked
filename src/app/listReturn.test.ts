@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { listReturn, parseListPlace, parseSagasPlace, type AddedBookPageState, type BookPageState, type SagaBookPageState } from './listReturn'
+import { listReturn, parseListPlace, parseSagasPlace, parseSagaTarget, type AddedBookPageState, type BookPageState, type SagaBookPageState } from './listReturn'
 
 const place = { scroll: 700, tagsOpen: true }
 
@@ -22,6 +22,14 @@ describe('parseSagasPlace', () => {
     expect(parseSagasPlace({ scroll: 300 })).toBeUndefined()
     expect(parseSagasPlace(null)).toBeUndefined()
     expect(parseSagasPlace({ search: '', scroll: '300' })).toBeUndefined()
+  })
+})
+
+describe('parseSagaTarget', () => {
+  it('reads the saga to show and ignores anything else', () => {
+    expect(parseSagaTarget({ sagaId: 's' })).toBe('s')
+    expect(parseSagaTarget({ search: '', scroll: 0 })).toBeUndefined()
+    expect(parseSagaTarget(null)).toBeUndefined()
   })
 })
 

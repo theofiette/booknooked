@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import styled, { css } from 'styled-components'
-import { stableIndex, stablePick } from '../domain/variety'
+import { sagaAnchor } from '../app/listReturn'
+import { stablePick } from '../domain/variety'
 import { formatVolume, readCount, type SagaRow } from '../domain/sagas'
 import { STATUS_LABELS } from '../domain/status'
 import type { NameProblem } from '../domain/tagColors'
@@ -11,6 +12,7 @@ import { BookCover, CoverFrame } from './BookCover'
 import { TextButton } from './Button'
 import { ConfirmDialog } from './ConfirmDialog'
 import { SagaForm } from './SagaForm'
+import { TornPaper } from './TornPaper'
 
 // SagaSection
 // Inputs: row, a saga and its volumes in order; check, which tells whether a
@@ -53,8 +55,8 @@ export function SagaSection({
   }
 
   return (
-    <Section aria-label={saga.name} $tilt={stablePick(saga.id, bookmark.tilts)}>
-      <Paper aria-hidden="true" $tear={stableIndex(saga.id, bookmark.tears.length)} />
+    <Section id={sagaAnchor(saga.id)} aria-label={saga.name} $tilt={stablePick(saga.id, bookmark.tilts)}>
+      <TornPaper name={saga.id} />
       <Head $centered={!editing}>
         {editing ? (
           <SagaForm
@@ -120,6 +122,7 @@ export function SagaSection({
 
 const Section = styled.section<{ $tilt: string }>`
   position: relative;
+  scroll-margin-top: ${({ theme }) => theme.spacing.md}; /* reached from a book's page */
   isolation: isolate; /* the paper stays behind the content, above the page */
   display: grid;
   grid-template-columns: ${({ theme }) => theme.layout.sagaNameWidth} minmax(0, 1fr);
@@ -130,32 +133,6 @@ const Section = styled.section<{ $tilt: string }>`
   /* The name goes above the covers. */
   @media ${({ theme }) => theme.narrow.window} {
     grid-template-columns: minmax(0, 1fr);
-  }
-`
-
-// Apart from the content, so that the shadow follows the tears only.
-const Paper = styled.span<{ $tear: number }>`
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  filter: ${bookmark.shadow};
-
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-  }
-
-  &::before {
-    inset: ${bookmark.coreSpread};
-    background: ${bookmark.core};
-    clip-path: ${({ $tear }) => bookmark.tears[$tear]?.core};
-  }
-
-  &::after {
-    inset: ${bookmark.inset};
-    background: ${bookmark.paper};
-    clip-path: ${({ $tear }) => bookmark.tears[$tear]?.paper};
   }
 `
 
