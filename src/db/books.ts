@@ -27,7 +27,7 @@ export class DuplicateBookError extends Error {
 
 /**
  * Adds a new book.
- * In: the book's fields (status defaults to 'voulu').
+ * In: the book's fields (status defaults to 'a_lire').
  * Out: the saved book, with its new id and dates. A book added as 'a_lire'
  * goes to the end of the timeline, one added as 'voulu' to the top of the
  * wanted list, one added as 'en_cours' starts today; one added as 'lu'

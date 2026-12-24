@@ -1,11 +1,11 @@
-import styled, { css, useTheme } from 'styled-components'
+import styled, { css } from 'styled-components'
 import { serifTitle } from '../theme/mixins'
 import { titleWord } from '../theme/whimsical/look'
 import { IlluminatedInitial } from './IlluminatedInitial'
 
 // PageTitle
 // Inputs: children, the title text; initials, the words that get an
-// illuminated initial in the whimsical look: the first one unless
+// illuminated initial: the first one unless
 // 'every-word'; className, given by styled().
 // Output: the main heading (h1) of a page.
 // Effects: none.
@@ -18,10 +18,6 @@ export function PageTitle({
   initials?: 'first-word' | 'every-word'
   className?: string
 }) {
-  const { whimsical } = useTheme()
-  if (!whimsical) {
-    return <Heading className={className}>{children}</Heading>
-  }
   // Screen readers get the plain text, not a word without its first letter.
   return (
     <Heading className={className} aria-label={children}>

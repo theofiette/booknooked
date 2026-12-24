@@ -42,7 +42,7 @@ const cream = {
   window: '#faf6ee',
   paper: '#f3ecda',
   grid: '#f7f3e8',
-  page: '#f6f1e4',
+  page: '#f5ecd6',
   ruled: '#fbf8ef',
   rings: '#e7dcc4',
   kraft: '#c9a974',
@@ -97,13 +97,12 @@ function ticketMask(radius: number): string {
   return `${half('left', '0')}, ${half('right', '100%')}`
 }
 
+const oldPrint = "'IM Fell English', Georgia, serif"
+
 /** Height of a shelf of the home page and of its board, in pixels. */
 const shelf = { height: 212, board: 12 } as const
 
 export const theme = {
-  /** True for the whimsical look (see whimsical/theme.ts): components then
-   * add its engravings, initials and stickers. */
-  whimsical: false,
   surface: {
     app: tartan.forest, // plain color behind the wool (see theme/ambience.ts), also of the installed app
     windowSolid: cream.window, // pages, dialogs, dragged rows
@@ -111,8 +110,6 @@ export const theme = {
     control: 'rgba(255, 255, 255, 0.6)', // text fields and menus
     hover: fade(ink.main, 0.06),
     selection: washed.mustard, // selected text
-    segmented: fade(ink.main, 0.06), // track of the status selector
-    segment: '#ffffff', // its active option
     bandCard: '#fbf9f4', // a book of the horizontal timeline: as light as the timeline, but opaque
     dropZone: fade(washed.sage, 0.3), // timeline list while a book is over it
     backdrop: fade(tartan.forest, 0.55), // behind a dialog
@@ -179,7 +176,7 @@ export const theme = {
   shelfBoards: `repeating-linear-gradient(180deg, ${fade(ink.main, 0.32)} 0, ${fade(ink.main, 0.16)} 12px, ${fade(ink.main, 0.16)} ${shelf.height - shelf.board}px, ${cream.rings} ${shelf.height - shelf.board}px, ${cream.rings} ${shelf.height}px)`,
   // Papers of the notebook.
   paper: {
-    page: `radial-gradient(rgba(90, 120, 140, 0.22) 1px, transparent 1.2px) 0 0 / 18px 18px, ${cream.page}`,
+    page: `radial-gradient(${penLine} 1px, transparent 1.2px) 0 0 / 18px 18px, ${cream.page}`,
     // Binding: a faint shade around each hole (see edges.holes, same tiles).
     rings: `radial-gradient(circle, ${fade(ink.main, 0.3)} 4px, transparent 6px) 0 0 / 100% 28px round, ${cream.rings}`,
     // What is printed on each paper, over its color (CSS `background-image`).
@@ -209,20 +206,20 @@ export const theme = {
       pin: ink.marginRed,
       clip: ink.main,
     }),
-    tapes: ['rgba(232, 222, 190, 0.8)'], // one after the other
+    tapes: ['#d9c48f', '#b9c6ad'], // one after the other
     // Papers of the user's own sections, one after the other.
     tints: [pastel.pink, pastel.mint, pastel.blue, pastel.yellow],
   },
   // Edges of the papers: clip-path or mask.
   edges: {
     tornBottom: tornBottom(),
-    tape: 'none', // ends of a piece of tape
+    // Uneven ends of a torn piece of tape.
+    tape: 'polygon(0 0, 4% 3%, 100% 0, 98% 12%, 100% 25%, 97.5% 40%, 100% 55%, 98% 70%, 100% 86%, 98.5% 100%, 2% 100%, 0 88%, 2% 72%, 0 58%, 2.5% 42%, 0 28%, 2% 14%)',
     // Holes punched in the binding: the window shows through. 'round' fits a
     // whole number of holes in the height, so that none is cut.
     holes: 'radial-gradient(circle, transparent 4px, #000 4.5px) 0 0 / 100% 28px round',
     corner: 'polygon(100% 0, 100% 100%, 0 100%)', // resize corner
     ticket: ticketMask(9),
-    tagTicket: ticketMask(5),
     tagTorn:
       'polygon(0 8%, 6% 0, 13% 7%, 21% 1%, 30% 8%, 39% 0, 48% 6%, 57% 1%, 66% 8%, 75% 0, 84% 7%, 92% 1%, 100% 7%, 100% 92%, 94% 100%, 86% 94%, 77% 100%, 68% 93%, 59% 99%, 50% 94%, 41% 100%, 32% 93%, 23% 99%, 14% 94%, 6% 100%, 0 93%)',
     tagLabel: 'polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%)',
@@ -232,7 +229,6 @@ export const theme = {
   shadows: {
     window: '0 24px 60px rgba(0, 0, 0, 0.38)',
     tab: '3px 4px 10px rgba(0, 0, 0, 0.25)',
-    segment: '0 1px 3px rgba(0, 0, 0, 0.15)',
     spine: '1px 0 2px rgba(0, 0, 0, 0.3)',
     notebook: '0 2px 0 rgba(0, 0, 0, 0.06), 0 10px 24px rgba(0, 0, 0, 0.14)',
     cover: '1px 2px 0 rgba(0, 0, 0, 0.15), 4px 8px 16px rgba(0, 0, 0, 0.22)',
@@ -244,24 +240,24 @@ export const theme = {
     tape: '0 1px 2px rgba(0, 0, 0, 0.1)',
   },
   fonts: {
-    title: "'DM Serif Display', Georgia, serif",
+    title: oldPrint,
     body: "'Courier Prime', 'Courier New', monospace",
-    tab: "'Courier Prime', 'Courier New', monospace", // folder tabs
+    tab: oldPrint, // folder tabs
   },
   fontSizes: {
     label: '12px', // capitals above a field
     small: '13px',
     body: '15px',
     cover: '18px', // title on a fake cover
-    sectionTitle: '22px',
-    bookTitle: '28px',
-    title: '46px',
-    brand: '28px',
+    sectionTitle: '25px',
+    bookTitle: '30px',
+    title: '60px',
+    brand: '30px',
     star: '28px', // rating stars
     icon: '18px',
     addTab: '38px', // « + » of the navigation
-    tab: '15px', // folder tabs
-    month: '18px', // on the horizontal timeline
+    tab: '19px', // folder tabs
+    month: '21px', // on the horizontal timeline
   },
   fontWeights: {
     regular: 400,
@@ -288,7 +284,6 @@ export const theme = {
   radii: {
     sm: '6px',
     control: '9px',
-    segmented: '12px',
     window: '18px',
     notebook: '10px',
     tab: '0 14px 14px 0',
@@ -341,7 +336,7 @@ export const theme = {
     appMinWidth: '720px',
     windowMargin: '44px', // wool around the window
     windowPadding: '40px 48px',
-    framedPadding: '40px 48px', // the same inside the whimsical border
+    framedPadding: '20px 28px 28px', // the same inside the engraved border
     navWidth: '232px',
     navTop: '14px', // wool above the name of the app
     navBottom: '28px', // window below the last tab: more than its rounded corner
@@ -431,7 +426,7 @@ export const theme = {
     frontLevel: 100000, // above every piece of the page
     newPieceWidth: 0.45, // new paper or picture, share of the page
     photoPadding: '10px 10px 6px',
-    pagePadding: '26px 26px 40px',
+    pagePadding: '54px 54px 48px', // inside the border of the notebook
     pageFreeSpace: '120px', // always empty below the pieces, to click on
     floatingPanelMaxWidth: '640px',
     floatingPanelEdge: 16, // gap kept with the edges of the window, in pixels
@@ -442,14 +437,14 @@ export const theme = {
     paperPanelWidth: 374, // every color on one row, in pixels
     paperPanelPadding: '12px',
     kraftPadding: '20px 28px',
-    tapeWidth: '74px',
-    tapeHeight: '20px',
-    tapeTop: '-10px',
+    tapeWidth: '92px',
+    tapeHeight: '26px',
+    tapeTop: '-14px',
     tapeLefts: ['40%', '12px', '68%'],
     clipLefts: ['46%', '1px', '75%'], // in the margin of the paper, beside its title
     stampBorderWidth: '3px',
-    stampRight: '20px',
-    stampTop: '14px',
+    stampRight: '52px',
+    stampTop: '52px',
     stampPadding: '4px 14px',
     tagPadding: '6px 14px',
     tagLabelPadding: '6px 14px 6px 22px',
@@ -469,5 +464,5 @@ type Widen<T> = T extends string
         ? readonly string[]
         : { readonly [K in keyof T]: Widen<T[K]> }
 
-/** What every look of the app must define. */
+/** The shape of the theme, for the components. */
 export type AppTheme = Widen<typeof theme>

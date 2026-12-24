@@ -30,8 +30,8 @@ describe('addBook / getBook', () => {
   it('saves a book with an id and defaults, readable back', async () => {
     const added = await addBook({ title: 'Fourth Wing', authors: ['Rebecca Yarros'], language: 'en' })
     expect(added.id).toMatch(/^[0-9a-f-]{36}$/)
-    expect(added.status).toBe('voulu')
-    expect(added.queuePosition).toBeUndefined()
+    expect(added.status).toBe('a_lire')
+    expect(added.queuePosition).toBe(0)
     expect(await getBook(added.id)).toEqual(added)
   })
 
@@ -227,9 +227,9 @@ describe('setBookTag', () => {
 
 describe('wanted list positions', () => {
   it('puts each new wanted book at the top', async () => {
-    await addBook({ title: 'A', authors: [] })
-    await addBook({ title: 'B', authors: [] })
-    const c = await addBook({ title: 'C', authors: [] })
+    await addBook({ title: 'A', authors: [], status: 'voulu' })
+    await addBook({ title: 'B', authors: [], status: 'voulu' })
+    const c = await addBook({ title: 'C', authors: [], status: 'voulu' })
     expect(c.wantedPosition).toBe(0)
     expect(await wanted()).toEqual([
       ['C', 0],
@@ -239,12 +239,12 @@ describe('wanted list positions', () => {
   })
 
   it('renumbers the other books in one write, and changes only their position', async () => {
-    const a = await addBook({ title: 'A', authors: ['X'], description: 'Un résumé' })
-    const b = await addBook({ title: 'B', authors: [] })
+    const a = await addBook({ title: 'A', authors: ['X'], description: 'Un résumé', status: 'voulu' })
+    const b = await addBook({ title: 'B', authors: [], status: 'voulu' })
     const before = await getBook(a.id)
     const bulkPut = vi.spyOn(db.books, 'bulkPut')
     const update = vi.spyOn(db.books, 'update')
-    await addBook({ title: 'C', authors: [] })
+    await addBook({ title: 'C', authors: [], status: 'voulu' })
     expect(bulkPut).toHaveBeenCalledTimes(1)
     expect(update).not.toHaveBeenCalled()
     vi.restoreAllMocks()
@@ -253,8 +253,8 @@ describe('wanted list positions', () => {
   })
 
   it('puts a book set back to voulu at the top, and renumbers when it leaves', async () => {
-    const a = await addBook({ title: 'A', authors: [] })
-    await addBook({ title: 'B', authors: [] })
+    const a = await addBook({ title: 'A', authors: [], status: 'voulu' })
+    await addBook({ title: 'B', authors: [], status: 'voulu' })
     const q = await addBook({ title: 'Q', authors: [], status: 'a_lire' })
     await updateBook(a.id, { status: 'lu' })
     expect(await wanted()).toEqual([['B', 0]])
@@ -268,9 +268,9 @@ describe('wanted list positions', () => {
   })
 
   it('renumbers the wanted list when a wanted book is deleted', async () => {
-    await addBook({ title: 'A', authors: [] })
-    const b = await addBook({ title: 'B', authors: [] })
-    await addBook({ title: 'C', authors: [] })
+    await addBook({ title: 'A', authors: [], status: 'voulu' })
+    const b = await addBook({ title: 'B', authors: [], status: 'voulu' })
+    await addBook({ title: 'C', authors: [], status: 'voulu' })
     await deleteBook(b.id)
     expect(await wanted()).toEqual([
       ['C', 0],
@@ -279,8 +279,8 @@ describe('wanted list positions', () => {
   })
 
   it('keeps the position when other fields change', async () => {
-    const a = await addBook({ title: 'A', authors: [] })
-    await addBook({ title: 'B', authors: [] })
+    const a = await addBook({ title: 'A', authors: [], status: 'voulu' })
+    await addBook({ title: 'B', authors: [], status: 'voulu' })
     await updateBook(a.id, { title: 'A2' })
     expect(await wanted()).toEqual([
       ['B', 0],
@@ -304,9 +304,9 @@ describe('placeInTimeline', () => {
   })
 
   it('moves a book inside the wanted list', async () => {
-    const a = await addBook({ title: 'A', authors: [] })
-    await addBook({ title: 'B', authors: [] })
-    await addBook({ title: 'C', authors: [] })
+    const a = await addBook({ title: 'A', authors: [], status: 'voulu' })
+    await addBook({ title: 'B', authors: [], status: 'voulu' })
+    await addBook({ title: 'C', authors: [], status: 'voulu' })
     await placeInTimeline(a.id, 'wanted', 0)
     expect(await wanted()).toEqual([
       ['A', 0],
@@ -318,8 +318,8 @@ describe('placeInTimeline', () => {
   it('brings a wanted book into the timeline at the index, as a_lire', async () => {
     await addBook({ title: 'A', authors: [], status: 'a_lire' })
     await addBook({ title: 'B', authors: [], status: 'a_lire' })
-    await addBook({ title: 'V', authors: [] })
-    const w = await addBook({ title: 'W', authors: [] })
+    await addBook({ title: 'V', authors: [], status: 'voulu' })
+    const w = await addBook({ title: 'W', authors: [], status: 'voulu' })
     const placed = await placeInTimeline(w.id, 'queue', 1)
     expect(placed.status).toBe('a_lire')
     expect(placed.wantedPosition).toBeUndefined()
@@ -335,8 +335,8 @@ describe('placeInTimeline', () => {
   it('sends a timeline book back to the wanted list at the index, as voulu', async () => {
     await addBook({ title: 'A', authors: [], status: 'a_lire' })
     const b = await addBook({ title: 'B', authors: [], status: 'a_lire' })
-    await addBook({ title: 'V', authors: [] })
-    await addBook({ title: 'W', authors: [] })
+    await addBook({ title: 'V', authors: [], status: 'voulu' })
+    await addBook({ title: 'W', authors: [], status: 'voulu' })
     const placed = await placeInTimeline(b.id, 'wanted', 1)
     expect(placed.status).toBe('voulu')
     expect(placed.queuePosition).toBeUndefined()
@@ -350,7 +350,7 @@ describe('placeInTimeline', () => {
 
   it('puts a book at the end when the index is too large', async () => {
     await addBook({ title: 'A', authors: [], status: 'a_lire' })
-    const w = await addBook({ title: 'W', authors: [] })
+    const w = await addBook({ title: 'W', authors: [], status: 'voulu' })
     await placeInTimeline(w.id, 'queue', 99)
     expect(await queue()).toEqual([
       ['A', 0],
@@ -419,7 +419,7 @@ describe('reading dates', () => {
   })
 
   it('plans a wanted book, moves its plan and sends it back to the wanted list', async () => {
-    const { id } = await addBook({ title: 'A', authors: [] })
+    const { id } = await addBook({ title: 'A', authors: [], status: 'voulu' })
     await placeOnBand(id, 0, [], '2027-01-05')
     await updateBook(id, { endDate: '2027-01-08' })
     expect(await placeOnBand(id, 0, [], '2027-02-01')).toMatchObject({ startDate: '2027-02-01', endDate: '2027-02-04' })

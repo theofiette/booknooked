@@ -2,7 +2,7 @@ import type { BookStatus } from './types'
 
 /** French label of each status, as shown in the interface. */
 export const STATUS_LABELS: Readonly<Record<BookStatus, string>> = {
-  voulu: 'Voulu',
+  voulu: 'À acheter',
   a_lire: 'TBR', // « to be read », the user's own word
   en_cours: 'En cours',
   lu: 'Lu',

@@ -100,9 +100,9 @@ interface DragPointer {
 // Output: the reading timeline page (#/chronologie), with its « + Ajouter
 // un livre » button: the horizontal timeline of dated books, and under it,
 // side by side, « TBR », the books to read without a date, in order, and
-// « Voulus », the wanted books in the order chosen by the user. A book is dragged by its
+// « À acheter », the wanted books in the order chosen by the user. A book is dragged by its
 // grip: inside a list to change its order, onto the timeline to plan its
-// start and choose its row, from « Voulus » into « TBR » and back. A planned book is
+// start and choose its row, from « À acheter » into « TBR » and back. A planned book is
 // dragged along the timeline to change its dates, by the end of its bar to
 // choose its last day, or down into a list to erase them. « Commencer »
 // sets a book to « en_cours », starting today; « Terminer », to « lu ».
@@ -361,7 +361,7 @@ export function TimelinePage() {
       return 'la liste TBR'
     }
     if (id === 'wanted') {
-      return 'la liste Voulus'
+      return 'la liste À acheter'
     }
     return titleOf(id)
   }
@@ -419,8 +419,8 @@ export function TimelinePage() {
             </TimelineList>
           </Section>
           <Section>
-            <SectionTitle>Voulus</SectionTitle>
-            <TimelineList zone="wanted" ids={columns.wanted} empty="Aucun livre voulu pour l’instant.">
+            <SectionTitle>À acheter</SectionTitle>
+            <TimelineList zone="wanted" ids={columns.wanted} empty="Aucun livre à acheter pour l’instant.">
               {rowsOf(columns.wanted).map((book) => (
                 <SortableTimelineRow key={book.id} book={book} onOpen={(b) => openBook(b)} />
               ))}

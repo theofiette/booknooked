@@ -15,7 +15,7 @@ import { overlay } from '../theme/room/look'
 // from a book finds it again; absent = the current year.
 // Output: the home page (#/), the first one shown: a 3D reading room that
 // fills the window, its shelves holding the books finished during one
-// year. The arrows go through the years with books; an arrow only shows
+// year. The arrows go through the years since 2026; an arrow only shows
 // when there is a year on its side. A click on a book opens its page.
 // Effects: database (live reads); navigation (address updates, book page).
 export function HomePage() {
@@ -27,7 +27,7 @@ export function HomePage() {
   const [near, setNear] = useState(false)
   const shelves = useMemo(() => yearShelves(books ?? [], currentYear), [books, currentYear])
 
-  // The chosen year can disappear when its last book changes date.
+  // The address may hold a year without a bookcase.
   const found = shelves.findIndex((s) => s.year === chosenYear)
   const index = found >= 0 ? found : shelves.findIndex((s) => s.year === currentYear)
   const shelf = shelves[index]

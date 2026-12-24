@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
-import styled, { useTheme } from 'styled-components'
+import styled from 'styled-components'
 import { parseListPlace, type BookPageState, type ListPlace } from '../app/listReturn'
 import { bookPath, paths } from '../app/routes'
 import { BookFiltersPanel } from '../components/BookFiltersPanel'
@@ -27,12 +27,11 @@ import type { Book } from '../domain/types'
 // Output: the book list page: title, status
 // tabs with their counts, search, sort and tag filter, then the grid of
 // matching books, with their stars when sorted by rating. A click on a
-// book opens its page. In the whimsical look, a saved quote picked at
+// book opens its page. A saved quote picked at
 // random is beside the title.
 // Effects: database (live reads of books and tags); navigation (address
 // updates, book page); scrolls the page when coming back.
 export function BookListPage() {
-  const { whimsical } = useTheme()
   const books = useBooks()
   const tags = useTags()
   const categories = useTagCategories()
@@ -118,7 +117,7 @@ export function BookListPage() {
     <Page ref={pageRef}>
       <Top>
         {header}
-        {whimsical && <RandomQuote books={books} />}
+        <RandomQuote books={books} />
       </Top>
       <StatusTabs
         current={state.tab}

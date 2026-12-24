@@ -15,7 +15,7 @@ export const BOOK_LIST_TABS: readonly { tab: BookListTab; label: string }[] = [
   { tab: 'en_cours', label: 'En cours' },
   { tab: 'lu', label: 'Lus' },
   { tab: 'dnf', label: 'DNF' },
-  { tab: 'voulu', label: 'Voulus' },
+  { tab: 'voulu', label: 'À acheter' },
   { tab: 'a_lire', label: 'TBR' },
 ]
 

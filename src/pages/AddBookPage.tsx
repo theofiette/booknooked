@@ -54,7 +54,7 @@ type SearchState =
 // (title and/or author) with its results, 20 more each time the user
 // scrolls to the bottom (100 at most), and a "Saisie manuelle" link.
 // A click on a result saves that book at once, with the status chosen in
-// « Ajouter en » (« voulu » at first), and marks it « Ajouté », a link to
+// « Ajouter en » (« a_lire » at first), and marks it « Ajouté », a link to
 // its page, with « Annuler » beside it, so several books can be added in
 // a row; manual entry shows the book form, with the typed title and
 // author. A book already in the library cannot

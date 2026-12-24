@@ -1,5 +1,5 @@
 import { Outlet, useLocation } from 'react-router'
-import styled, { css, useTheme } from 'styled-components'
+import styled, { css } from 'styled-components'
 import { Backdrop } from '../components/Backdrop'
 import { EMBER_FREE, Embers } from '../components/Embers'
 import { EngravedFrame } from '../components/EngravedFrame'
@@ -14,15 +14,13 @@ import { paths } from './routes'
 // Inputs: none; the current page comes from the router through <Outlet />.
 // Output: the light window that holds the current page, laid on the
 // wool, the folder tabs of the navigation sticking out on its right, and
-// the embers around it. The home page gets all of it like the others. In
-// the whimsical look, an engraved border runs inside the window, except
-// around a book's page (its notebook has the border), with a few stickers.
+// the embers around it. The home page gets all of it like the others. An
+// engraved border runs inside the window, except around a book's page (its notebook has the border), with a few stickers.
 // Effects: none.
 export function AppLayout() {
   const { pathname } = useLocation()
-  const { whimsical } = useTheme()
   // A book's page is the only one under another: #/livres/:id.
-  const framed = whimsical && !pathname.startsWith(`${paths.books}/`)
+  const framed = !pathname.startsWith(`${paths.books}/`)
   return (
     <Shell>
       <Backdrop />

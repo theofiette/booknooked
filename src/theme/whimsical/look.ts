@@ -1,6 +1,6 @@
-// What only exists in the whimsical look: engraved border, illuminated
+// The handmade part of the look: engraved border, illuminated
 // initials, stickers, gingham tape and the scrap with a quote. The colors
-// and fonts shared with the usual look are in theme.ts, beside this file.
+// and fonts are in theme/theme.ts.
 
 import type { AppPath } from '../../app/routes'
 import corner from './ornaments/coin.svg'

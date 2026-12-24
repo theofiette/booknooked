@@ -11,7 +11,7 @@ export interface NewBookInput {
   language?: string
   publishedDate?: string
   description?: string
-  status?: BookStatus // defaults to 'voulu'
+  status?: BookStatus // defaults to 'a_lire'
   rating?: number
   tagIds?: string[]
 }
@@ -22,7 +22,7 @@ export type BookChanges = Partial<
 >
 
 /** Status proposed by default when a book is added (validated decision). */
-export const DEFAULT_STATUS: BookStatus = 'voulu'
+export const DEFAULT_STATUS: BookStatus = 'a_lire'
 
 /**
  * Builds an empty reading sheet.
@@ -36,7 +36,7 @@ export function emptyReadingSheet(): ReadingSheet {
 /**
  * Builds a complete Book from the user's input.
  * In: the input, the new id and the current ISO time.
- * Out: a Book with defaults (status 'voulu', no tags, empty sheet)
+ * Out: a Book with defaults (status 'a_lire', no tags, empty sheet)
  * and no queuePosition nor wantedPosition (the database sets them).
  * Effects: none.
  */
