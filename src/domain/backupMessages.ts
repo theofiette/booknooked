@@ -47,6 +47,23 @@ export function lastExportText(date: Date | null): string {
   return `Dernier export : ${day}`
 }
 
+/** Days without an export after which the app reminds of it. */
+const REMINDER_DAYS = 30
+
+/**
+ * Tells if it is time to remind of the export.
+ * In: the date of the last export, or null; when each book was added (ISO
+ * 8601); now. Out: true once 30 days have passed since the last export, or,
+ * without any, since the first book. Never without books. Effects: none.
+ */
+export function isExportDue(lastExport: Date | null, addedAt: readonly string[], now: Date): boolean {
+  if (addedAt.length === 0) {
+    return false
+  }
+  const since = lastExport?.getTime() ?? Math.min(...addedAt.map((at) => Date.parse(at)))
+  return now.getTime() - since >= REMINDER_DAYS * 86_400_000
+}
+
 /**
  * Writes the line about the copy made before the v2.
  * In: its date. Out: the sentence. Effects: none.

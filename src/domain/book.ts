@@ -12,6 +12,7 @@ export interface NewBookInput {
   publishedDate?: string
   description?: string
   status?: BookStatus // defaults to 'a_lire'
+  endDate?: string // 'YYYY-MM-DD', only kept for a book already read
   rating?: number
   tagIds?: string[]
 }
@@ -55,6 +56,7 @@ export function createBook(input: NewBookInput, id: string, now: string): Book {
     publishedDate: input.publishedDate,
     description: input.description,
     status: input.status ?? DEFAULT_STATUS,
+    endDate: input.status === 'lu' ? input.endDate : undefined,
     rating: input.rating,
     tagIds: [...new Set(input.tagIds ?? [])],
     sheet: emptyReadingSheet(),

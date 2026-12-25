@@ -39,6 +39,14 @@ describe('addBook / getBook', () => {
     expect(await getBook(added.id)).toEqual(added)
   })
 
+  it('keeps the last day of a book already read, and only of such a book', async () => {
+    const read = await addBook({ title: 'A', authors: [], status: 'lu', endDate: '2026-03-15' })
+    expect(await getBook(read.id)).toMatchObject({ status: 'lu', endDate: '2026-03-15' })
+    expect(await addBook({ title: 'B', authors: [], endDate: '2026-03-15' })).not.toHaveProperty('endDate')
+    await expect(addBook({ title: 'C', authors: [], status: 'lu', endDate: '2026-02-30' })).rejects.toThrow()
+    expect(await listBooks()).toHaveLength(2)
+  })
+
   it('returns undefined for an unknown id', async () => {
     expect(await getBook('nope')).toBeUndefined()
   })

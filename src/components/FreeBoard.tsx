@@ -3,7 +3,7 @@ import styled, { css, useTheme } from 'styled-components'
 import { keepOnPage, resizePlace, topLevel, type PageSpot } from '../domain/sheetLayout'
 import type { PiecePlace } from '../domain/types'
 import { pickAt, stableIndex } from '../domain/variety'
-import { Button } from './Button'
+import { OutlineButton } from './Button'
 import type { WindowPoint } from './FloatingPanel'
 
 /** Something placed freely: a piece on the page, or a text on a paper. */
@@ -333,7 +333,7 @@ export function FreeBoard({
   }
 
   // addBelow
-  // In: the button pressed with the keyboard. Out: nothing. Effects: calls
+  // In: the button pressed. Out: nothing. Effects: calls
   // onEmptyClick with the place below every piece.
   function addBelow(button: HTMLElement) {
     const bottoms = laidOut.map(({ key }) => {
@@ -451,9 +451,9 @@ export function FreeBoard({
   }
   return (
     <Page data-page onClick={clickEmpty}>
-      <KeyboardButton type="button" onClick={(e) => addBelow(e.currentTarget)}>
+      <AddButton type="button" onClick={(e) => addBelow(e.currentTarget)}>
         Ajouter sur la page
-      </KeyboardButton>
+      </AddButton>
       {surface}
     </Page>
   )
@@ -530,15 +530,14 @@ const Page = styled.div`
   cursor: pointer;
 `
 
-const KeyboardButton = styled(Button)`
-  position: absolute;
-  z-index: 1;
-  top: ${({ theme }) => theme.spacing.sm};
-  left: ${({ theme }) => theme.spacing.sm};
+// Always there: nothing else tells that the page can be clicked.
+const AddButton = styled(OutlineButton)`
+  align-self: flex-start;
+  margin-bottom: ${({ theme }) => theme.spacing.sm};
 
-  &:not(:focus-visible) {
-    opacity: 0;
-    pointer-events: none;
+  /* No room beside the stamp: it goes below it. */
+  @media ${({ theme }) => theme.narrow.window} {
+    margin-top: ${({ theme }) => theme.narrow.stampSpace};
   }
 `
 
@@ -552,9 +551,9 @@ const WaitingRow = styled.div<{ $over: boolean }>`
   border-radius: ${({ theme }) => theme.radii.control};
   background: ${({ theme, $over }) => ($over ? theme.surface.dropZone : 'none')};
 
-  /* No room beside the stamp: the tags go below it. */
+  /* The button above is already below the stamp. */
   @media ${({ theme }) => theme.narrow.window} {
-    margin: ${({ theme }) => `${theme.narrow.stampSpace} 0 ${theme.spacing.lg}`};
+    margin: ${({ theme }) => `0 0 ${theme.spacing.lg}`};
   }
 `
 

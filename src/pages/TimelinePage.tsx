@@ -15,6 +15,7 @@ import styled from 'styled-components'
 import { parseScrollPlace, type ScrollPlace, type TimelineBookPageState } from '../app/listReturn'
 import { bookPath, paths, VIEW_PARAM } from '../app/routes'
 import { BookCover } from '../components/BookCover'
+import { TextButton } from '../components/Button'
 import { BAND_ID, ReadingBand, type ReadingBandHandle } from '../components/ReadingBand'
 import { ReadingPlan } from '../components/ReadingPlan'
 import { ReadingStatistics } from '../components/ReadingStatistics'
@@ -56,7 +57,7 @@ const STATISTICS = 'statistiques'
 // beside its title: « Statistiques » (see ReadingStatistics) and « Frise »: the horizontal timeline
 // of the books read, abandoned or being read. A book is dragged to another
 // row; planned books show through on it; the end of the bar of a book being read is dragged to plan its last day. « Terminer » sets
-// it to « lu ». A click on a book opens its page, where dates can be typed.
+// it to « lu », and « Annuler » puts it back as it was. A click on a book opens its page, where dates can be typed.
 // Under it, the reading plan (see ReadingPlan).
 // Effects: database (live reads; saves each drop and « Terminer »);
 // navigation (address updates, book page); scrolls the page when coming back.
@@ -69,6 +70,7 @@ export function TimelinePage() {
   const [overBand, setOverBand] = useState(false)
   const [row, setRow] = useState(0) // row under the pointer during a drag, 0 = top
   const [saveFailed, setSaveFailed] = useState(false)
+  const [finished, setFinished] = useState<Book | null>(null) // as it was before « Terminer »
   const [today] = useState(() => dayOf(new Date()))
   const [place] = useState(() => parseScrollPlace(location.state))
   const band = useRef<ReadingBandHandle>(null)
@@ -206,6 +208,25 @@ export function TimelinePage() {
     }
   }
 
+  // changeStatus
+  // In: a book of the timeline and its new status. Out: nothing. Effects:
+  // database; then offers to undo it.
+  async function changeStatus(book: Book, status: BookStatus) {
+    setFinished(null)
+    if (await save(() => updateBook(book.id, { status }))) {
+      setFinished(book)
+    }
+  }
+
+  // undoFinish
+  // In: the book as it was before « Terminer ». Out: nothing. Effects:
+  // database: gives it back its status and its two dates.
+  async function undoFinish({ id, status, startDate, endDate }: Book) {
+    if (await save(() => updateBook(id, { status, startDate, endDate }))) {
+      setFinished(null)
+    }
+  }
+
   // titleOf
   // In: a dnd-kit id. Out: the title of that book. Effects: none.
   const titleOf = (id: UniqueIdentifier) => books.find((b) => b.id === id)?.title ?? String(id)
@@ -240,7 +261,7 @@ export function TimelinePage() {
           drop={drop}
           onOpen={openBook}
           onPlanEnd={(book, endDate) => save(() => updateBook(book.id, { endDate }))}
-          onStatus={(book, status: BookStatus) => void save(() => updateBook(book.id, { status }))}
+          onStatus={(book, status: BookStatus) => void changeStatus(book, status)}
         />
         {/* Dropped on the timeline, the book is already in place: no flight back. */}
         <DragOverlay dropAnimation={overBand ? null : undefined}>
@@ -251,6 +272,16 @@ export function TimelinePage() {
           )}
         </DragOverlay>
       </DndContext>
+      <div role="status">
+        {finished && (
+          <Muted>
+            {finished.title} est terminé.{' '}
+            <TextButton type="button" onClick={() => void undoFinish(finished)}>
+              Annuler
+            </TextButton>
+          </Muted>
+        )}
+      </div>
       <ReadingPlan books={books} />
     </Page>
   )

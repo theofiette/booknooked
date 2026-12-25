@@ -9,6 +9,7 @@ import { TextButton } from './Button'
 // BookcaseButton
 // Inputs: book, a book; books, all the books; onSave, which follows a change
 // of the database already started and shows an error if it fails.
+// The words say « meuble », since « bibliothèque » is also all her books.
 // Output: a button that takes the book out of the bookcase of the home page,
 // or puts it back; a message when the bookcase is too full for it. Nothing
 // for a book that belongs to no bookcase: not read, or without an end date.
@@ -55,9 +56,9 @@ export function BookcaseButton({
   return (
     <div>
       <Action type="button" onClick={change}>
-        {inside ? 'Retirer de la bibliothèque' : 'Remettre dans la bibliothèque'}
+        {inside ? 'Retirer du meuble' : 'Remettre dans le meuble'}
       </Action>
-      {refused && !inside && <Refusal role="alert">Pas assez de place dans la bibliothèque {shelf.year}.</Refusal>}
+      {refused && !inside && <Refusal role="alert">Pas assez de place dans le meuble de {shelf.year}.</Refusal>}
     </div>
   )
 }
