@@ -117,50 +117,66 @@ const onWool = {
   needs: '(min-height: 655px) and (min-width: 1101px)', // no room beside the tabs of a narrow window
 } as const
 
+/** Moves a sticker a little up or down on the wool, when the window is high
+ * enough to leave room for it. */
+const nudge = 'clamp(0px, (100vh - 800px) / 4, 24px)'
+
 const moon: StickerPlace = {
-  image: lune, width: 124, top: '-34px', right: '-8px', transform: 'rotate(14deg)', needs: always,
+  image: lune, width: 124, top: '-28px', right: '-8px', transform: 'rotate(14deg)', needs: always,
 }
 const heather: StickerPlace = {
-  image: bruyere, width: 78, bottom: '42px', left: '-26px', transform: 'rotate(-8deg)', needs: always,
+  image: bruyere, width: 78, bottom: '66px', left: '-22px', transform: 'rotate(-8deg)', needs: always,
 }
 const dragonOnWool: StickerPlace = {
-  image: dragon, width: 168, left: 'calc(100% + 34px)', transform: 'translateY(-50%)', ...onWool,
+  image: dragon, width: 168, left: 'calc(100% + 46px)', transform: `translateY(calc(-50% + ${nudge}))`, ...onWool,
 }
 
-/** Stickers of each page. Rights: see stickers/SOURCES.md. */
+/** Stickers of each page. They sit in the same areas on every page, with a
+ * small shift and tilt of their own, so that they do not line up exactly from
+ * one page to the next. Rights: see stickers/SOURCES.md. */
 export const pageStickers: Readonly<Partial<Record<AppPath, readonly StickerPlace[]>>> = {
   '/': [moon, heather, dragonOnWool],
   '/livres': [
-    { image: soleil, width: 124, top: '-38px', right: '4px', transform: 'rotate(6deg)', needs: always },
-    { image: lapin, width: 112, bottom: '44px', left: '-42px', transform: 'rotate(-6deg)', needs: always },
-    { image: chateau, width: 172, left: 'calc(100% + 34px)', transform: 'translateY(-50%) rotate(3deg)', ...onWool },
+    { image: soleil, width: 124, top: '-30px', right: '12px', transform: 'rotate(-3deg)', needs: always },
+    { image: lapin, width: 112, bottom: '82px', left: '-42px', transform: 'rotate(-2deg)', needs: always },
+    { image: chateau, width: 172, left: 'calc(100% + 42px)', transform: `translateY(calc(-50% - ${nudge})) rotate(-2deg)`, ...onWool },
   ],
   '/livres/:id': [
-    { image: cygne, width: 112, top: '-34px', right: '-4px', transform: 'rotate(7deg)', needs: always },
-    { image: astrolabe, width: 146, left: 'calc(100% + 44px)', transform: 'translateY(-50%) rotate(6deg)', ...onWool },
+    { image: cygne, width: 112, top: '-26px', right: '18px', transform: 'rotate(-4deg)', needs: always },
+    { image: astrolabe, width: 146, left: 'calc(100% + 62px)', transform: `translateY(calc(-50% + ${nudge})) rotate(10deg)`, ...onWool },
   ],
   '/objectifs': [
-    { image: comete, width: 128, top: '-40px', right: '-14px', transform: 'rotate(8deg)', needs: always },
-    { image: ours, width: 104, bottom: '40px', left: '-40px', transform: 'rotate(-4deg)', needs: always },
-    { image: ange, width: 150, left: 'calc(100% + 40px)', transform: 'translateY(-50%) rotate(3deg)', ...onWool },
+    { image: comete, width: 128, top: '-40px', right: '14px', transform: 'rotate(2deg)', needs: always },
+    { image: ours, width: 104, bottom: '58px', left: '-36px', transform: 'rotate(2deg)', needs: always },
+    { image: ange, width: 150, left: 'calc(100% + 58px)', transform: `translateY(calc(-50% - ${nudge})) rotate(-2deg)`, ...onWool },
   ],
   '/chronologie': [
-    { image: colombes, width: 176, top: '-30px', right: '4px', transform: 'rotate(4deg)', needs: always },
-    { image: glycine, width: 96, top: '78px', left: '-34px', transform: 'rotate(4deg)', needs: always },
-    { image: papillonBleu, width: 168, left: 'calc(100% + 36px)', transform: 'translateY(-50%) rotate(8deg)', ...onWool },
+    { image: colombes, width: 176, top: '-22px', right: '48px', transform: 'rotate(-2deg)', needs: always },
+    { image: glycine, width: 96, top: '100px', left: '-34px', transform: 'rotate(-1deg)', needs: always },
+    { image: papillonBleu, width: 168, left: 'calc(100% + 26px)', transform: `translateY(calc(-50% + ${nudge})) rotate(2deg)`, ...onWool },
   ],
   '/ajouter': [
-    { image: digitale, width: 110, top: '-30px', right: '40px', transform: 'rotate(10deg)', needs: '(min-width: 1200px)' },
-    { image: rose, width: 98, bottom: '42px', left: '-36px', transform: 'rotate(-8deg)', needs: always },
-    { image: etoiles, width: 104, bottom: '58px', right: '56px', transform: 'rotate(6deg)', needs: '(min-width: 1200px)' },
-    { image: cle, width: 120, left: 'calc(100% + 60px)', transform: 'translateY(-50%) rotate(-12deg)', ...onWool },
+    { image: digitale, width: 110, top: '-20px', right: '62px', transform: 'rotate(6deg)', needs: '(min-width: 1200px)' },
+    { image: rose, width: 98, bottom: '94px', left: '-36px', transform: 'rotate(-2deg)', needs: always },
+    { image: etoiles, width: 104, bottom: '78px', right: '82px', transform: 'rotate(-6deg)', needs: '(min-width: 1200px)' },
+    { image: cle, width: 120, left: 'calc(100% + 82px)', transform: `translateY(calc(-50% - ${nudge})) rotate(-4deg)`, ...onWool },
   ],
   '/reglages': [
-    { image: couronne, width: 108, top: '-44px', right: '8px', transform: 'rotate(12deg)', needs: always },
-    { image: faisans, width: 114, bottom: '44px', left: '-60px', transform: 'rotate(-4deg)', needs: always },
-    { image: licorne, width: 220, bottom: '46px', right: '66px', transform: 'none', maxWidth: 'calc(50vw - 500px)', needs: '(min-width: 1240px)' },
-    { image: enveloppe, width: 140, left: 'calc(100% + 52px)', transform: 'translateY(-50%) rotate(6deg)', ...onWool },
+    { image: couronne, width: 108, top: '-36px', right: '36px', transform: 'rotate(5deg)', needs: always },
+    { image: faisans, width: 114, bottom: '70px', left: '-54px', transform: 'rotate(1deg)', needs: always },
+    { image: licorne, width: 220, bottom: '46px', right: '86px', transform: 'none', maxWidth: 'calc(50vw - 500px)', needs: '(min-width: 1240px)' },
+    { image: enveloppe, width: 140, left: 'calc(100% + 72px)', transform: `translateY(calc(-50% + ${nudge})) rotate(-3deg)`, ...onWool },
   ],
+}
+
+/** Height of the gingham tape on the left edge, page by page. */
+export const tapeTops: Readonly<Partial<Record<AppPath, string>>> = {
+  '/': '300px',
+  '/livres': '326px',
+  '/objectifs': '282px',
+  '/chronologie': '340px',
+  '/ajouter': '312px',
+  '/reglages': '290px',
 }
 
 /** Black and white gingham tape, across the left edge of the window. */
@@ -169,7 +185,6 @@ export const gingham = {
     'linear-gradient(90deg, rgba(42, 38, 34, 0.42) 50%, transparent 50%) 0 0 / 12px 12px, linear-gradient(rgba(42, 38, 34, 0.42) 50%, transparent 50%) 0 0 / 12px 12px, rgba(250, 246, 238, 0.9)',
   edges:
     'polygon(0 0, 4% 3%, 100% 0, 98% 12%, 100% 25%, 97.5% 40%, 100% 55%, 98% 70%, 100% 86%, 98.5% 100%, 2% 100%, 0 88%, 2% 72%, 0 58%, 2.5% 42%, 0 28%, 2% 14%)',
-  top: '300px',
   left: '-16px',
   width: '30px',
   height: '110px',
