@@ -34,6 +34,7 @@ export interface RoomHost {
   onNear: (near: boolean) => void // the camera comes to the bookcase, or leaves
   onOpen: (index: number) => void // click on a book
   onArrange: (places: ChosenPlace[]) => void // a book was moved: the place of every book
+  onNoRoom: () => void // a book could not be turned: its shelf is full
   onRug: () => void // click on the rug
   onLost: () => void // the graphics card gave up: the room can no longer be shown
 }
@@ -57,8 +58,8 @@ export interface Room {
   take: (index: number) => void
   /** Moves it: steps to the right, shelves down. Out: the places it would give, or null without a book in hand. */
   carry: (right: number, down: number) => readonly BookPlace[] | null
-  /** Turns a book, in hand or on its shelf: standing, lying, cover out. Out: the places of the books. */
-  turn: (index: number) => readonly BookPlace[]
+  /** Turns a book, in hand or on its shelf: standing, lying, cover out. Out: the places of the books, or null if its shelf is too full. */
+  turn: (index: number) => readonly BookPlace[] | null
   /** Puts it where it is (true), or back (false). Out: the places of the books. */
   putDown: (keep: boolean) => readonly BookPlace[]
   /** Frees the graphics card. The room cannot be used afterwards. */
@@ -283,7 +284,12 @@ async function buildRoom(
     if (held) {
       const { book, places } = held
       const row = places[book]?.row ?? 0
-      const pose = turnOnShelf(places, book, shelfSpace)[book]?.pose
+      const next = turnOnShelf(places, book, shelfSpace)
+      const pose = next[book]?.pose
+      if (next === places) {
+        host?.onNoRoom()
+        return null
+      }
       if (pose) {
         held.base = held.base.map((place, i) => (i === book ? { ...place, pose, level: 0 } : place))
         aim(row, held.aimed)
@@ -291,10 +297,12 @@ async function buildRoom(
       return held.places
     }
     const next = turnOnShelf(spots, index, shelfSpace)
-    if (next !== spots) {
-      keepPlaces(next)
-      books.arrange(standing, spots)
+    if (next === spots) {
+      host?.onNoRoom()
+      return null
     }
+    keepPlaces(next)
+    books.arrange(standing, spots)
     return spots
   }
   const putDown = (keep: boolean) => {

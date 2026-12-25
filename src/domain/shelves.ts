@@ -20,6 +20,7 @@ export interface ShelfPlace {
   width: number
   row: number // 0 = top shelf
   leans: boolean
+  gap: number // to the next book: thinner books are closer
 }
 
 /**
@@ -94,7 +95,8 @@ function blockOf(books: Block['books'], left: number): Block {
 
 /** Tells if one more block fits on a shelf. In: the shelf, the length of the block, the bookcase. Out: true if it fits. Effects: none. */
 function hasRoom(shelf: readonly Block[], width: number, { length, gap }: Pick<ShelfSpace, 'length' | 'gap'>): boolean {
-  return shelf.reduce((sum, b) => sum + b.width + gap, width) <= length
+  // The same sum in another order is not exactly the same number.
+  return shelf.reduce((sum, b) => sum + b.width + gap, width) <= length + 1e-9
 }
 
 /**
@@ -165,6 +167,7 @@ function settle(books: readonly ShelvedBook[], scale: number, space: PileSpace):
       left: 0,
       row: 0,
       leans: false,
+      gap,
       level: 0,
       under: 0,
       room: 0,
@@ -259,14 +262,15 @@ export function moveOnShelves(
   moving: number,
   row: number,
   middle: number,
-  space: Pick<PileSpace, 'length' | 'gap' | 'rows' | 'clearance'>,
+  space: Pick<PileSpace, 'length' | 'rows' | 'clearance'>,
   piles = true,
 ): BookPlace[] | undefined {
-  const { length, gap, rows, clearance } = space
+  const { length, rows, clearance } = space
   const place = places[moving]
   if (!place || row < 0 || row >= rows) {
     return undefined
   }
+  const { gap } = place
   const shelves = blocksOf(places, moving, rows)
   const others = shelves[row] ?? []
   const pile = others.findIndex(
@@ -280,13 +284,13 @@ export function moveOnShelves(
   const below = others[pile]
   if (below) {
     const higher = blockOf([...below.books, { index: moving, place }], below.left)
-    if (hasRoom(others.filter((b) => b !== below), higher.width, space)) {
+    if (hasRoom(others.filter((b) => b !== below), higher.width, { length, gap })) {
       shelves[row] = standApart(others.map((b) => (b === below ? higher : b)), length, gap)
       return placesOf(shelves)
     }
   }
   const width = spanOf(place)
-  if (!hasRoom(others, width, space)) {
+  if (!hasRoom(others, width, { length, gap })) {
     return undefined
   }
   const left = Math.max(0, Math.min(middle - width / 2, length - width))
@@ -339,7 +343,7 @@ function blocksOf(places: readonly BookPlace[], without: number, rows: number): 
 export function turnOnShelf(
   places: readonly BookPlace[],
   turning: number,
-  space: Pick<PileSpace, 'length' | 'gap' | 'rows' | 'clearance'>,
+  space: Pick<PileSpace, 'length' | 'rows' | 'clearance'>,
 ): readonly BookPlace[] {
   const place = places[turning]
   if (!place) {
@@ -387,7 +391,7 @@ function fill(widths: readonly number[], { length, gap, leanRoom }: ShelfSpace):
       left = 0
       row += 1
     }
-    const place = { left, width, row, leans: false }
+    const place = { left, width, row, leans: false, gap }
     left += width + gap
     // A book alone on its shelf has nothing to lean on.
     place.leans = i === widths.length - 1 && place.left > 0 && left + leanRoom < length

@@ -79,7 +79,7 @@ describe('arrangeBooks', () => {
 
 /** A book 20 thick. In: its left edge, its shelf, its pose, its level in a pile. Out: its place. Effects: none. */
 const put = (left: number, row = 0, pose: Pose = 'standing', level = 0): BookPlace => ({
-  ...size, left, row, pose, level, width: 20, leans: false, under: 20 * level, room: pose === 'lying' ? 40 : pose === 'facing' ? 30 : 20,
+  ...size, left, row, pose, level, width: 20, leans: false, gap: 0, under: 20 * level, room: pose === 'lying' ? 40 : pose === 'facing' ? 30 : 20,
 })
 /** In: places. Out: their left edges. Effects: none. */
 const lefts = (places: readonly { left: number }[] | undefined) => places?.map((p) => p.left)
@@ -99,6 +99,19 @@ describe('moveOnShelves', () => {
   it('stops at both ends of the shelf', () => {
     expect(lefts(moveOnShelves(shelf(50, 0), 0, 0, 22, space))).toEqual([20, 0])
     expect(lefts(moveOnShelves(shelf(0, 80), 0, 0, 210, space))).toEqual([80, 60])
+  })
+
+  it('moves every book on its own shelf, even when a full year makes them thinner', () => {
+    const tight = { ...space, gap: 1 }
+    for (const count of [12, 30, 61]) {
+      const books = Array.from({ length: count }, (_, i) => ({ pageCount: 100 + ((i * 137) % 600), ...size }))
+      const places = arrangeBooks(books, tight)
+      places.forEach(({ row, left, width }, i) => {
+        const moved = moveOnShelves(places, i, row, left + width, tight)
+        expect(moved?.[i]?.row).toBe(row)
+        expect(moved?.every((p) => p.left >= 0 && p.left + p.room <= tight.length + 1e-6)).toBe(true)
+      })
+    }
   })
 
   it('changes shelf, and refuses a full one or one that does not exist', () => {
