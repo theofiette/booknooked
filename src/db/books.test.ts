@@ -468,6 +468,15 @@ describe('placeInBookcase', () => {
     expect(await getBook(id)).toEqual({ ...before, shelf: 2, shelfPlace: 0.4 })
   })
 
+  it('saves how a book is put, and forgets it when it stands again', async () => {
+    const id = await addRead('A')
+    const before = await getBook(id)
+    await placeInBookcase([{ id, shelf: 0, shelfPlace: 0, shelfPose: 'lying', shelfLevel: 2 }])
+    expect(await getBook(id)).toMatchObject({ shelfPose: 'lying', shelfLevel: 2 })
+    await placeInBookcase([{ id, shelf: 0, shelfPlace: 0 }])
+    expect(await getBook(id)).toEqual({ ...before, shelf: 0, shelfPlace: 0 })
+  })
+
   it('saves nothing when a place or a book is wrong', async () => {
     const id = await addRead('A')
     const good = { id, shelf: 1, shelfPlace: 0 }

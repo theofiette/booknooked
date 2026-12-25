@@ -128,6 +128,12 @@ export const bookShape = {
   lean: 0.13, // in radians
   shelfMargin: 0.085, // inside the sides of the bookcase
   pullOut: 0.16,
+  facing: { back: 0.1, tilt: -0.1 }, // cover out: behind the line of the spines, leaning back
+  shadeHeight: 0.8, // darkness behind the books
+  coverLight: '#ffdcb4', // color of the light on a real cover
+  coverPixels: 200, // width at which a real cover is laid out, before perspective
+  pileShift: 0.02, // books of a pile are not exactly one above the other
+  clearance: 0.8, // free height above a shelf
   carried: { out: 0.54, up: 0.05, tilt: -0.07 }, // while it is moved: in front of the shelves
 } as const
 
@@ -135,6 +141,7 @@ export const bookShape = {
 export const print = {
   gilding: '#f2cd7c',
   ink: '#120b06',
+  frame: { margin: 0.05, thick: 0.007, inner: 0.074, thin: 0.003 }, // on a front cover, shares of its height
   titleFont: '"DM Serif Display"',
   authorFont: '"Courier Prime"',
 } as const

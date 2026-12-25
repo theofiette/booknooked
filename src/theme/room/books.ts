@@ -1,14 +1,14 @@
 // Books of the 3D room: a hollow cover, a block of pages and a printed
 // spine, all built from the title and the number of pages.
 import * as THREE from 'three'
-import { spineTitle, varyNeighbours, type ShelfPlace } from '../../domain/shelves'
+import { spineTitle, varyNeighbours, type BookPlace, type Pose, type ShelvedBook } from '../../domain/shelves'
 import type { Book } from '../../domain/types'
 import { stableIndex, stablePick } from '../../domain/variety'
 import { bookShape, covers, print, type Cover } from './look'
 import type { RoomMaterials } from './materials'
 import { paint, randomBetween } from './painting'
 import places from './places.json'
-import { shelfLight } from './shaders'
+import { coverHole, shelfLight } from './shaders'
 
 const RIDGES = [0.07, 0.17, 0.83, 0.93] // raised bands of the old leather spines
 
@@ -17,14 +17,20 @@ type Decor = 'ridges' | 'lines' | 'frame' | 'flowers'
 
 /** A book standing in the room. */
 export interface ShelfBook {
+  title: string
   group: THREE.Group
+  width: number // thickness, as it was built
   height: number
+  deep: number // from the spine to the edge of the pages
   depth: number // usual place, toward us
   pull: number // 0 = in line, 1 = pulled out
   drop: number // 1 = about to slide in, 0 = in place
   carry: number // 0 = on its shelf, 1 = held in front of the shelves
-  lean: number // in radians, once in place
-  home: THREE.Vector2 // where it goes
+  pose: Pose
+  turn: THREE.Euler // how it is turned, once in place
+  middle: THREE.Vector2 // where it is
+  home: THREE.Vector2 // where its middle goes
+  showCover: () => void // prints its front cover, if it is not done yet
   shade: THREE.Mesh // between the book and the back of the bookcase
 }
 
@@ -39,6 +45,16 @@ export const shelfSpace = {
   maxWidth: bookShape.maxWidth,
   gap: bookShape.gap,
   leanRoom: bookShape.leanRoom,
+  clearance: bookShape.clearance,
+}
+
+/** Size of a book, always the same for a title. In: the book. Out: it, with its height and depth. Effects: none. */
+export function sized(book: Book): Book & ShelvedBook {
+  return {
+    ...book,
+    height: stablePick(`${book.title}h`, bookShape.heights),
+    depth: 0.4 + 0.012 * stableIndex(book.title, 4),
+  }
 }
 
 /** Height of a shelf. In: its number, 0 = top. Out: the height in the room. Effects: none. */
@@ -47,13 +63,13 @@ function floorOf(row: number): number {
 }
 
 /**
- * Finds the shelf and the place under a point.
- * In: the center of a book in the room, its height and its width. Out: the
- * nearest shelf, and the left edge along it. Effects: none.
+ * Finds the shelf and the place of a point.
+ * In: the middle of a book in the room. Out: the shelf, and the middle of
+ * the book along it. Effects: none.
  */
-export function placeAt(x: number, y: number, height: number, width: number): { row: number; left: number } {
-  const row = bookcase.rows - 1 - Math.round((y - height / 2 - bookcase.bottom - 0.038) / bookcase.row)
-  return { row: Math.max(0, Math.min(row, bookcase.rows - 1)), left: x - width / 2 - SHELF_START }
+export function placeAt(x: number, y: number): { row: number; middle: number } {
+  const row = bookcase.rows - 1 - Math.floor((y - bookcase.bottom) / bookcase.row)
+  return { row: Math.max(0, Math.min(row, bookcase.rows - 1)), middle: x - SHELF_START }
 }
 
 /** Adds the light of the strips under the shelves. In: a material. Out: the same. Effects: changes it. */
@@ -67,6 +83,28 @@ function lightFromShelf<T extends THREE.Material>(material: T): T {
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${shelfLight}`)
   }
   return material
+}
+
+/**
+ * Makes the material of the holes behind which the real covers are shown.
+ * In: nothing. Out: the material. Effects: none.
+ */
+function holeMaterial(): THREE.Material {
+  const material = lightFromShelf(new THREE.MeshStandardMaterial({ roughness: 1 }))
+  const light = material.onBeforeCompile.bind(material)
+  material.onBeforeCompile = (shader, renderer) => {
+    light(shader, renderer)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', coverHole)
+  }
+  material.customProgramCacheKey = () => 'cover hole'
+  return material
+}
+
+/** A real cover: a picture of the page, seen through a hole of the drawing. */
+interface RealCover {
+  picture: HTMLElement
+  hole: THREE.Mesh
+  toPlane: THREE.Matrix4 // from the pixels of the picture to the hole
 }
 
 /**
@@ -153,23 +191,89 @@ function printSpine(
   }
   g.restore()
 
-  // Worn gilding: tiny scratches.
+  wear(g, width, height, 90)
+}
+
+/** Wears the gilding with tiny scratches. In: the drawing, its size, their number. Out: nothing. Effects: draws. */
+function wear(g: CanvasRenderingContext2D, width: number, height: number, scratches: number): void {
   g.globalCompositeOperation = 'destination-out'
   g.globalAlpha = 0.35
-  for (let i = 0; i < 90; i += 1) {
+  for (let i = 0; i < scratches; i += 1) {
     g.fillRect(randomBetween(0, width), randomBetween(0, height), randomBetween(1, 4), randomBetween(1, 3))
   }
 }
 
 /**
- * Makes the two pictures of a spine: its colors, and where it is metal.
- * In: the book, the size of its spine, its cover and decor. Out: the two
- * textures. Effects: none.
+ * Prints a front cover, in white: a double frame, the title, the author, and
+ * the flower or the lines of the spine.
+ * In: the drawing, its size in pixels, the book and the decor of its spine.
+ * Out: nothing. Effects: draws.
  */
-function spinePictures(book: Book, width: number, height: number, cover: Cover, decor: Decor) {
+function printFront(g: CanvasRenderingContext2D, width: number, height: number, book: Book, decor: Decor): void {
+  const { margin, thick, inner, thin } = print.frame
+  g.strokeStyle = g.fillStyle = '#fff'
+  for (const [edge, line] of [[margin, thick], [inner, thin]] as const) {
+    g.lineWidth = line * height
+    g.strokeRect(edge * height, edge * height, width - 2 * edge * height, height * (1 - 2 * edge))
+  }
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  const room = width - 4 * margin * height
+  const wrap = (): string[] => {
+    const lines: string[] = []
+    for (const word of book.title.trim().split(/\s+/)) {
+      const longer = `${lines.at(-1) ?? ''} ${word}`.trim()
+      if (lines.length > 0 && g.measureText(longer).width <= room) {
+        lines[lines.length - 1] = longer
+      } else {
+        lines.push(word)
+      }
+    }
+    return lines
+  }
+  let size = 78
+  let lines: string[]
+  do {
+    size -= 3
+    g.font = `${size}px ${print.titleFont}`
+    lines = wrap()
+  } while (size > 18 && (lines.length > 5 || lines.some((line) => g.measureText(line).width > room)))
+  lines.forEach((line, i) => g.fillText(line, width / 2, height * 0.35 + (i - (lines.length - 1) / 2) * size * 1.15, room))
+
+  g.save()
+  g.translate(width / 2, height * 0.68)
+  if (decor === 'flowers') {
+    for (let petal = 0; petal < 8; petal += 1) {
+      g.rotate(Math.PI / 4)
+      g.beginPath()
+      g.ellipse(0, -25, 8, 21, 0, 0, 2 * Math.PI)
+      g.fill()
+    }
+  } else {
+    g.fillRect(-46, -3, 92, 4)
+    g.fillRect(-26, 8, 52, 2)
+  }
+  g.restore()
+  g.font = `30px ${print.authorFont}`
+  g.fillText(book.authors[0] ?? '', width / 2, height * 0.87, room)
+  wear(g, width, height, 160)
+}
+
+/**
+ * Makes the two pictures of a printed face: its colors, and where it is
+ * metal.
+ * In: the size of the face, the cover, and what prints it in white. Out:
+ * the two textures. Effects: none.
+ */
+function facePictures(
+  width: number,
+  height: number,
+  cover: Cover,
+  printFace: (g: CanvasRenderingContext2D, width: number, height: number) => void,
+) {
   const h = 768
   const w = Math.max(64, Math.round((h * width) / height))
-  const mask = paint(w, h, (g) => printSpine(g, w, h, book.title, book.authors[0], decor))
+  const mask = paint(w, h, (g) => printFace(g, w, h))
   const over = (back: string, front: string, color: boolean) =>
     paint(
       w,
@@ -268,12 +372,19 @@ function spineFace(width: number, height: number, curve: number, ridged: boolean
  * Fills the shelves of the 3D room.
  * In: the materials of the room, and whether motion is reduced. Out: the
  * object to add to the scene; show(books), which replaces the books and
- * returns them; arrange(standing, spots), which gives them other places,
+ * returns them; covers, the page element that holds the real covers, to put
+ * behind the drawing, and followCamera, which keeps them in place; arrange(standing, spots), which gives them other places,
  * where they go by themselves; bookOf(object), the place in the list of the
  * book an object belongs to. Effects: show frees what it replaces.
  */
 export function createBooks({ texture }: RoomMaterials, still: boolean) {
   const shelf = new THREE.Group()
+  // Google Books does not let its covers be used as textures: they stay
+  // pictures of the page, bent by CSS to match the perspective.
+  const coversBox = document.createElement('div')
+  coversBox.style.cssText = 'position:absolute;inset:0;overflow:hidden;isolation:isolate'
+  const realCovers = new Set<RealCover>()
+  const hole = holeMaterial()
   const owners = new Map<THREE.Object3D, number>()
   // Asked for now, to be loaded with the room.
   const grains = { cloth: texture('cloth_n'), leather: texture('cover_n') }
@@ -311,12 +422,11 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
     ),
   })
 
-  const build = (book: Book, width: number, height: number, cover: Cover): THREE.Group => {
+  const build = ({ width, height, depth }: BookPlace, book: Book, cover: Cover) => {
     const { title } = book
     const cloth = stableIndex(`${title}k`, 3) === 1
     const decor: Decor =
       stableIndex(`${title}k`, 3) === 2 ? 'ridges' : stablePick<Decor>(`${title}d`, ['lines', 'frame', 'flowers', 'lines'])
-    const depth = 0.4 + 0.012 * stableIndex(title, 4)
     const curve = 0.1 * width + 0.008
     const grain = cloth ? grains.cloth : grains.leather
     const group = new THREE.Group()
@@ -345,29 +455,88 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
     pages.position.z = -(depth - 0.035) / 2 - 0.02
     pages.castShadow = true
 
-    const { colors, surface } = spinePictures(book, width, height, cover, decor)
-    const spineGrain = grain.clone()
-    spineGrain.repeat.set(width * 2.2, height * 2.2)
-    const spine = new THREE.Mesh(
-      spineFace(width, height, curve, decor === 'ridges'),
-      lightFromShelf(
+    const printed = (across: number, printFace: Parameters<typeof facePictures>[3]) => {
+      const { colors, surface } = facePictures(across, height, cover, printFace)
+      const faceGrain = grain.clone()
+      faceGrain.repeat.set(across * 2.2, height * 2.2)
+      return lightFromShelf(
         new THREE.MeshStandardMaterial({
           map: colors,
           roughnessMap: surface,
           metalnessMap: surface,
           roughness: cloth ? 1 : 0.75,
           metalness: 1,
-          normalMap: spineGrain,
+          normalMap: faceGrain,
           normalScale: new THREE.Vector2(0.9, 0.9),
         }),
-      ),
+      )
+    }
+    const spine = new THREE.Mesh(
+      spineFace(width, height, curve, decor === 'ridges'),
+      printed(width, (g, w, h) => printSpine(g, w, h, title, book.authors[0], decor)),
     )
     spine.receiveShadow = true
     group.add(body, pages, spine)
-    return group
+
+    const showRealCover = (url: string, drawn: THREE.Mesh) => {
+      const across = depth - 0.004
+      const pixels = bookShape.coverPixels
+      const tall = (pixels * height) / across
+      const picture = document.createElement('div')
+      picture.style.cssText = `position:absolute;top:0;left:0;width:${pixels}px;height:${tall}px;transform-origin:0 0;isolation:isolate`
+      const image = document.createElement('img')
+      image.alt = ''
+      image.style.cssText = 'display:block;width:100%;height:100%;object-fit:cover'
+      const light = document.createElement('div')
+      light.style.cssText = `position:absolute;inset:0;mix-blend-mode:multiply;background:${bookShape.coverLight}`
+      picture.append(image, light)
+      image.onload = () => {
+        if (!group.parent) {
+          return // the books were replaced
+        }
+        const plane = new THREE.Mesh(new THREE.PlaneGeometry(across, height - 0.004), hole)
+        plane.rotation.copy(drawn.rotation)
+        plane.position.set(drawn.position.x, 0, -across / 2 - 0.002)
+        plane.receiveShadow = true
+        group.add(plane)
+        drawn.visible = false
+        coversBox.append(picture)
+        realCovers.add({
+          picture,
+          hole: plane,
+          toPlane: new THREE.Matrix4()
+            .makeScale(across / pixels, -height / tall, 1)
+            .setPosition(-across / 2, height / 2, 0),
+        })
+      }
+      image.src = url // offline or without a picture, the drawn cover stays
+    }
+
+    let covered = false
+    const showCover = () => {
+      if (covered) {
+        return
+      }
+      covered = true
+      const across = depth - 0.03 // up to the hinge
+      const front = new THREE.Mesh(
+        new THREE.PlaneGeometry(across, height - 0.006),
+        printed(across, (g, w, h) => printFront(g, w, h, book, decor)),
+      )
+      front.rotation.y = Math.PI / 2
+      front.position.set(width / 2 + 0.0045, 0, -depth + across / 2)
+      front.receiveShadow = true
+      group.add(front)
+      if (book.coverUrl) {
+        showRealCover(book.coverUrl, front)
+      }
+    }
+    return { group, showCover }
   }
 
   const clear = () => {
+    coversBox.replaceChildren()
+    realCovers.clear()
     for (const child of [...shelf.children]) {
       child.removeFromParent()
       child.traverse((o) => {
@@ -375,7 +544,7 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
           return
         }
         ;(o.geometry as THREE.BufferGeometry).dispose()
-        if (o.material !== paper && o.material !== shade && o.material instanceof THREE.MeshStandardMaterial) {
+        if (o.material !== paper && o.material !== shade && o.material !== hole && o.material instanceof THREE.MeshStandardMaterial) {
           o.material.map?.dispose()
           o.material.roughnessMap?.dispose()
           o.material.dispose()
@@ -385,24 +554,41 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
     owners.clear()
   }
 
-  const arrange = (standing: readonly ShelfBook[], spots: readonly ShelfPlace[]) => {
+  const arrange = (standing: readonly ShelfBook[], spots: readonly BookPlace[]) => {
     standing.forEach((book, i) => {
       const spot = spots[i]
       if (!spot) {
         return
       }
-      const x = SHELF_START + spot.left + spot.width / 2
+      const { title } = book
+      const x = SHELF_START + spot.left + spot.room / 2
       const floor = floorOf(spot.row)
-      book.lean = spot.leans ? bookShape.lean : 0
-      book.home.set(
-        x + (spot.leans ? Math.sin(bookShape.lean) * book.height * 0.5 + 0.004 : 0),
-        floor + book.height / 2 + (spot.leans ? 0.012 : 0),
-      )
-      book.shade.position.set(x, floor + 0.4, 0.075)
+      const jitter = (stableIndex(`${title}r`, 5) - 2) * 0.006
+      book.pose = spot.pose
+      book.group.scale.setScalar(spot.pose === 'standing' ? 1 : spot.height / book.height)
+      if (spot.pose === 'lying') {
+        const shift = spot.level > 0 ? (stableIndex(`${title}p`, 5) - 2) * 0.5 * bookShape.pileShift : 0
+        book.turn.set(0, 0, -Math.PI / 2)
+        book.home.set(x + shift, floor + spot.under + spot.width / 2)
+      } else if (spot.pose === 'facing') {
+        book.showCover()
+        book.turn.set(bookShape.facing.tilt, -Math.PI / 2, 0)
+        book.home.set(x, floor + spot.height / 2)
+      } else {
+        book.turn.set(0, jitter, spot.leans ? bookShape.lean : 0)
+        book.home.set(
+          x + (spot.leans ? Math.sin(bookShape.lean) * book.height * 0.5 + 0.004 : 0),
+          floor + book.height / 2 + (spot.leans ? 0.012 : 0),
+        )
+      }
+      // Shade between the book and the back of the bookcase.
+      const tall = spot.pose === 'lying' ? spot.width : bookShape.shadeHeight
+      book.shade.scale.set((spot.pose === 'standing' ? spot.width : spot.room) + bookShape.gap, tall, 1)
+      book.shade.position.set(x, floor + spot.under + tall / 2, 0.075)
     })
   }
 
-  const show = (books: readonly Book[], spots: readonly ShelfPlace[]): ShelfBook[] => {
+  const show = (books: readonly Book[], spots: readonly BookPlace[]): ShelfBook[] => {
     clear()
     const looks = varyNeighbours(
       books.map((book) => stableIndex(book.title, covers.length)),
@@ -416,23 +602,57 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
         return []
       }
       const { title } = book
-      const height = stablePick(`${title}h`, bookShape.heights)
-      const group = build(book, spot.width, height, cover)
+      const { width, height, depth: deep } = spot
+      const { group, showCover } = build(spot, book, cover)
       const depth = 0.5 + (stableIndex(`${title}z`, 7) - 3) * 0.006
-      group.rotation.y = (stableIndex(`${title}r`, 5) - 2) * 0.006
-      group.traverse((o) => owners.set(o, i))
-      const dark = new THREE.Mesh(new THREE.PlaneGeometry(spot.width + bookShape.gap, 0.8), shade)
+      owners.set(group, i)
+      const dark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shade)
       shelf.add(group, dark)
-      const home = new THREE.Vector2()
-      return [{ group, height, depth, pull: 0, drop: still ? 0 : 1, carry: 0, lean: 0, home, shade: dark }]
+      return [
+        {
+          title,
+          group,
+          width,
+          height,
+          deep,
+          depth,
+          pull: 0,
+          drop: still ? 0 : 1,
+          carry: 0,
+          pose: 'standing',
+          turn: new THREE.Euler(),
+          middle: new THREE.Vector2(),
+          home: new THREE.Vector2(),
+          showCover,
+          shade: dark,
+        },
+      ]
     })
     arrange(standing, spots)
-    for (const { group, home, lean } of standing) {
-      group.position.set(home.x, home.y, 0)
-      group.rotation.z = lean
+    for (const { group, middle, home, turn } of standing) {
+      middle.copy(home)
+      group.rotation.copy(turn)
     }
     return standing
   }
 
-  return { shelf, show, arrange, bookOf: (object: THREE.Object3D) => owners.get(object) }
+  const toScreen = new THREE.Matrix4()
+  const followCamera = (camera: THREE.Camera, width: number, height: number) => {
+    for (const { picture, hole: plane, toPlane } of realCovers) {
+      plane.updateWorldMatrix(true, false)
+      toScreen
+        // From the camera's square, 2 wide and 2 high, to pixels.
+        .set(width / 2, 0, 0, width / 2, 0, -height / 2, 0, height / 2, 0, 0, 0, 0, 0, 0, 0, 1)
+        .multiply(camera.projectionMatrix)
+        .multiply(camera.matrixWorldInverse)
+        .multiply(plane.matrixWorld)
+        .multiply(toPlane)
+      const { elements } = toScreen
+      picture.style.zIndex = String(100000 - Math.round(1000 * (elements[15] ?? 0))) // the nearest one on top
+      elements.splice(8, 4, 0, 0, 1, 0) // flat, but not flattened: browsers hide what is
+      picture.style.transform = `matrix3d(${elements.map((n) => n.toFixed(9)).join(',')})`
+    }
+  }
+
+  return { shelf, covers: coversBox, followCamera, show, arrange, bookOf: (object: THREE.Object3D) => (object.parent ? owners.get(object.parent) : undefined) }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent } from 'react'
 import styled, { css } from 'styled-components'
-import { describePlace, tagLines } from '../domain/shelves'
+import { describePlace, tagLines, type Pose } from '../domain/shelves'
 import type { Fabric } from '../domain/fabric'
 import type { Book } from '../domain/types'
 import { serifTitle } from '../theme/mixins'
@@ -16,6 +16,9 @@ const STEPS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowDown: [0, 1],
 }
 
+/** How a book is put, for screen readers. */
+const POSES: Readonly<Record<Pose, string>> = { standing: 'debout', lying: 'allongé', facing: 'de face' }
+
 // LibraryRoom
 // Inputs: books, the books of one year in reading order; label, their name
 // for screen readers; onOpen, called when the user chooses a book;
@@ -26,9 +29,10 @@ const STEPS: Readonly<Record<string, readonly [number, number]>> = {
 // tells that the rug can be clicked: it is a surprise.
 // Output: a 3D room on a winter night, the books on its shelves. The view
 // comes closer when the mouse is on the bookcase, and a paper tag tells
-// about the book under it. A book can be dragged to another place. The
+// about the book under it. A book can be dragged to
+// another place, and a right click turns it: standing, lying, cover out. The
 // books are also buttons that only the keyboard and screen readers find:
-// Space takes a book, the arrows move it, Space puts it down. Without 3D: the plain bookcase.
+// Space takes a book, the arrows move it, Space puts it down, T turns it. Without 3D: the plain bookcase.
 // Effects: loads the room (network) and draws it on the graphics card, 30
 // times per second.
 export function LibraryRoom({
@@ -99,7 +103,7 @@ export function LibraryRoom({
           return
         }
         shown = taken
-        place.append(taken.canvas)
+        place.append(taken.view)
         taken.start({
           tag,
           onHover: setHovered,
@@ -118,7 +122,7 @@ export function LibraryRoom({
     return () => {
       here = false
       shown?.stop()
-      shown?.canvas.remove()
+      shown?.view.remove()
       leave?.()
     }
   }, [])
@@ -163,6 +167,11 @@ export function LibraryRoom({
         setHeld(book.id)
         setSpoken(`${book.title} est attrapé.`)
       }
+      return
+    }
+    if (event.key.toLowerCase() === 't' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      const { pose = 'standing' } = room.turn(index)[index] ?? {}
+      setSpoken(`${book.title} est ${POSES[pose]}.`)
       return
     }
     if (held !== book.id) {
@@ -219,7 +228,7 @@ export function LibraryRoom({
       </Books>
       <Unseen id={helpId}>
         Pour déplacer un livre, appuyer sur Espace, puis utiliser les flèches. Appuyer de nouveau sur Espace pour le
-        déposer, ou sur Échap pour annuler.
+        déposer, ou sur Échap pour annuler. Appuyer sur T pour le tourner : debout, allongé ou de face.
       </Unseen>
       <Unseen role="status">{spoken}</Unseen>
       {/* For the keyboard. It has no name on purpose: the rug is a surprise. */}
