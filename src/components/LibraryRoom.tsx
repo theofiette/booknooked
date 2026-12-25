@@ -5,7 +5,8 @@ import type { Fabric } from '../domain/fabric'
 import type { Book } from '../domain/types'
 import { serifTitle } from '../theme/mixins'
 import { bookTag, overlay } from '../theme/room/look'
-import type { ChosenPlace, Room } from '../theme/room/room'
+import type { Room } from '../theme/room/room'
+import type { ChosenPlace } from '../theme/room/space'
 import { Bookcase } from './Bookcase'
 
 /** Arrows: steps to the right, shelves down. */
@@ -16,21 +17,26 @@ const STEPS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowDown: [0, 1],
 }
 
+/** Shown when a book cannot be turned. */
+const NO_ROOM = 'Pas assez de place sur cette étagère pour tourner ce livre.'
+
 /** How a book is put, for screen readers. */
 const POSES: Readonly<Record<Pose, string>> = { standing: 'debout', lying: 'allongé', facing: 'de face' }
 
 // LibraryRoom
-// Inputs: books, the books of one year in reading order; label, their name
+// Inputs: books, the books of one year that have room, in reading order; label, their name
 // for screen readers; onOpen, called when the user chooses a book;
-// onArrange, called with the place of every book when one was moved,
-// which tells if it was saved; onNear,
+// onArrange, called with the place of every book when one was moved, or of
+// all the others when one was taken out, which tells if it was saved; onNear,
 // called when the view comes close to the shelves (true) or moves away; rug,
 // the fabric of the rug; onRug, called by a click on it. Nothing on screen
 // tells that the rug can be clicked: it is a surprise.
 // Output: a 3D room on a winter night, the books on its shelves. The view
 // comes closer when the mouse is on the bookcase, and a paper tag tells
 // about the book under it. A book can be dragged to
-// another place, and a right click turns it: standing, lying, cover out. The
+// another place, or out of the bookcase, and a right click turns it: standing, lying, cover out. When
+// its shelf is too full for that, a message says so until the user does
+// something else. The
 // books are also buttons that only the keyboard and screen readers find:
 // Space takes a book, the arrows move it, Space puts it down, T turns it. Without 3D: the plain bookcase.
 // Effects: loads the room (network) and draws it on the graphics card, 30
@@ -59,6 +65,7 @@ export function LibraryRoom({
   const [failed, setFailed] = useState(false)
   const [hovered, setHovered] = useState<number | null>(null)
   const [held, setHeld] = useState<string | null>(null) // by the keyboard: id of the book
+  const [noRoom, setNoRoom] = useState(false) // the last turn was not possible
   const [spoken, setSpoken] = useState('') // for screen readers
   const helpId = useId()
 
@@ -69,7 +76,16 @@ export function LibraryRoom({
       onOpen(book)
     }
   })
+  const hover = useEffectEvent((index: number | null) => {
+    setHovered(index)
+    setNoRoom(false)
+  })
+  const refuseTurn = useEffectEvent(() => {
+    setNoRoom(true)
+    setSpoken(NO_ROOM)
+  })
   const arrange = useEffectEvent(async (places: ChosenPlace[]) => {
+    setNoRoom(false)
     if (!(await onArrange(places))) {
       room?.showBooks(books) // back where they were
     }
@@ -106,7 +122,8 @@ export function LibraryRoom({
         place.append(taken.view)
         taken.start({
           tag,
-          onHover: setHovered,
+          onHover: hover,
+          onNoRoom: refuseTurn,
           onNear: near,
           onOpen: open,
           onArrange: (places) => void arrange(places),
@@ -154,6 +171,7 @@ export function LibraryRoom({
     if (!room) {
       return
     }
+    setNoRoom(false)
     if (event.key === ' ') {
       event.preventDefault() // Space would open the book
       if (event.repeat) {
@@ -170,8 +188,10 @@ export function LibraryRoom({
       return
     }
     if (event.key.toLowerCase() === 't' && !event.metaKey && !event.ctrlKey && !event.altKey) {
-      const { pose = 'standing' } = room.turn(index)[index] ?? {}
-      setSpoken(`${book.title} est ${POSES[pose]}.`)
+      const turned = room.turn(index)
+      if (turned) {
+        setSpoken(`${book.title} est ${POSES[turned[index]?.pose ?? 'standing']}.`)
+      }
       return
     }
     if (held !== book.id) {
@@ -211,6 +231,7 @@ export function LibraryRoom({
               type="button"
               onFocus={(event) => event.target.matches(':focus-visible') && room?.pointAt(i)}
               onBlur={() => {
+                setNoRoom(false)
                 room?.pointAt(null)
                 if (held === b.id) {
                   letGo(b, false)
@@ -231,6 +252,7 @@ export function LibraryRoom({
         déposer, ou sur Échap pour annuler. Appuyer sur T pour le tourner : debout, allongé ou de face.
       </Unseen>
       <Unseen role="status">{spoken}</Unseen>
+      {noRoom && <NoRoom aria-hidden="true">{NO_ROOM}</NoRoom>}
       {/* For the keyboard. It has no name on purpose: the rug is a surprise. */}
       <Hidden type="button" onClick={onRug} />
       <Tag ref={tagRef} $shown={book !== undefined} aria-hidden="true">
@@ -288,6 +310,22 @@ const Books = styled.ul`
 
 const Unseen = styled.p`
   ${outOfSight}
+`
+
+// On the same paper as the tag of a book: readable over the spines.
+const NoRoom = styled.p`
+  position: absolute;
+  right: 0;
+  bottom: ${overlay.top};
+  left: 0;
+  width: fit-content;
+  margin: 0 auto;
+  padding: ${bookTag.padding};
+  border-top: ${bookTag.border};
+  background: ${bookTag.background};
+  color: ${bookTag.text};
+  filter: ${bookTag.shadow};
+  pointer-events: none;
 `
 
 const Hidden = styled.button`

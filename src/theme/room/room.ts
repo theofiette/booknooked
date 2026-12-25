@@ -12,7 +12,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import type { Fabric } from '../../domain/fabric'
 import type { Book } from '../../domain/types'
 import { arrangeBooks, moveOnShelves, turnOnShelf, type BookPlace } from '../../domain/shelves'
-import { createBooks, placeAt, shelfSpace, sized, type ShelfBook } from './books'
+import { createBooks, placeAt, type ShelfBook } from './books'
 import { roomModel } from './files'
 import { createFlames, createLamps, flicker } from './fire'
 import { bookShape, bookTag, finish, lamps, motion, print } from './look'
@@ -20,6 +20,7 @@ import { createMaterials } from './materials'
 import { createNight } from './night'
 import places from './places.json'
 import { finishDrawing, finishVertex } from './shaders'
+import { chosenPlaces, shelfSpace, sized, type ChosenPlace } from './space'
 
 const FILES = 70 // about; the total is only known at the end
 const LENS = 30 // field of view, in degrees
@@ -33,13 +34,11 @@ export interface RoomHost {
   onHover: (index: number | null) => void
   onNear: (near: boolean) => void // the camera comes to the bookcase, or leaves
   onOpen: (index: number) => void // click on a book
-  onArrange: (places: ChosenPlace[]) => void // a book was moved: the place of every book
+  onArrange: (places: ChosenPlace[]) => void // a book was moved: the place of every book; without the one taken out
+  onNoRoom: () => void // a book could not be turned: its shelf is full
   onRug: () => void // click on the rug
   onLost: () => void // the graphics card gave up: the room can no longer be shown
 }
-
-/** Place of a book, as it is saved. */
-export type ChosenPlace = Required<Pick<Book, 'id' | 'shelf' | 'shelfPlace'>> & Pick<Book, 'shelfPose' | 'shelfLevel'>
 
 export interface Room {
   view: HTMLElement // the drawing, and the real covers behind it
@@ -57,8 +56,8 @@ export interface Room {
   take: (index: number) => void
   /** Moves it: steps to the right, shelves down. Out: the places it would give, or null without a book in hand. */
   carry: (right: number, down: number) => readonly BookPlace[] | null
-  /** Turns a book, in hand or on its shelf: standing, lying, cover out. Out: the places of the books. */
-  turn: (index: number) => readonly BookPlace[]
+  /** Turns a book, in hand or on its shelf: standing, lying, cover out. Out: the places of the books, or null if its shelf is too full. */
+  turn: (index: number) => readonly BookPlace[] | null
   /** Puts it where it is (true), or back (false). Out: the places of the books. */
   putDown: (keep: boolean) => readonly BookPlace[]
   /** Frees the graphics card. The room cannot be used afterwards. */
@@ -262,28 +261,24 @@ async function buildRoom(
   /** Keeps new places, and has them saved. */
   const keepPlaces = (places: readonly BookPlace[]) => {
     spots = places
-    host?.onArrange(
-      places.flatMap(({ row, left, pose, level }, i) => {
-        const id = ids[i]
-        return id === undefined
-          ? []
-          : [
-              {
-                id,
-                shelf: row,
-                shelfPlace: Math.min(1, left / shelfSpace.length),
-                shelfPose: pose === 'standing' ? undefined : pose,
-                shelfLevel: level === 0 ? undefined : level,
-              },
-            ]
-      }),
-    )
+    host?.onArrange(chosenPlaces(ids, places))
+  }
+  /** Takes the held book out of the bookcase; the page then shows the others. */
+  const takeOut = () => {
+    const id = held && ids[held.book]
+    putDown(false)
+    host?.onArrange(chosenPlaces(ids, spots).filter((place) => place.id !== id))
   }
   const turn = (index: number) => {
     if (held) {
       const { book, places } = held
       const row = places[book]?.row ?? 0
-      const pose = turnOnShelf(places, book, shelfSpace)[book]?.pose
+      const next = turnOnShelf(places, book, shelfSpace)
+      const pose = next[book]?.pose
+      if (next === places) {
+        host?.onNoRoom()
+        return null
+      }
       if (pose) {
         held.base = held.base.map((place, i) => (i === book ? { ...place, pose, level: 0 } : place))
         aim(row, held.aimed)
@@ -291,10 +286,12 @@ async function buildRoom(
       return held.places
     }
     const next = turnOnShelf(spots, index, shelfSpace)
-    if (next !== spots) {
-      keepPlaces(next)
-      books.arrange(standing, spots)
+    if (next === spots) {
+      host?.onNoRoom()
+      return null
     }
+    keepPlaces(next)
+    books.arrange(standing, spots)
     return spots
   }
   const putDown = (keep: boolean) => {
@@ -344,7 +341,11 @@ async function buildRoom(
   const release = () => {
     pressed = null
     if (held?.grip) {
-      putDown(underMouse().onCase)
+      if (underMouse().onCase) {
+        putDown(true)
+      } else {
+        takeOut()
+      }
     }
   }
   const cancel = () => {
@@ -628,7 +629,8 @@ async function buildRoom(
     stop,
     showBooks: (list) => {
       const key = JSON.stringify(list.map(({ id, title, authors, pageCount, coverUrl }) => [id, title, authors, pageCount, coverUrl]))
-      const next = arrangeBooks(list.map(sized), shelfSpace)
+      // Every book has a place: the page leaves out those without room.
+      const next = arrangeBooks(list.map(sized), shelfSpace).flatMap((place) => place ?? [])
       const sameWidths = next.every(({ width }, i) => Math.abs(width - (standing[i]?.width ?? 0)) < 1e-9)
       if (key === shownKey && sameWidths) {
         if (JSON.stringify(next) !== JSON.stringify(spots)) {
@@ -642,10 +644,18 @@ async function buildRoom(
       pressed = null
       turned = null
       shownKey = key
+      const known = new Set(ids)
+      const fewer = list.length < known.size && list.every(({ id }) => known.has(id))
       ids = list.map(({ id }) => id)
       spots = next
       setHovered(null)
       standing = books.show(list, spots)
+      if (fewer) {
+        // A book was taken out: the others are already there, they do not slide in again.
+        for (const book of standing) {
+          book.drop = 0
+        }
+      }
       renderer.shadowMap.needsUpdate = true
     },
     showRug: materials.dressRug,

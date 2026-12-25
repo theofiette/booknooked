@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { listReturn, parseScrollPlace, parseListPlace, parseSagasPlace, parseSagaTarget, type AddedBookPageState, type BookPageState, type GoalBookPageState, type SagaBookPageState, type StatisticsBookPageState } from './listReturn'
+import { listReturn, parseScrollPlace, parseListPlace, parseSagasPlace, parseSagaTarget, type AddedBookPageState, type BookPageState, type GoalBookPageState, type HomeBookPageState, type SagaBookPageState, type TimelineBookPageState } from './listReturn'
 
 const place = { scroll: 700, tagsOpen: true }
 
@@ -52,8 +52,19 @@ describe('listReturn', () => {
   })
 
   it('leads back to the statistics as they were left', () => {
-    const state: StatisticsBookPageState = { timelineSearch: '?vue=statistiques&annee=2025', timelinePlace: { scroll: 300 } }
+    const state: TimelineBookPageState = { timelineSearch: '?vue=statistiques&annee=2025', timelinePlace: { scroll: 300 } }
     expect(listReturn(state)).toEqual({ to: '/chronologie?vue=statistiques&annee=2025', state: { scroll: 300 } })
+  })
+
+  it('leads back to the timeline as it was left', () => {
+    const state: TimelineBookPageState = { timelineSearch: '', timelinePlace: { scroll: 120 } }
+    expect(listReturn(state)).toEqual({ to: '/chronologie', state: { scroll: 120 } })
+  })
+
+  it('leads back to the home page, on the same year', () => {
+    const state: HomeBookPageState = { homeSearch: '?annee=2025' }
+    expect(listReturn(state)).toEqual({ to: '/?annee=2025' })
+    expect(listReturn({ homeSearch: '' })).toEqual({ to: '/' })
   })
 
   it('leads back to the Sagas view as it was left', () => {

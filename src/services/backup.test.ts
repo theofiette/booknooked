@@ -116,6 +116,11 @@ describe('parseBackup', () => {
     expect(parse({ ...validBackup(), goals }).goals).toEqual(goals)
   })
 
+  it('reads back a book taken out of the bookcase', () => {
+    const out: Book = { ...book, id: 'b2', shelfOut: true }
+    expect(parse({ ...validBackup(), books: [book, out] }).books[1]).toEqual(out)
+  })
+
   it('accepts an empty library, and a book whose tag no longer exists', () => {
     expect(parse({ ...validBackup(), books: [], tagCategories: [], tags: [] }).books).toEqual([])
     expect(parse({ ...validBackup(), tags: [] }).books).toHaveLength(1)
@@ -166,6 +171,7 @@ describe('parseBackup', () => {
     ['an invalid volume number', { volume: 1.25 }],
     ['a negative shelf', { shelf: -1 }],
     ['an unknown way to put a book on its shelf', { shelfPose: 'upside down' }],
+    ['a wrong mark of a book out of the bookcase', { shelfOut: 'yes' }],
     ['a negative level in a pile', { shelfLevel: -1 }],
     ['a place outside its shelf', { shelf: 0, shelfPlace: 1.2 }],
     ['a row that is not whole', { bandRow: 1.5 }],

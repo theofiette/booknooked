@@ -4,6 +4,9 @@
 import { formatRating } from './bookList'
 import type { Book } from './types'
 
+/** The same sum in another order is not exactly the same number. */
+const ROUNDING = 1e-9
+
 /** Size of the bookcase, in any unit as long as it is always the same. */
 export interface ShelfSpace {
   length: number // of one shelf
@@ -24,19 +27,39 @@ export interface ShelfPlace {
 
 /**
  * Places books side by side, shelf after shelf. A thick book has a thick
- * spine. When a year has too many books, all the spines get thinner until
- * everything fits: no book is ever left out.
+ * spine, always the same. Once the last shelf is full, a book goes to the
+ * end of the first shelf with room, if there is one.
  * In: the number of pages of each book (may be unknown), the bookcase.
- * Out: one place per book. Effects: none.
+ * Out: one place per book, undefined without room. Effects: none.
  */
-export function placeOnShelves(pageCounts: readonly (number | undefined)[], space: ShelfSpace): ShelfPlace[] {
-  const widths = pageCounts.map((pages) => widthOf(pages, space))
-  for (let scale = 1; ; scale *= 0.97) {
-    const places = fill(widths.map((width) => width * scale), { ...space, gap: space.gap * scale })
-    if ((places.at(-1)?.row ?? 0) < space.rows) {
-      return places
+export function placeOnShelves(
+  pageCounts: readonly (number | undefined)[],
+  space: ShelfSpace,
+): (ShelfPlace | undefined)[] {
+  const { length, rows, gap, leanRoom } = space
+  const ends = Array.from({ length: rows }, () => 0)
+  const fits = (row: number, width: number) => (ends[row] ?? Infinity) + width <= length + ROUNDING
+  let current = 0
+  let last: ShelfPlace | undefined
+  const places = pageCounts.map((pages) => {
+    const width = widthOf(pages, space)
+    if (!fits(current, width) && current < rows - 1) {
+      current += 1
     }
+    const row = fits(current, width) ? current : ends.findIndex((_, i) => fits(i, width))
+    const left = ends[row]
+    if (left === undefined) {
+      return undefined
+    }
+    ends[row] = left + width + gap
+    last = { left, width, row, leans: false }
+    return last
+  })
+  // A book alone on its shelf has nothing to lean on.
+  if (last && last.left > 0 && last.left + last.width + gap + leanRoom < length) {
+    last.leans = true
   }
+  return places
 }
 
 /**
@@ -94,7 +117,7 @@ function blockOf(books: Block['books'], left: number): Block {
 
 /** Tells if one more block fits on a shelf. In: the shelf, the length of the block, the bookcase. Out: true if it fits. Effects: none. */
 function hasRoom(shelf: readonly Block[], width: number, { length, gap }: Pick<ShelfSpace, 'length' | 'gap'>): boolean {
-  return shelf.reduce((sum, b) => sum + b.width + gap, width) <= length
+  return shelf.reduce((sum, b) => sum + b.width + gap, width) <= length + ROUNDING
 }
 
 /**
@@ -119,15 +142,19 @@ function placesOf(shelves: readonly (readonly Block[])[]): BookPlace[] {
 /**
  * Places the books of a year where the user put them, with the gaps left
  * between them. A book never moved goes to the end of the first shelf with
- * room. When there is no room left, the gaps close, then all the books get
- * smaller: none is ever left out. Without any chosen place, see
+ * room, closing the gaps if it must. The books keep their size: one that
+ * finds no room gets no place. Without any chosen place, see
  * placeOnShelves.
- * In: the books in reading order, the bookcase. Out: one place per book.
- * Effects: none.
+ * In: the books in reading order, the bookcase. Out: one place per book,
+ * undefined without room. Without the books that got none, the others get
+ * the same places. Effects: none.
  */
-export function arrangeBooks(books: readonly ShelvedBook[], space: PileSpace): BookPlace[] {
-  if (!books.some((book) => book.shelf !== undefined)) {
-    return placeOnShelves(books.map((book) => book.pageCount), space).map((spot, i) => ({
+export function arrangeBooks(books: readonly ShelvedBook[], space: PileSpace): (BookPlace | undefined)[] {
+  if (books.some((book) => book.shelf !== undefined)) {
+    return settle(books, space)
+  }
+  return placeOnShelves(books.map((book) => book.pageCount), space).map((spot, i) =>
+    spot && {
       ...spot,
       height: books[i]?.height ?? 0,
       depth: books[i]?.depth ?? 0,
@@ -135,14 +162,45 @@ export function arrangeBooks(books: readonly ShelvedBook[], space: PileSpace): B
       level: 0,
       under: 0,
       room: spot.width,
-    }))
-  }
-  for (let scale = 1; ; scale *= 0.97) {
-    const places = settle(books, scale, space)
-    if (places) {
-      return places
-    }
-  }
+    },
+  )
+}
+
+/**
+ * Finds the books of a year that stand in the bookcase.
+ * In: the books in reading order; sized, which gives the size of a book; the
+ * bookcase. Out: the same books, without those taken out by the user and
+ * those without room. Effects: none.
+ */
+export function booksThatFit(
+  books: readonly Book[],
+  sized: (book: Book) => ShelvedBook,
+  space: PileSpace,
+): Book[] {
+  const wanted = books.filter((book) => !book.shelfOut)
+  const places = arrangeBooks(wanted.map(sized), space)
+  return wanted.filter((_, i) => places[i])
+}
+
+/**
+ * Tells if a book taken out can come back without driving another one out.
+ * In: the books of the year in reading order, the id of the one to put back,
+ * the size of a book, the bookcase. Out: true if there is room. Effects:
+ * none.
+ */
+export function fitsWith(
+  books: readonly Book[],
+  id: string,
+  sized: (book: Book) => ShelvedBook,
+  space: PileSpace,
+): boolean {
+  const before = booksThatFit(books, sized, space)
+  const after = new Set(
+    booksThatFit(books.map((book) => (book.id === id ? { ...book, shelfOut: undefined } : book)), sized, space).map(
+      (book) => book.id,
+    ),
+  )
+  return after.has(id) && before.every((book) => after.has(book.id))
 }
 
 /** The bookcase, when books can be piled. */
@@ -151,16 +209,13 @@ export interface PileSpace extends ShelfSpace {
 }
 
 /**
- * Places books of a known scale.
- * In: the books, the scale of their spines, the bookcase. Out: one place per
- * book, or undefined if they do not fit. Effects: none.
+ * Places books when the user chose some of the places.
+ * In: the books, the bookcase. Out: one place per book, undefined without
+ * room. Effects: none.
  */
-function settle(books: readonly ShelvedBook[], scale: number, space: PileSpace): BookPlace[] | undefined {
-  const { length, rows, clearance } = space
-  const gap = space.gap * scale
+function settle(books: readonly ShelvedBook[], space: PileSpace): (BookPlace | undefined)[] {
+  const { length, rows, clearance, gap } = space
   const all = books.map((book, index) => {
-    const pose: Pose = (book.shelf !== undefined && book.shelfPose) || 'standing'
-    const turned = pose === 'standing' ? 1 : scale // a thin book that stands keeps its height
     const place: BookPlace = {
       left: 0,
       row: 0,
@@ -168,40 +223,41 @@ function settle(books: readonly ShelvedBook[], scale: number, space: PileSpace):
       level: 0,
       under: 0,
       room: 0,
-      pose,
-      width: widthOf(book.pageCount, space) * scale,
-      height: book.height * turned,
-      depth: book.depth * turned,
+      pose: (book.shelf !== undefined && book.shelfPose) || 'standing',
+      width: widthOf(book.pageCount, space),
+      height: book.height,
+      depth: book.depth,
     }
     return { index, place, book }
   })
   const shelves: Block[][] = Array.from({ length: rows }, () => [])
+  const isChosen = ({ book }: (typeof all)[number]) => shelves[book.shelf ?? -1] !== undefined
+  const chosen = all
+    .filter(isChosen)
+    .sort(
+      (a, b) =>
+        (a.book.shelfPlace ?? 0) - (b.book.shelfPlace ?? 0) || (a.book.shelfLevel ?? 0) - (b.book.shelfLevel ?? 0),
+    )
+  // A shelf too full for a book, saved when full years had thinner books: it
+  // looks for another place, before the books never moved.
   const waiting: typeof all = []
-  const inOrder = [...all].sort(
-    (a, b) => (a.book.shelfPlace ?? 0) - (b.book.shelfPlace ?? 0) || (a.book.shelfLevel ?? 0) - (b.book.shelfLevel ?? 0),
-  )
-  for (const { index, place, book } of inOrder) {
-    const shelf = shelves[book.shelf ?? -1]
-    if (!shelf) {
-      continue
-    }
+  for (const item of chosen) {
+    const { index, place, book } = item
+    const shelf = shelves[book.shelf ?? -1] ?? []
     const left = (book.shelfPlace ?? 0) * length
     const pile = shelf.findIndex((b) => b.left === left && place.pose === 'lying' && b.books[0]?.place.pose === 'lying')
     const below = shelf[pile]
-    if (below && heightOf(below.books) + place.width <= clearance) {
-      shelf[pile] = blockOf([...below.books, { index, place }], left)
+    const onPile = below && heightOf(below.books) + place.width <= clearance
+    const block = blockOf(onPile ? [...below.books, { index, place }] : [{ index, place }], left)
+    if (!hasRoom(onPile ? shelf.filter((b) => b !== below) : shelf, block.width, space)) {
+      waiting.push({ ...item, place: { ...place, pose: 'standing' } })
+    } else if (onPile) {
+      shelf[pile] = block
     } else {
-      shelf.push(blockOf([{ index, place }], left))
+      shelf.push(block)
     }
   }
-  for (const item of all) {
-    if (!shelves[item.book.shelf ?? -1]) {
-      waiting.push(item)
-    }
-  }
-  if (!shelves.every((shelf) => hasRoom(shelf.slice(1), shelf[0]?.width ?? 0, { length, gap }))) {
-    return undefined
-  }
+  waiting.push(...all.filter((item) => !isChosen(item)))
   const spread = shelves.map((shelf) => standApart(shelf, length, gap))
   for (const { index, place } of waiting) {
     const endOf = (shelf: readonly Block[]) => {
@@ -210,15 +266,15 @@ function settle(books: readonly ShelvedBook[], scale: number, space: PileSpace):
     }
     let row = spread.findIndex((shelf) => endOf(shelf) + place.width <= length)
     if (row < 0) {
-      row = spread.findIndex((shelf) => hasRoom(shelf, place.width, { length, gap }))
+      row = spread.findIndex((shelf) => hasRoom(shelf, place.width, space))
     }
     const shelf = spread[row]
-    if (!shelf) {
-      return undefined
+    if (shelf) {
+      spread[row] = standApart([...shelf, blockOf([{ index, place }], endOf(shelf))], length, gap)
     }
-    spread[row] = standApart([...shelf, blockOf([{ index, place }], endOf(shelf))], length, gap)
   }
-  return placesOf(spread)
+  const places = placesOf(spread)
+  return books.map((_, i) => places[i])
 }
 
 /**
@@ -259,10 +315,10 @@ export function moveOnShelves(
   moving: number,
   row: number,
   middle: number,
-  space: Pick<PileSpace, 'length' | 'gap' | 'rows' | 'clearance'>,
+  space: Pick<PileSpace, 'length' | 'rows' | 'gap' | 'clearance'>,
   piles = true,
 ): BookPlace[] | undefined {
-  const { length, gap, rows, clearance } = space
+  const { length, rows, clearance, gap } = space
   const place = places[moving]
   if (!place || row < 0 || row >= rows) {
     return undefined
@@ -280,13 +336,13 @@ export function moveOnShelves(
   const below = others[pile]
   if (below) {
     const higher = blockOf([...below.books, { index: moving, place }], below.left)
-    if (hasRoom(others.filter((b) => b !== below), higher.width, space)) {
+    if (hasRoom(others.filter((b) => b !== below), higher.width, { length, gap })) {
       shelves[row] = standApart(others.map((b) => (b === below ? higher : b)), length, gap)
       return placesOf(shelves)
     }
   }
   const width = spanOf(place)
-  if (!hasRoom(others, width, space)) {
+  if (!hasRoom(others, width, { length, gap })) {
     return undefined
   }
   const left = Math.max(0, Math.min(middle - width / 2, length - width))
@@ -339,7 +395,7 @@ function blocksOf(places: readonly BookPlace[], without: number, rows: number): 
 export function turnOnShelf(
   places: readonly BookPlace[],
   turning: number,
-  space: Pick<PileSpace, 'length' | 'gap' | 'rows' | 'clearance'>,
+  space: Pick<PileSpace, 'length' | 'rows' | 'gap' | 'clearance'>,
 ): readonly BookPlace[] {
   const place = places[turning]
   if (!place) {
@@ -372,27 +428,6 @@ export function describePlace(places: readonly BookPlace[], titles: readonly str
   })
   const neighbour = before === undefined ? 'en premier' : `${level > 0 ? 'sur' : 'après'} ${titles[before] ?? ''}`
   return `l’étagère ${row + 1}, ${neighbour}`
-}
-
-/**
- * Fills shelves from left to right, as many as needed.
- * In: the widths of the books, the bookcase. Out: their places.
- * Effects: none.
- */
-function fill(widths: readonly number[], { length, gap, leanRoom }: ShelfSpace): ShelfPlace[] {
-  let left = 0
-  let row = 0
-  return widths.map((width, i) => {
-    if (left > 0 && left + width > length) {
-      left = 0
-      row += 1
-    }
-    const place = { left, width, row, leans: false }
-    left += width + gap
-    // A book alone on its shelf has nothing to lean on.
-    place.leans = i === widths.length - 1 && place.left > 0 && left + leanRoom < length
-    return place
-  })
 }
 
 /**

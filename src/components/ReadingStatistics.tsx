@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import styled from 'styled-components'
-import { parseScrollPlace, type ScrollPlace, type StatisticsBookPageState } from '../app/listReturn'
+import { parseScrollPlace, type ScrollPlace, type TimelineBookPageState } from '../app/listReturn'
 import { bookPath, paths } from '../app/routes'
 import { monthStatistics, parseMonth, withoutDateSentence, yearsRead, yearStatistics } from '../domain/statistics'
 import type { Book } from '../domain/types'
@@ -70,7 +70,7 @@ export function ReadingStatistics({
   // « back ».
   function openBook(book: Book) {
     const left: ScrollPlace = { scroll: root.current?.closest('main')?.scrollTop ?? 0 }
-    const state: StatisticsBookPageState = { timelineSearch: location.search, timelinePlace: left }
+    const state: TimelineBookPageState = { timelineSearch: location.search, timelinePlace: left }
     void navigate(paths.timeline + location.search, { replace: true, state: left })
     void navigate(bookPath(book.id), { state })
   }

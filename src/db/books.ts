@@ -242,11 +242,14 @@ export async function deleteBook(id: string): Promise<void> {
  * Saves the places chosen in the bookcase of the home page.
  * In: the books, each with its shelf (0 = top), its left edge, as a share of
  * the shelf, how it is put there (absent = standing) and its level in a pile
- * (absent = 0). Out: a promise resolved when done. Effects: database, all or
- * nothing. Throws if a place is not in the bookcase or if a book is missing.
+ * (absent = 0); out, the ids of the books that are not in the bookcase:
+ * they stay out until they are put back, still read. Out: a promise resolved
+ * when done. Effects: database, all or nothing. Throws if a place is not in
+ * the bookcase or if a book is missing.
  */
 export async function placeInBookcase(
   places: readonly (Required<Pick<Book, 'id' | 'shelf' | 'shelfPlace'>> & Pick<Book, 'shelfPose' | 'shelfLevel'>)[],
+  out: readonly string[] = [],
 ): Promise<void> {
   await db.transaction('rw', db.books, async () => {
     for (const { id, shelf, shelfPlace, shelfPose, shelfLevel } of places) {
@@ -258,6 +261,32 @@ export async function placeInBookcase(
       }
       await db.books.update(id, { shelf, shelfPlace, shelfPose, shelfLevel })
     }
+    for (const id of out) {
+      if (!(await db.books.get(id))) {
+        throw new Error(`Book not found: ${id}`)
+      }
+      await db.books.update(id, {
+        shelfOut: true,
+        shelf: undefined,
+        shelfPlace: undefined,
+        shelfPose: undefined,
+        shelfLevel: undefined,
+      })
+    }
+  })
+}
+
+/**
+ * Lets a book back in the bookcase; the app places it.
+ * In: the id of the book. Out: a promise resolved when done. Effects:
+ * database. Throws if the book is missing.
+ */
+export async function putBackInBookcase(id: string): Promise<void> {
+  await db.transaction('rw', db.books, async () => {
+    if (!(await db.books.get(id))) {
+      throw new Error(`Book not found: ${id}`)
+    }
+    await db.books.update(id, { shelfOut: undefined })
   })
 }
 
@@ -295,6 +324,7 @@ async function saveInLists(before: Book, after: Book): Promise<Book> {
     delete saved.shelfPlace
     delete saved.shelfPose
     delete saved.shelfLevel
+    delete saved.shelfOut
   }
   if (listOfBook(before) === listOfBook(after)) {
     await db.books.put(saved)

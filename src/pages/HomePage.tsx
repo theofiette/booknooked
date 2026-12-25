@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import styled from 'styled-components'
+import type { HomeBookPageState } from '../app/listReturn'
 import { bookPath } from '../app/routes'
 import { Icon } from '../components/Icon'
 import { IconButton } from '../components/IconButton'
@@ -9,25 +10,27 @@ import { PageTitle } from '../components/PageTitle'
 import { placeInBookcase } from '../db/books'
 import { fabricOfYear } from '../domain/fabric'
 import { parseYear, yearShelves } from '../domain/home'
+import type { Book } from '../domain/types'
 import { useBooks } from '../hooks/useBooks'
 import { useFabric } from '../hooks/useFabric'
-import type { ChosenPlace } from '../theme/room/room'
 import { overlay } from '../theme/room/look'
+import { booksInCase, type ChosenPlace } from '../theme/room/space'
 
 // HomePage
 // Inputs: the year, read from the address (#/?annee=2025), so that « back »
-// from a book finds it again; absent = the current year.
+// and « Retour » from a book find it again; absent = the current year.
 // Output: the home page (#/), the first one shown: a 3D reading room that
 // fills the window, its shelves holding the books finished during one
-// year. The arrows go through the years since 2026; an arrow only shows
+// year, as long as there is room, without those taken out on their page. The arrows go through the years since 2026; an arrow only shows
 // when there is a year on its side. A click on a book opens its page, a
-// book can be dragged to another place on the shelves,
+// book can be dragged to another place on the shelves, or out of them,
 // and a click on the rug puts its fabric behind all the pages.
 // Effects: database (live reads; the places of the books); navigation (address updates, book page);
 // localStorage (the chosen fabric).
 export function HomePage() {
   const books = useBooks()
   const navigate = useNavigate()
+  const location = useLocation()
   const [currentYear] = useState(() => new Date().getFullYear())
   const [params, setParams] = useSearchParams()
   const chosenYear = parseYear(params.get('annee')) ?? currentYear
@@ -40,6 +43,7 @@ export function HomePage() {
   const found = shelves.findIndex((s) => s.year === chosenYear)
   const index = found >= 0 ? found : shelves.findIndex((s) => s.year === currentYear)
   const shelf = shelves[index]
+  const shown = useMemo(() => booksInCase(shelf?.books ?? []), [shelf])
   const before = shelves[index - 1]
   const after = shelves[index + 1]
 
@@ -50,13 +54,23 @@ export function HomePage() {
     setParams(year === currentYear ? {} : { annee: String(year) }, { replace: true })
   }
 
+  // openBook
+  // In: the book clicked. Out: nothing.
+  // Effects: navigation to its page, whose « Retour » leads back to this year.
+  function openBook(book: Book) {
+    const state: HomeBookPageState = { homeSearch: location.search }
+    void navigate(bookPath(book.id), { state })
+  }
+
   // arrange
-  // In: the place of every book of the year. Out: a promise: true if they
-  // were saved. Effects: database; shows an error if it fails.
+  // In: the place of every book to keep in the bookcase. Out: a promise: true if they
+  // were saved. The other books of the year stay out. Effects: database; shows an error if it fails.
   async function arrange(places: ChosenPlace[]): Promise<boolean> {
     setSaveFailed(false)
     try {
-      await placeInBookcase(places)
+      const inside = new Set(places.map(({ id }) => id))
+      const out = (shelf?.books ?? []).map(({ id }) => id).filter((id) => !inside.has(id))
+      await placeInBookcase(places, out)
       return true
     } catch (error) {
       console.error('Could not save the bookcase', error)
@@ -69,9 +83,9 @@ export function HomePage() {
     <Frame data-full-window>
       {books && shelf && (
         <LibraryRoom
-          books={shelf.books}
+          books={shown}
           label={`Livres lus en ${shelf.year}`}
-          onOpen={(book) => void navigate(bookPath(book.id))}
+          onOpen={openBook}
           onArrange={arrange}
           onNear={setNear}
           rug={fabricOfYear(shelf.year)}

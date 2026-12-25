@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import styled from 'styled-components'
 import { listReturn } from '../app/listReturn'
+import { BookcaseButton } from '../components/BookcaseButton'
 import { BookCover } from '../components/BookCover'
 import { BookSaga } from '../components/BookSaga'
 import { BookForm } from '../components/BookForm'
@@ -35,7 +36,8 @@ import { capsLabel, serifTitle } from '../theme/mixins'
 // BookPage
 // Inputs: the book id, read from the address (#/livres/:id).
 // Output: the book page: « Retour »; in a column on the left,
-// the cover, title and authors, its saga on a small bookmark, status with its quick changes, month
+// the cover, title and authors, its saga on a small bookmark, status with its quick changes, a button
+// that takes a book read out of the bookcase of the home page or puts it back, month
 // planned for a book to read, libraries that have it and a link to the
 // catalog of Paris before it is started, reading dates once it is started, then
 // half-star rating for a book read
@@ -257,6 +259,7 @@ function BookDetails({
               </Select>
             </Field>
             <StatusActions book={book} checkbox={book.status === 'a_lire'} onStatus={changeStatus} />
+            {books && <BookcaseButton book={book} books={books} onSave={track} />}
             {book.status === 'a_lire' && (
               <PlanField book={book} books={books ?? []} onSave={(plannedFor) => void save({ plannedFor })} />
             )}

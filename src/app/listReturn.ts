@@ -33,8 +33,8 @@ export interface SagaBookPageState {
   sagasPlace: SagasPlace
 }
 
-/** What the Objectifs page, or the statistics of the timeline page, looked
- * like, besides what the address says. */
+/** What the Objectifs page, or a view of the timeline page, looked like,
+ * besides what the address says. */
 export interface ScrollPlace {
   scroll: number // how far the page was scrolled, in pixels
 }
@@ -45,9 +45,14 @@ export interface GoalBookPageState {
   goalsPlace: ScrollPlace
 }
 
-/** State of a book's page opened from the statistics of the timeline page. */
-export interface StatisticsBookPageState {
-  timelineSearch: string // query of that page's address, e.g. '?vue=statistiques'
+/** State of a book's page opened from the home page. */
+export interface HomeBookPageState {
+  homeSearch: string // query of that page's address, e.g. '?annee=2025'; may be ''
+}
+
+/** State of a book's page opened from the timeline page, in either view. */
+export interface TimelineBookPageState {
+  timelineSearch: string // query of that page's address, e.g. '?vue=statistiques'; may be ''
   timelinePlace: ScrollPlace
 }
 
@@ -97,7 +102,7 @@ export function parseSagasPlace(state: unknown): SagasPlace | undefined {
 }
 
 /**
- * Reads the place of the Objectifs page, or of the statistics, from the router's state.
+ * Reads the place of the Objectifs page, or of the timeline page, from the router's state.
  * In: the state, of unknown origin. Out: the place, or undefined when
  * there is none (page opened from the navigation). Effects: none.
  */
@@ -118,13 +123,17 @@ export function parseSagaTarget(state: unknown): string | undefined {
  * Computes where « Retour » leads.
  * In: the state of the book's page, of unknown origin. Out: the address of
  * the add-a-book page with its search, when the book was opened from it;
- * the sagas, the Objectifs page or the statistics as they were left, when
- * it was opened from there; else the address and the state of the list as it was left, or the plain
- * list when the book was opened from elsewhere. Effects: none.
+ * the home page on the same year, the sagas, the Objectifs page or the
+ * timeline page as they were left, when it was opened from there; else the
+ * address and the state of the list as it was left, or the plain list when
+ * the book was opened from elsewhere. Effects: none.
  */
 export function listReturn(state: unknown): { to: string; state?: ListPlace | SagasPlace | ScrollPlace } {
   if (isRecord(state) && typeof state.addSearch === 'string') {
     return { to: paths.addBook + state.addSearch }
+  }
+  if (isRecord(state) && typeof state.homeSearch === 'string') {
+    return { to: paths.home + state.homeSearch }
   }
   const sagasPlace = isRecord(state) ? parseSagasPlace(state.sagasPlace) : undefined
   if (sagasPlace) {
