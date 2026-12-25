@@ -109,6 +109,7 @@ export interface Book {
   shelfPlace?: number // left edge of the book, share of the shelf's length (0 to 1); only with shelf
   shelfPose?: 'lying' | 'facing' // absent = standing, spine out; only with shelf
   shelfLevel?: number // lying books with the same place make a pile; absent = on the shelf itself
+  shelfOut?: true // read, but kept out of the bookcase; never with shelf
   bandRow?: number // row chosen on the horizontal timeline, 0 = top; absent = placed by the app
   // Reading dates, 'YYYY-MM-DD'. Planned or real depending on the status
   // (see domain/readingDates.ts); absent = not known, or not planned.

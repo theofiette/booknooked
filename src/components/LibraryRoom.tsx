@@ -5,7 +5,8 @@ import type { Fabric } from '../domain/fabric'
 import type { Book } from '../domain/types'
 import { serifTitle } from '../theme/mixins'
 import { bookTag, overlay } from '../theme/room/look'
-import type { ChosenPlace, Room } from '../theme/room/room'
+import type { Room } from '../theme/room/room'
+import type { ChosenPlace } from '../theme/room/space'
 import { Bookcase } from './Bookcase'
 
 /** Arrows: steps to the right, shelves down. */
@@ -23,17 +24,17 @@ const NO_ROOM = 'Pas assez de place sur cette étagère pour tourner ce livre.'
 const POSES: Readonly<Record<Pose, string>> = { standing: 'debout', lying: 'allongé', facing: 'de face' }
 
 // LibraryRoom
-// Inputs: books, the books of one year in reading order; label, their name
+// Inputs: books, the books of one year that have room, in reading order; label, their name
 // for screen readers; onOpen, called when the user chooses a book;
-// onArrange, called with the place of every book when one was moved,
-// which tells if it was saved; onNear,
+// onArrange, called with the place of every book when one was moved, or of
+// all the others when one was taken out, which tells if it was saved; onNear,
 // called when the view comes close to the shelves (true) or moves away; rug,
 // the fabric of the rug; onRug, called by a click on it. Nothing on screen
 // tells that the rug can be clicked: it is a surprise.
 // Output: a 3D room on a winter night, the books on its shelves. The view
 // comes closer when the mouse is on the bookcase, and a paper tag tells
 // about the book under it. A book can be dragged to
-// another place, and a right click turns it: standing, lying, cover out. When
+// another place, or out of the bookcase, and a right click turns it: standing, lying, cover out. When
 // its shelf is too full for that, a message says so until the user does
 // something else. The
 // books are also buttons that only the keyboard and screen readers find:

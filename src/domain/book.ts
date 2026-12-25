@@ -17,7 +17,7 @@ export interface NewBookInput {
 }
 
 /** Place of a book in the bookcase of the home page. */
-type ShelfField = 'shelf' | 'shelfPlace' | 'shelfPose' | 'shelfLevel'
+type ShelfField = 'shelf' | 'shelfPlace' | 'shelfPose' | 'shelfLevel' | 'shelfOut'
 
 /** Fields that callers may change on an existing book. */
 export type BookChanges = Partial<

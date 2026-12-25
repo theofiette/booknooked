@@ -1,7 +1,7 @@
 // Books of the 3D room: a hollow cover, a block of pages and a printed
 // spine, all built from the title and the number of pages.
 import * as THREE from 'three'
-import { spineTitle, varyNeighbours, type BookPlace, type Pose, type ShelvedBook } from '../../domain/shelves'
+import { spineTitle, varyNeighbours, type BookPlace, type Pose } from '../../domain/shelves'
 import type { Book } from '../../domain/types'
 import { stableIndex, stablePick } from '../../domain/variety'
 import { bookShape, coverEdge, covers, print, type Cover } from './look'
@@ -36,26 +36,6 @@ export interface ShelfBook {
 
 const { case: bookcase } = places
 const SHELF_START = bookcase.x - bookcase.w / 2 + bookShape.shelfMargin
-
-/** The bookcase, for the functions that place the books. */
-export const shelfSpace = {
-  length: bookcase.w - 2 * bookShape.shelfMargin,
-  rows: bookcase.rows,
-  minWidth: bookShape.minWidth,
-  maxWidth: bookShape.maxWidth,
-  gap: bookShape.gap,
-  leanRoom: bookShape.leanRoom,
-  clearance: bookShape.clearance,
-}
-
-/** Size of a book, always the same for a title. In: the book. Out: it, with its height and depth. Effects: none. */
-export function sized(book: Book): Book & ShelvedBook {
-  return {
-    ...book,
-    height: stablePick(`${book.title}h`, bookShape.heights),
-    depth: 0.4 + 0.012 * stableIndex(book.title, 4),
-  }
-}
 
 /** Height of a shelf. In: its number, 0 = top. Out: the height in the room. Effects: none. */
 function floorOf(row: number): number {

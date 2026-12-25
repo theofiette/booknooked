@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { addBlock, setBlockText } from '../domain/readingSheet'
-import { addBook, deleteBook, DuplicateBookError, editReadingSheet, getBook, listBooks, placeInPlan, placeInBookcase, placeOnBand, setBookTag, updateBook } from './books'
+import { addBook, deleteBook, DuplicateBookError, editReadingSheet, getBook, listBooks, placeInPlan, placeInBookcase, placeOnBand, putBackInBookcase, setBookTag, updateBook } from './books'
 import { dayOf } from '../domain/readingDates'
 import { UNDATED } from '../domain/readingPlan'
 import { db, openDatabase } from './database'
@@ -483,6 +483,27 @@ describe('placeInBookcase', () => {
     await expect(placeInBookcase([good, { id, shelf: 0, shelfPlace: 1.5 }])).rejects.toThrow('Invalid place')
     await expect(placeInBookcase([good, { ...good, id: 'gone' }])).rejects.toThrow('Book not found')
     expect((await getBook(id))?.shelf).toBeUndefined()
+  })
+
+  it('takes books out, still read, and lets them back in', async () => {
+    const [kept, gone] = [await addRead('A'), await addRead('B')]
+    const before = await getBook(gone)
+    await placeInBookcase([{ id: kept, shelf: 0, shelfPlace: 0 }, { id: gone, shelf: 0, shelfPlace: 0.5, shelfPose: 'lying' }])
+    await placeInBookcase([{ id: kept, shelf: 0, shelfPlace: 0 }], [gone])
+    expect(await getBook(gone)).toEqual({ ...before, shelfOut: true })
+    expect(await getBook(kept)).toMatchObject({ shelf: 0, shelfPlace: 0 })
+    await putBackInBookcase(gone)
+    expect(await getBook(gone)).toEqual(before)
+    await expect(placeInBookcase([{ id: kept, shelf: 1, shelfPlace: 0 }], ['missing'])).rejects.toThrow('Book not found')
+    expect((await getBook(kept))?.shelf).toBe(0)
+    await expect(putBackInBookcase('missing')).rejects.toThrow('Book not found')
+  })
+
+  it('forgets that a book was taken out when it changes year or is no longer read', async () => {
+    const id = await addRead('A')
+    await placeInBookcase([], [id])
+    expect((await updateBook(id, { rating: 4 })).shelfOut).toBe(true)
+    expect((await updateBook(id, { endDate: '2027-01-02' })).shelfOut).toBeUndefined()
   })
 
   it('forgets the place when the book changes year or is no longer read', async () => {

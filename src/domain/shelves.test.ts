@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { arrangeBooks, describePlace, moveOnShelves, placeOnShelves, spineTitle, tagLines, turnOnShelf, varyNeighbours, type BookPlace, type Pose } from './shelves'
+import { createBook } from './book'
+import { arrangeBooks, booksThatFit, describePlace, fitsWith, moveOnShelves, placeOnShelves, spineTitle, tagLines, turnOnShelf, varyNeighbours, type BookPlace, type Pose } from './shelves'
+import type { Book } from './types'
 
 const space = { length: 100, rows: 2, minWidth: 10, maxWidth: 30, gap: 0, leanRoom: 20, clearance: 45 }
 const size = { height: 40, depth: 30 }
@@ -10,26 +12,29 @@ describe('placeOnShelves', () => {
   })
 
   it('makes the spine follow the number of pages', () => {
-    expect(placeOnShelves([50, 400, 900], space).map((p) => p.width)).toEqual([10, 20, 30])
-    expect(placeOnShelves([undefined, 0], space).map((p) => Math.round(p.width))).toEqual([18, 18])
+    expect(placeOnShelves([50, 400, 900], space).map((p) => p?.width)).toEqual([10, 20, 30])
+    expect(placeOnShelves([undefined, 0], space).map((p) => Math.round(p?.width ?? 0))).toEqual([18, 18])
   })
 
   it('goes on to the next shelf when one is full', () => {
     const places = placeOnShelves([700, 700, 700, 700], space)
-    expect(places.map((p) => [p.left, p.row])).toEqual([[0, 0], [30, 0], [60, 0], [0, 1]])
+    expect(places.map((p) => [p?.left, p?.row])).toEqual([[0, 0], [30, 0], [60, 0], [0, 1]])
   })
 
-  it('makes every spine thinner rather than leaving books out', () => {
-    const places = placeOnShelves(Array.from({ length: 60 }, () => 700), space)
-    expect(places).toHaveLength(60)
-    expect(Math.max(...places.map((p) => p.row))).toBe(1)
-    expect(places.every((p) => p.left + p.width <= space.length)).toBe(true)
+  it('keeps the size of the books: those without room get no place', () => {
+    const places = placeOnShelves([700, 700, 700, 700, 700, 700, 700], space)
+    expect(places.map((p) => p?.width)).toEqual([30, 30, 30, 30, 30, 30, undefined])
+  })
+
+  it('still finds room for a thin book once the last shelf is full', () => {
+    const places = placeOnShelves([700, 700, 700, 700, 700, 700, 700, 50, 50, 50], space)
+    expect(places.slice(6).map((p) => p && [p.row, p.left])).toEqual([undefined, [1, 90], [0, 90], undefined])
   })
 
   it('leans only the last book, with room and a neighbour', () => {
-    expect(placeOnShelves([100, 100], space).map((p) => p.leans)).toEqual([false, true])
-    expect(placeOnShelves([100], space).map((p) => p.leans)).toEqual([false])
-    expect(placeOnShelves([700, 700, 700], space).map((p) => p.leans)).toEqual([false, false, false])
+    expect(placeOnShelves([100, 100], space).map((p) => p?.leans)).toEqual([false, true])
+    expect(placeOnShelves([100], space).map((p) => p?.leans)).toEqual([false])
+    expect(placeOnShelves([700, 700, 700], space).map((p) => p?.leans)).toEqual([false, false, false])
   })
 })
 
@@ -38,10 +43,10 @@ describe('arrangeBooks', () => {
   const books = (...places: ([number, number] | null)[]) =>
     places.map((place) => ({ pageCount: 400, ...size, ...(place ? { shelf: place[0], shelfPlace: place[1] } : {}) }))
   const seen = (...places: ([number, number] | null)[]) =>
-    arrangeBooks(books(...places), space).map((p) => [p.row, Math.round(p.left)])
+    arrangeBooks(books(...places), space).map((p) => p && [p.row, Math.round(p.left)])
 
   it('does as before without any chosen place', () => {
-    expect(arrangeBooks(books(null, null), space)).toMatchObject(placeOnShelves([400, 400], space))
+    expect(arrangeBooks(books(null, null), space)).toMatchObject(placeOnShelves([400, 400], space) as object[])
   })
 
   it('keeps the gaps', () => {
@@ -61,25 +66,65 @@ describe('arrangeBooks', () => {
   it('closes the gaps when there is no room left', () => {
     const full = Array.from({ length: 4 }, (): [number, number] => [1, 0])
     const places = seen([0, 0], [0, 0.4], [0, 0.8], ...full, null, null, null)
-    expect(places.filter(([row]) => row === 0).map(([, left]) => left).sort((x = 0, y = 0) => x - y)).toEqual([0, 20, 40, 60, 80])
+    expect(places.filter((p) => p?.[0] === 0).map((p) => p?.[1]).sort((x = 0, y = 0) => x - y)).toEqual([0, 20, 40, 60, 80])
   })
 
   it('keeps the piles, and the books that show their cover', () => {
     const lying = { ...size, pageCount: 400, shelf: 1, shelfPlace: 0.1, shelfPose: 'lying' as const }
     const places = arrangeBooks([{ ...lying, shelfLevel: 1 }, lying, { ...lying, shelfPlace: 0.6, shelfPose: 'facing' }], space)
-    expect(places.map((p) => [p.left, p.level, p.under, p.room])).toEqual([[10, 1, 20, 40], [10, 0, 0, 40], [60, 0, 0, 30]])
+    expect(places.map((p) => [p?.left, p?.level, p?.under, p?.room])).toEqual([[10, 1, 20, 40], [10, 0, 0, 40], [60, 0, 0, 30]])
   })
 
-  it('never leaves a book out', () => {
-    const places = arrangeBooks(Array.from({ length: 40 }, () => ({ pageCount: 700, ...size, shelf: 0, shelfPlace: 0.5 })), space)
-    expect(places.filter(Boolean)).toHaveLength(40)
-    expect(places.every((p) => p.left >= 0 && p.left + p.width <= space.length + 1e-9 && p.row < space.rows)).toBe(true)
+  it('gives another shelf to books saved on one too full, then none', () => {
+    const places = seen(...Array.from({ length: 11 }, (): [number, number] => [0, 0]))
+    expect(places.filter((p) => p?.[0] === 0)).toHaveLength(5)
+    expect(places.filter((p) => p?.[0] === 1)).toHaveLength(5)
+    expect(places[10]).toBeUndefined()
+  })
+})
+
+describe('the books of a full year', () => {
+  /** A read book. In: its number, its fields. Out: the book. Effects: none. */
+  const read = (n: number, fields: Partial<Book> = {}): Book => ({
+    ...createBook({ title: `Livre ${n}`, authors: [], pageCount: 100 + ((n * 137) % 600) }, `b${n}`, '2026-01-01T10:00:00.000Z'),
+    ...fields,
+  })
+  const sized = (book: Book) => ({ ...book, ...size })
+  const tight = { ...space, gap: 1 }
+  const ids = (books: readonly Book[]) => books.map((book) => book.id)
+
+  it('leaves out those without room, and the others keep their places without them', () => {
+    const poses = [undefined, 'lying', 'facing'] as const
+    const some = (n: number): Partial<Book> =>
+      n % 3 === 0 ? {} : { shelf: n % 2, shelfPlace: ((n * 7) % 10) / 10, shelfPose: poses[n % 5] }
+    for (const fields of [() => ({}), some]) {
+      for (const count of [5, 12, 30, 61]) {
+        const books = Array.from({ length: count }, (_, i) => read(i, fields(i)))
+        const inside = booksThatFit(books, sized, tight)
+        const all = arrangeBooks(books.map(sized), tight).filter((place) => place !== undefined)
+        const places = arrangeBooks(inside.map(sized), tight)
+        expect(places).toEqual(all)
+        expect(all.every((p) => p.left >= 0 && p.left + p.room <= tight.length + 1e-6 && p.row < tight.rows)).toBe(true)
+      }
+    }
+  })
+
+  it('leaves out a book taken out, which can come back', () => {
+    const books = [read(1), read(2, { shelfOut: true }), read(3)]
+    expect(ids(booksThatFit(books, sized, space))).toEqual(['b1', 'b3'])
+    expect(fitsWith(books, 'b2', sized, space)).toBe(true)
+  })
+
+  it('does not put a book back when another one would have to leave', () => {
+    const books = Array.from({ length: 10 }, (_, n) => read(n, { pageCount: 400 }))
+    expect(fitsWith([read(20, { pageCount: 400, shelfOut: true }), ...books], 'b20', sized, space)).toBe(false)
+    expect(fitsWith([read(20, { pageCount: 400, shelfOut: true }), ...books.slice(1)], 'b20', sized, space)).toBe(true)
   })
 })
 
 /** A book 20 thick. In: its left edge, its shelf, its pose, its level in a pile. Out: its place. Effects: none. */
 const put = (left: number, row = 0, pose: Pose = 'standing', level = 0): BookPlace => ({
-  ...size, left, row, pose, level, width: 20, leans: false, gap: 0, under: 20 * level, room: pose === 'lying' ? 40 : pose === 'facing' ? 30 : 20,
+  ...size, left, row, pose, level, width: 20, leans: false, under: 20 * level, room: pose === 'lying' ? 40 : pose === 'facing' ? 30 : 20,
 })
 /** In: places. Out: their left edges. Effects: none. */
 const lefts = (places: readonly { left: number }[] | undefined) => places?.map((p) => p.left)
@@ -101,11 +146,11 @@ describe('moveOnShelves', () => {
     expect(lefts(moveOnShelves(shelf(0, 80), 0, 0, 210, space))).toEqual([80, 60])
   })
 
-  it('moves every book on its own shelf, even when a full year makes them thinner', () => {
+  it('moves every book on its own shelf, even when the bookcase is full', () => {
     const tight = { ...space, gap: 1 }
-    for (const count of [12, 30, 61]) {
+    for (const count of [5, 12, 30]) {
       const books = Array.from({ length: count }, (_, i) => ({ pageCount: 100 + ((i * 137) % 600), ...size }))
-      const places = arrangeBooks(books, tight)
+      const places = arrangeBooks(books, tight).filter((place) => place !== undefined)
       places.forEach(({ row, left, width }, i) => {
         const moved = moveOnShelves(places, i, row, left + width, tight)
         expect(moved?.[i]?.row).toBe(row)

@@ -236,6 +236,7 @@ function hasBookFields(value: unknown): value is Omit<Book, 'sheet'> & { sheet?:
     isOptional(value.shelfPlace, isShare) &&
     isOptional(value.shelfPose, (p): p is 'lying' | 'facing' => p === 'lying' || p === 'facing') &&
     isOptional(value.shelfLevel, isPosition) &&
+    isOptional(value.shelfOut, (o): o is true => o === true) &&
     isOptional(value.bandRow, isPosition) &&
     isOptional(value.startDate, isDay) &&
     isOptional(value.endDate, isDay) &&
