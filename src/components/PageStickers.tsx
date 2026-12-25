@@ -1,6 +1,6 @@
 import styled, { css } from 'styled-components'
 import { paths, type AppPath } from '../app/routes'
-import { gingham, pageStickers, sticker, type StickerPlace } from '../theme/whimsical/look'
+import { gingham, pageStickers, sticker, tapeTops, type StickerPlace } from '../theme/whimsical/look'
 
 // PageStickers
 // Inputs: page, the address of the page shown (paths.book for any book).
@@ -17,7 +17,7 @@ export function PageStickers({ page }: { page: string }) {
   }
   return (
     <Layer aria-hidden="true">
-      {page !== paths.book && <Tape />}
+      {page !== paths.book && <Tape $top={tapeTops[page as AppPath]} />}
       {places.map((place) => (
         <Sticker key={place.image} src={place.image} alt="" $place={place} />
       ))}
@@ -52,9 +52,9 @@ const Sticker = styled.img<{ $place: StickerPlace }>`
   `}
 `
 
-const Tape = styled.div`
+const Tape = styled.div<{ $top?: string }>`
   position: absolute;
-  top: ${gingham.top};
+  top: ${({ $top }) => $top};
   left: ${gingham.left};
   width: ${gingham.width};
   height: ${gingham.height};
