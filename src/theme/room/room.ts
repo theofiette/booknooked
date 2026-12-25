@@ -11,7 +11,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import type { Fabric } from '../../domain/fabric'
 import type { Book } from '../../domain/types'
-import { createBooks, type ShelfBook } from './books'
+import { arrangeBooks, moveOnShelves, turnOnShelf, type BookPlace } from '../../domain/shelves'
+import { createBooks, placeAt, shelfSpace, sized, type ShelfBook } from './books'
 import { roomModel } from './files'
 import { createFlames, createLamps, flicker } from './fire'
 import { bookShape, bookTag, finish, lamps, motion, print } from './look'
@@ -32,22 +33,34 @@ export interface RoomHost {
   onHover: (index: number | null) => void
   onNear: (near: boolean) => void // the camera comes to the bookcase, or leaves
   onOpen: (index: number) => void // click on a book
+  onArrange: (places: ChosenPlace[]) => void // a book was moved: the place of every book
   onRug: () => void // click on the rug
   onLost: () => void // the graphics card gave up: the room can no longer be shown
 }
 
+/** Place of a book, as it is saved. */
+export type ChosenPlace = Required<Pick<Book, 'id' | 'shelf' | 'shelfPlace'>> & Pick<Book, 'shelfPose' | 'shelfLevel'>
+
 export interface Room {
-  canvas: HTMLCanvasElement
-  /** Starts drawing, once the canvas is in the page. */
+  view: HTMLElement // the drawing, and the real covers behind it
+  /** Starts drawing, once the view is in the page. */
   start: (host: RoomHost) => void
   /** Stops drawing; the room can be started again. */
   stop: () => void
-  /** Replaces the books. Does nothing if they are the same. */
+  /** Replaces the books, or moves them if only their places changed. */
   showBooks: (books: readonly Book[]) => void
   /** Changes the fabric of the rug. */
   showRug: (fabric: Fabric) => void
   /** Points at a book, as the mouse does; null = none. For the keyboard. */
   pointAt: (index: number | null) => void
+  /** Takes a book in hand, for the keyboard. */
+  take: (index: number) => void
+  /** Moves it: steps to the right, shelves down. Out: the places it would give, or null without a book in hand. */
+  carry: (right: number, down: number) => readonly BookPlace[] | null
+  /** Turns a book, in hand or on its shelf: standing, lying, cover out. Out: the places of the books. */
+  turn: (index: number) => readonly BookPlace[]
+  /** Puts it where it is (true), or back (false). Out: the places of the books. */
+  putDown: (keep: boolean) => readonly BookPlace[]
   /** Frees the graphics card. The room cannot be used afterwards. */
   dispose: () => void
 }
@@ -60,7 +73,7 @@ export interface Room {
  */
 export async function createRoom(onProgress: (percent: number) => void): Promise<Room> {
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const renderer = new THREE.WebGLRenderer({ powerPreference: 'high-performance' })
+  const renderer = new THREE.WebGLRenderer({ alpha: true, powerPreference: 'high-performance' })
   const canvas = renderer.domElement
   try {
     return await buildRoom(renderer, canvas, still, onProgress)
@@ -69,6 +82,15 @@ export async function createRoom(onProgress: (percent: number) => void): Promise
     renderer.forceContextLoss()
     throw error
   }
+}
+
+/** A book in hand. */
+interface Held {
+  book: number
+  grip: THREE.Vector2 | null // from the mouse to its center; null = held by the keyboard
+  aimed: number // middle asked for with the keyboard, even where neighbours stop it
+  base: readonly BookPlace[] // of all the books, before the move
+  places: readonly BookPlace[] // the same, if it is put down now
 }
 
 /** Second half of createRoom, once WebGL works. */
@@ -123,6 +145,10 @@ async function buildRoom(
   const night = createNight(materials)
   const burning = createFlames()
   const books = createBooks(materials, still)
+  const view = document.createElement('div')
+  view.style.cssText = 'position:absolute;inset:0'
+  canvas.style.position = 'relative' // over the covers
+  view.append(books.covers, canvas)
   scene.add(lampObjects, night.objects, burning.objects, books.shelf)
 
   await loaded
@@ -195,6 +221,12 @@ async function buildRoom(
   let host: RoomHost | null = null
   let standing: ShelfBook[] = []
   let shownKey = ''
+  let ids: string[] = []
+  let spots: readonly BookPlace[] = []
+  let pressed: { book: number; x: number; y: number } | null = null // not moved yet
+  let held: Held | null = null
+  let turned: { book: number; x: number; y: number } | null = null // by the last right click
+  let justMoved = false // the click that ends a move opens nothing
   let hovered: number | null = null
   let pointed: number | null = null // by the keyboard
   let inside = false // the mouse is on the bookcase
@@ -205,6 +237,127 @@ async function buildRoom(
   const zone = new THREE.Mesh(new THREE.BoxGeometry(CASE.w + 0.16, CASE_TOP - 0.45, 0.1))
   zone.position.set(CASE.x, (CASE_TOP + 0.6) / 2, CASE.d)
   zone.updateMatrixWorld()
+
+  // ---------- moving a book ----------
+  const setCursor = () => {
+    canvas.style.cursor = held?.grip ? 'grabbing' : hovered !== null && pointed === null ? 'pointer' : ''
+  }
+  /** Shows the books as they would be with the held one there; a full shelf changes nothing. */
+  const aim = (row: number, middle: number) => {
+    const next = held && moveOnShelves(held.base, held.book, row, middle, shelfSpace)
+    if (held && next) {
+      held.places = next
+      books.arrange(standing, next)
+    }
+    return next
+  }
+  const take = (book: number, grip: Held['grip']) => {
+    const spot = spots[book]
+    if (spot) {
+      turned = null
+      held = { book, grip, aimed: spot.left + spot.room / 2, base: spots, places: spots }
+      setCursor()
+    }
+  }
+  /** Keeps new places, and has them saved. */
+  const keepPlaces = (places: readonly BookPlace[]) => {
+    spots = places
+    host?.onArrange(
+      places.flatMap(({ row, left, pose, level }, i) => {
+        const id = ids[i]
+        return id === undefined
+          ? []
+          : [
+              {
+                id,
+                shelf: row,
+                shelfPlace: Math.min(1, left / shelfSpace.length),
+                shelfPose: pose === 'standing' ? undefined : pose,
+                shelfLevel: level === 0 ? undefined : level,
+              },
+            ]
+      }),
+    )
+  }
+  const turn = (index: number) => {
+    if (held) {
+      const { book, places } = held
+      const row = places[book]?.row ?? 0
+      const pose = turnOnShelf(places, book, shelfSpace)[book]?.pose
+      if (pose) {
+        held.base = held.base.map((place, i) => (i === book ? { ...place, pose, level: 0 } : place))
+        aim(row, held.aimed)
+      }
+      return held.places
+    }
+    const next = turnOnShelf(spots, index, shelfSpace)
+    if (next !== spots) {
+      keepPlaces(next)
+      books.arrange(standing, spots)
+    }
+    return spots
+  }
+  const putDown = (keep: boolean) => {
+    if (held) {
+      const { places } = held
+      held = null
+      if (keep && places !== spots) {
+        keepPlaces(places)
+      }
+      books.arrange(standing, spots)
+      setCursor()
+    }
+    return spots
+  }
+  /** Point under the mouse at some depth. */
+  const pointAtDepth = (z: number, point: THREE.Vector3) => {
+    ray.setFromCamera(mouse, camera)
+    return point.copy(ray.ray.direction).multiplyScalar((z - ray.ray.origin.z) / ray.ray.direction.z).add(ray.ray.origin)
+  }
+  const press = (event: PointerEvent) => {
+    followMouse(event)
+    justMoved = false
+    const { book } = underMouse()
+    pressed =
+      event.pointerType === 'mouse' && event.button === 0 && book !== null && !held
+        ? { book, x: event.clientX, y: event.clientY }
+        : null
+  }
+  const drag = (event: PointerEvent) => {
+    followMouse(event)
+    if (!pressed || Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < motion.grip) {
+      return
+    }
+    const { group, middle } = standing[pressed.book] ?? {}
+    if (group && middle) {
+      const box = canvas.getBoundingClientRect()
+      const now = mouse.clone()
+      mouse.set(((pressed.x - box.left) / box.width) * 2 - 1, 1 - ((pressed.y - box.top) / box.height) * 2)
+      const from = pointAtDepth(group.position.z, new THREE.Vector3())
+      mouse.copy(now)
+      canvas.setPointerCapture(event.pointerId)
+      take(pressed.book, new THREE.Vector2(middle.x - from.x, middle.y - from.y))
+      justMoved = true
+    }
+    pressed = null
+  }
+  const release = () => {
+    pressed = null
+    if (held?.grip) {
+      putDown(underMouse().onCase)
+    }
+  }
+  const cancel = () => {
+    pressed = null
+    if (held?.grip) {
+      putDown(false)
+    }
+  }
+  const escape = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      cancel()
+    }
+  }
 
   const followMouse = (event: PointerEvent | MouseEvent) => {
     const box = canvas.getBoundingClientRect()
@@ -234,6 +387,10 @@ async function buildRoom(
   }
   const click = (event: MouseEvent) => {
     followMouse(event)
+    if (justMoved) {
+      justMoved = false
+      return
+    }
     const { onCase, book } = underMouse()
     if (book !== null) {
       host?.onOpen(book)
@@ -245,10 +402,24 @@ async function buildRoom(
       }
     }
   }
+  const rightClick = (event: MouseEvent) => {
+    followMouse(event)
+    const { clientX: x, clientY: y } = event
+    // Once turned, a book may no longer be under a mouse that has not moved.
+    const book = turned && Math.hypot(x - turned.x, y - turned.y) < motion.grip ? turned.book : underMouse().book
+    if (book !== null || held) {
+      event.preventDefault() // no menu of the browser over a book
+    }
+    if (book !== null && !held) {
+      pressed = null
+      turn(book)
+      turned = { book, x, y }
+    }
+  }
   const setHovered = (book: number | null) => {
     if (book !== hovered) {
       hovered = book
-      canvas.style.cursor = book !== null && pointed === null ? 'pointer' : ''
+      setCursor()
       host?.onHover(book)
     }
   }
@@ -262,14 +433,33 @@ async function buildRoom(
     event.preventDefault()
     host?.onLost()
   }
-  canvas.addEventListener('pointermove', followMouse)
-  canvas.addEventListener('pointerdown', followMouse)
+  canvas.addEventListener('pointermove', drag)
+  canvas.addEventListener('pointerdown', press)
+  canvas.addEventListener('pointerup', release)
+  canvas.addEventListener('pointercancel', cancel)
   canvas.addEventListener('pointerleave', leave)
   canvas.addEventListener('click', click)
+  canvas.addEventListener('contextmenu', rightClick)
   canvas.addEventListener('webglcontextlost', lost)
 
   // Runs at every image, not when the mouse moves: the camera moves too.
   const readPointer = (seconds: number) => {
+    if (held) {
+      setInside(true)
+      setHovered(null) // its tag would hide the shelves
+      const { grip } = held
+      if (grip) {
+        const at = pointAtDepth(0.5, corner)
+        const { row, middle } = placeAt(at.x + grip.x, at.y + grip.y)
+        if (underMouse().onCase) {
+          aim(row, middle)
+        } else {
+          held.places = spots
+          books.arrange(standing, spots)
+        }
+      }
+      return
+    }
     if (pointed !== null) {
       setInside(true)
       setHovered(pointed < standing.length ? pointed : null)
@@ -303,7 +493,7 @@ async function buildRoom(
     const halfHeight = HALF_VIEW * (close - 0.5)
     const low = CASE.bottom + halfHeight - 0.12
     const high = Math.max(low, CASE_TOP - halfHeight + 0.8)
-    const target = pointed === null ? undefined : standing[pointed]?.group.position.y
+    const target = pointed === null ? undefined : standing[pointed]?.home.y
     if (target !== undefined) {
       height += (clamp(target, low, high) - height) * step(motion.climb, seconds)
     } else if (mouseHere) {
@@ -321,22 +511,59 @@ async function buildRoom(
 
   const moveBooks = (seconds: number) => {
     let sliding = false
+    const shift = step(motion.shift, seconds)
     standing.forEach((book, i) => {
       book.pull += ((i === hovered ? 1 : 0) - book.pull) * step(motion.pull, seconds)
       if (book.drop > 0) {
         book.drop = Math.max(0, book.drop - (seconds * motion.settle) / (1 + i * 0.03))
         sliding = true
       }
-      book.group.position.z = book.depth + book.pull * bookShape.pullOut + book.drop * book.drop * 0.45
-      book.group.rotation.x = book.pull * 0.05
+      const { group, middle, home, turn: aimedTurn, shade } = book
+      const facing = book.pose === 'facing' ? 1 : 0
+      const inHand = held?.book === i ? held : null
+      const { out, up, tilt } = bookShape.carried
+      book.carry += ((inHand ? 1 : 0) - book.carry) * step(motion.carry, seconds)
+      if (Math.abs(book.carry - (inHand ? 1 : 0)) < 0.002) {
+        book.carry = inHand ? 1 : 0
+      }
+      group.position.z =
+        book.depth -
+        facing * bookShape.facing.back +
+        Math.max(book.pull * bookShape.pullOut, book.carry * out) +
+        book.drop * book.drop * 0.45
+      if (inHand?.grip) {
+        const at = pointAtDepth(group.position.z, corner)
+        middle.set(at.x + inHand.grip.x, at.y + inHand.grip.y)
+      } else {
+        const lift = inHand ? up : 0
+        const dx = home.x - middle.x
+        const dy = home.y + lift - middle.y
+        const near = Math.abs(dx) + Math.abs(dy) < 0.001
+        middle.x += near ? dx : dx * shift
+        middle.y += near ? dy : dy * shift
+        sliding ||= !near
+      }
+      const { rotation } = group
+      const turning = Math.abs(aimedTurn.y - rotation.y) + Math.abs(aimedTurn.z - rotation.z) > 0.002
+      rotation.x = aimedTurn.x * -Math.sin(rotation.y) + Math.min(1, book.pull + book.carry) * 0.05
+      rotation.y += (aimedTurn.y - rotation.y) * shift
+      rotation.z += (aimedTurn.z + (inHand ? tilt : 0) - rotation.z) * shift
+      // Its middle is in the spine; cover out, it is in the cover.
+      group.position.x = middle.x + (Math.sin(rotation.y) * book.deep * group.scale.x) / 2
+      group.position.y = middle.y
+      sliding ||= turning
+      shade.visible = !inHand
+      sliding ||= inHand !== null || book.carry > 0
     })
     if (sliding) {
       renderer.shadowMap.needsUpdate = true
     }
   }
 
-  const moveTag = (tag: HTMLElement, { group, height: tall }: ShelfBook) => {
-    const { x, y, z } = group.position
+  const moveTag = (tag: HTMLElement, { group, middle, pose, width: thick, height: high }: ShelfBook) => {
+    const { x, y } = middle
+    const { z } = group.position
+    const tall = pose === 'lying' ? thick : high
     const width = canvas.clientWidth
     const down = (level: number) => ((1 - corner.set(x, level, z).project(camera).y) / 2) * canvas.clientHeight
     const under = down(y - tall / 2) + bookTag.gap
@@ -353,6 +580,7 @@ async function buildRoom(
     readPointer(seconds)
     moveCamera(seconds)
     moveBooks(seconds)
+    books.followCamera(camera, canvas.clientWidth, canvas.clientHeight)
     night.move(t)
     burning.move(t)
     grain.value = t
@@ -369,6 +597,9 @@ async function buildRoom(
   // ---------- what the page uses ----------
   const stop = () => {
     renderer.setAnimationLoop(null)
+    window.removeEventListener('keydown', escape)
+    pressed = null
+    putDown(false)
     pointed = null
     mouseHere = false
     setHovered(null)
@@ -378,9 +609,10 @@ async function buildRoom(
   }
 
   return {
-    canvas,
+    view,
     start: (newHost) => {
       host = newHost
+      window.addEventListener('keydown', escape)
       resize()
       let last = 0
       // The browser stops this loop by itself in a hidden tab.
@@ -395,23 +627,57 @@ async function buildRoom(
     },
     stop,
     showBooks: (list) => {
-      const key = JSON.stringify(list.map(({ id, title, authors, pageCount }) => [id, title, authors, pageCount]))
-      if (key !== shownKey) {
-        shownKey = key
-        setHovered(null)
-        standing = books.show(list)
-        renderer.shadowMap.needsUpdate = true
+      const key = JSON.stringify(list.map(({ id, title, authors, pageCount, coverUrl }) => [id, title, authors, pageCount, coverUrl]))
+      const next = arrangeBooks(list.map(sized), shelfSpace)
+      const sameWidths = next.every(({ width }, i) => Math.abs(width - (standing[i]?.width ?? 0)) < 1e-9)
+      if (key === shownKey && sameWidths) {
+        if (JSON.stringify(next) !== JSON.stringify(spots)) {
+          putDown(false)
+          spots = next
+          books.arrange(standing, spots)
+        }
+        return
       }
+      putDown(false)
+      pressed = null
+      turned = null
+      shownKey = key
+      ids = list.map(({ id }) => id)
+      spots = next
+      setHovered(null)
+      standing = books.show(list, spots)
+      renderer.shadowMap.needsUpdate = true
     },
     showRug: materials.dressRug,
     pointAt: (index) => {
       pointed = index
     },
+    take: (index) => {
+      putDown(false)
+      take(index, null)
+    },
+    carry: (right, down) => {
+      const place = held && !held.grip ? held.places[held.book] : undefined
+      if (!held || !place) {
+        return null
+      }
+      const { minWidth, length } = shelfSpace
+      const edge = place.room / 2 - minWidth
+      held.aimed = clamp(held.aimed + right * minWidth, edge, length - edge)
+      // A full shelf is jumped over.
+      let row = place.row + down
+      while (!aim(row, held.aimed) && down !== 0 && row > 0 && row < shelfSpace.rows - 1) {
+        row += down
+      }
+      return held.places
+    },
+    turn,
+    putDown,
     dispose: () => {
       stop()
       sizes.disconnect()
       canvas.removeEventListener('webglcontextlost', lost)
-      books.show([])
+      books.show([], [])
       reflections.dispose()
       bloom.dispose()
       composer.dispose()

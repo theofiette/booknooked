@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { addBlock, setBlockText } from '../domain/readingSheet'
-import { addBook, deleteBook, DuplicateBookError, editReadingSheet, getBook, listBooks, placeInPlan, placeOnBand, setBookTag, updateBook } from './books'
+import { addBook, deleteBook, DuplicateBookError, editReadingSheet, getBook, listBooks, placeInPlan, placeInBookcase, placeOnBand, setBookTag, updateBook } from './books'
 import { dayOf } from '../domain/readingDates'
 import { UNDATED } from '../domain/readingPlan'
 import { db, openDatabase } from './database'
@@ -450,5 +450,48 @@ describe('placeOnBand', () => {
     const { id } = await addBook({ title: 'A', authors: [], status: 'en_cours' })
     await placeOnBand(id, 3, [])
     expect((await updateBook(id, { status: 'a_lire' })).bandRow).toBeUndefined()
+  })
+})
+
+describe('placeInBookcase', () => {
+  /** Adds a book finished in 2026. In: its title. Out: its id. Effects: database. */
+  async function addRead(title: string): Promise<string> {
+    const { id } = await addBook({ title, authors: [], status: 'lu' })
+    await updateBook(id, { endDate: '2026-05-10' })
+    return id
+  }
+
+  it('saves the place of each book, and nothing else', async () => {
+    const id = await addRead('A')
+    const before = await getBook(id)
+    await placeInBookcase([{ id, shelf: 2, shelfPlace: 0.4 }])
+    expect(await getBook(id)).toEqual({ ...before, shelf: 2, shelfPlace: 0.4 })
+  })
+
+  it('saves how a book is put, and forgets it when it stands again', async () => {
+    const id = await addRead('A')
+    const before = await getBook(id)
+    await placeInBookcase([{ id, shelf: 0, shelfPlace: 0, shelfPose: 'lying', shelfLevel: 2 }])
+    expect(await getBook(id)).toMatchObject({ shelfPose: 'lying', shelfLevel: 2 })
+    await placeInBookcase([{ id, shelf: 0, shelfPlace: 0 }])
+    expect(await getBook(id)).toEqual({ ...before, shelf: 0, shelfPlace: 0 })
+  })
+
+  it('saves nothing when a place or a book is wrong', async () => {
+    const id = await addRead('A')
+    const good = { id, shelf: 1, shelfPlace: 0 }
+    await expect(placeInBookcase([good, { id, shelf: 0, shelfPlace: 1.5 }])).rejects.toThrow('Invalid place')
+    await expect(placeInBookcase([good, { ...good, id: 'gone' }])).rejects.toThrow('Book not found')
+    expect((await getBook(id))?.shelf).toBeUndefined()
+  })
+
+  it('forgets the place when the book changes year or is no longer read', async () => {
+    const id = await addRead('A')
+    await placeInBookcase([{ id, shelf: 1, shelfPlace: 0.2 }])
+    expect((await updateBook(id, { endDate: '2026-06-01' })).shelf).toBe(1)
+    const moved = await updateBook(id, { endDate: '2027-01-02' })
+    expect([moved.shelf, moved.shelfPlace]).toEqual([undefined, undefined])
+    await placeInBookcase([{ id, shelf: 1, shelfPlace: 0.2 }])
+    expect((await updateBook(id, { status: 'dnf' })).shelf).toBeUndefined()
   })
 })

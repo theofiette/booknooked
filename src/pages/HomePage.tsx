@@ -6,10 +6,12 @@ import { Icon } from '../components/Icon'
 import { IconButton } from '../components/IconButton'
 import { LibraryRoom } from '../components/LibraryRoom'
 import { PageTitle } from '../components/PageTitle'
+import { placeInBookcase } from '../db/books'
 import { fabricOfYear } from '../domain/fabric'
 import { parseYear, yearShelves } from '../domain/home'
 import { useBooks } from '../hooks/useBooks'
 import { useFabric } from '../hooks/useFabric'
+import type { ChosenPlace } from '../theme/room/room'
 import { overlay } from '../theme/room/look'
 
 // HomePage
@@ -18,9 +20,10 @@ import { overlay } from '../theme/room/look'
 // Output: the home page (#/), the first one shown: a 3D reading room that
 // fills the window, its shelves holding the books finished during one
 // year. The arrows go through the years since 2026; an arrow only shows
-// when there is a year on its side. A click on a book opens its page,
+// when there is a year on its side. A click on a book opens its page, a
+// book can be dragged to another place on the shelves,
 // and a click on the rug puts its fabric behind all the pages.
-// Effects: database (live reads); navigation (address updates, book page);
+// Effects: database (live reads; the places of the books); navigation (address updates, book page);
 // localStorage (the chosen fabric).
 export function HomePage() {
   const books = useBooks()
@@ -29,6 +32,7 @@ export function HomePage() {
   const [params, setParams] = useSearchParams()
   const chosenYear = parseYear(params.get('annee')) ?? currentYear
   const [near, setNear] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
   const [, setFabric] = useFabric()
   const shelves = useMemo(() => yearShelves(books ?? [], currentYear), [books, currentYear])
 
@@ -46,6 +50,21 @@ export function HomePage() {
     setParams(year === currentYear ? {} : { annee: String(year) }, { replace: true })
   }
 
+  // arrange
+  // In: the place of every book of the year. Out: a promise: true if they
+  // were saved. Effects: database; shows an error if it fails.
+  async function arrange(places: ChosenPlace[]): Promise<boolean> {
+    setSaveFailed(false)
+    try {
+      await placeInBookcase(places)
+      return true
+    } catch (error) {
+      console.error('Could not save the bookcase', error)
+      setSaveFailed(true)
+      return false
+    }
+  }
+
   return (
     <Frame data-full-window>
       {books && shelf && (
@@ -53,11 +72,13 @@ export function HomePage() {
           books={shelf.books}
           label={`Livres lus en ${shelf.year}`}
           onOpen={(book) => void navigate(bookPath(book.id))}
+          onArrange={arrange}
           onNear={setNear}
           rug={fabricOfYear(shelf.year)}
           onRug={() => setFabric(fabricOfYear(shelf.year))}
         />
       )}
+      {saveFailed && <Failed role="alert">La modification a échoué. Réessayer.</Failed>}
       <Header $near={near}>
         <YearButton
           type="button"
@@ -119,6 +140,16 @@ const Header = styled.header<{ $near: boolean }>`
     opacity: ${({ $near }) => ($near ? 1 : 0)};
     transition: opacity ${overlay.veilFade};
   }
+`
+
+const Failed = styled.p`
+  position: absolute;
+  right: 0;
+  bottom: ${overlay.top};
+  left: 0;
+  margin: 0;
+  text-align: center;
+  text-shadow: ${overlay.textShadow};
 `
 
 const Title = styled(PageTitle)`

@@ -48,6 +48,9 @@ export const motion = {
   climb: 2, // camera along the shelves
   pull: 10, // book under the mouse
   settle: 2.2, // books sliding in
+  carry: 14, // book held by the mouse or the keyboard
+  shift: 9, // books that step aside
+  grip: 6, // pixels: below, it is a click and not a move
   hesitation: 0.12, // seconds: ignores a mouse that only crosses
 } as const
 
@@ -125,12 +128,28 @@ export const bookShape = {
   lean: 0.13, // in radians
   shelfMargin: 0.085, // inside the sides of the bookcase
   pullOut: 0.16,
+  facing: { back: 0.1, tilt: -0.1 }, // cover out: behind the line of the spines, leaning back
+  coverLight: '#ffdcb4', // color of the light on a real cover
+  coverPixels: 200, // width at which a real cover is laid out, before perspective
+  pileShift: 0.02, // books of a pile are not exactly one above the other
+  clearance: 0.8, // free height above a shelf
+  carried: { out: 0.54, up: 0.05, tilt: -0.07 }, // while it is moved: in front of the shelves
+} as const
+
+/** Spine in the color of the edge of the real cover. */
+export const coverEdge = {
+  share: 0.012, // of the width of the cover, on the side of the spine
+  tone: 'brightness(0.72) saturate(1.2)', // deep enough for gilded letters
+  darkest: '#2a211c', // a black cover does not make a black hole
+  boards: '#33271f', // the sides of the book, whose color cannot be known
+  pixels: 8, // width at which the color is laid out: there is no detail
 } as const
 
 /** Print of the spines. */
 export const print = {
   gilding: '#f2cd7c',
   ink: '#120b06',
+  frame: { margin: 0.05, thick: 0.007, inner: 0.074, thin: 0.003 }, // on a front cover, shares of its height
   titleFont: '"DM Serif Display"',
   authorFont: '"Courier Prime"',
 } as const

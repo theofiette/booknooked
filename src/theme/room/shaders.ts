@@ -41,6 +41,21 @@ export const shelfLight = `
   #endif
 `
 
+/**
+ * A hole for a real cover, which is shown behind the drawing: the light on
+ * this point of the book is kept in the transparency, for the final image.
+ */
+export const coverHole =
+  '#include <dithering_fragment>\n gl_FragColor=vec4(0.,0.,0.,1.-clamp(dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722))*.25,.004,1.));'
+
+/** The same hole, but only between the gilded letters of a spine. */
+export const spineHole = `
+  #include <dithering_fragment>
+  float ink=clamp(texture2D(metalnessMap,vMetalnessMapUv).b*2.,0.,1.);
+  float lit=clamp(gl_FragColor.r/max(diffuse.r,.01)*.25,.004,1.);
+  gl_FragColor=vec4(gl_FragColor.rgb*ink,1.-(1.-ink)*lit);
+`
+
 /** A flat drawing; `u` goes from 0 to 1 across it. */
 export const flatVertex =
   'varying vec2 u; void main(){u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}'
@@ -93,7 +108,10 @@ export const finishDrawing = `
   varying vec2 u; uniform sampler2D tDiffuse; uniform float t; uniform float shade;
   #include <tonemapping_pars_fragment>
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-  void main(){ vec3 c=AgXToneMapping(texture2D(tDiffuse,u).rgb); c=max(c,0.);
-  c=pow(c,vec3(1.42/2.2))*1.06; c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.16);
-  vec2 e=u-.5; c*=1.-shade*pow(min(dot(e,e)*1.7,1.),1.4); c+=(h(u*917.+fract(t))-.5)*.014; gl_FragColor=vec4(c,1.); }
+  vec3 film(vec3 l){ vec3 c=max(AgXToneMapping(l),0.); c=pow(c,vec3(1.42/2.2))*1.06; return mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.16); }
+  void main(){ vec4 seen=texture2D(tDiffuse,u); vec3 c=film(seen.rgb);
+  vec2 e=u-.5; float corner=1.-shade*pow(min(dot(e,e)*1.7,1.),1.4); c=c*corner+(h(u*917.+fract(t))-.5)*.014;
+  // Through a hole (see coverHole), the picture behind gets the light that a white cover would have.
+  float light=(1.-min(seen.a,1.))*4.; float open=light>0.?clamp(film(vec3(light)).g*corner,0.,1.):0.;
+  gl_FragColor=vec4(max(c,0.),1.-open); }
 `
