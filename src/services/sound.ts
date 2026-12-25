@@ -17,6 +17,9 @@ import take3 from '../sounds/livre-prendre-3.mp3?url'
 import turn1 from '../sounds/livre-tourner-1.mp3?url'
 import turn2 from '../sounds/livre-tourner-2.mp3?url'
 import turn3 from '../sounds/livre-tourner-3.mp3?url'
+import page1 from '../sounds/page-1.mp3?url'
+import page2 from '../sounds/page-2.mp3?url'
+import page3 from '../sounds/page-3.mp3?url'
 
 /** Fades, in seconds. The cut is short enough to feel immediate, and long
  * enough not to click. */
@@ -63,6 +66,7 @@ const gestures: Readonly<Record<Gesture, readonly string[]>> = {
   takeBook: [take1, take2, take3],
   putBook: [put1, put2, put3, put4],
   turnBook: [turn1, turn2, turn3],
+  openBook: [page1, page2, page3],
 }
 
 /** A sound that comes later than this after its gesture is not played, in seconds. */
@@ -208,15 +212,17 @@ export function createSoundPlayer(tools: SoundTools = browserTools): SoundPlayer
   }
 
   /** In: how long a stop takes. Out: nothing. Effects: lights the fire or
-   * puts it out, as it should be now. */
+   * puts it out, as it should be now; reads the gestures ahead. */
   const update = (seconds: number) => {
     const wanted = holds > 0 && level > 0
     if (wanted && context && master && !burning) {
       burning = light(context, master)
-      prepareGestures(context) // the books are beside the fire
     } else if (!wanted && burning) {
       burning.stop(seconds)
       burning = null
+    }
+    if (context && level > 0) {
+      prepareGestures(context)
     }
   }
 

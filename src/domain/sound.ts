@@ -6,8 +6,9 @@ export interface SoundSettings {
   volume: number // 0 to 100
 }
 
-/** Gestures that make a sound: a book of the bookcase is taken, put down or turned. */
-export type Gesture = 'takeBook' | 'putBook' | 'turnBook'
+/** Gestures that make a sound: a book of the bookcase is taken, put down or
+ * turned; the page of a book is opened. */
+export type Gesture = 'takeBook' | 'putBook' | 'turnBook' | 'openBook'
 
 export const DEFAULT_SOUND: SoundSettings = { on: true, volume: 70 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addNav, bookPath, bottomNav, mainNav, paths, sagasPath } from './routes'
+import { addNav, bookPath, bottomNav, isBookPage, mainNav, paths, sagasPath } from './routes'
 
 describe('routes', () => {
   it('uses the addresses from the project file', () => {
@@ -44,5 +44,10 @@ describe('routes', () => {
 
   it('encodes unsafe characters in a book id', () => {
     expect(bookPath('a/b')).toBe('/livres/a%2Fb')
+  })
+
+  it('tells the page of a book from the others', () => {
+    expect(isBookPage(bookPath('abc'))).toBe(true)
+    expect([paths.home, paths.books, paths.addBook].some(isBookPage)).toBe(false)
   })
 })

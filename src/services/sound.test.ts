@@ -4,6 +4,7 @@ import { createSoundPlayer, type SoundTools } from './sound'
 
 /** A sound source that only notes what it is asked. */
 interface FakeSource {
+  buffer: object | null
   loop: boolean
   loopStart: number
   loopEnd: number
@@ -165,7 +166,7 @@ describe('the sound player', () => {
   })
 
   it('plays a gesture once, with another recording the next time', async () => {
-    const { tools, sources, load } = fakeTools()
+    const { tools, sources } = fakeTools()
     const player = createSoundPlayer(tools)
     player.setLevel(0.5)
     player.unlock()
@@ -174,11 +175,11 @@ describe('the sound player', () => {
     await settle()
     expect(sources).toHaveLength(2)
     expect(sources[0]).toMatchObject({ loop: false })
-    expect(load.mock.calls[0]?.[0]).not.toBe(load.mock.calls[1]?.[0])
+    expect(sources[0]?.buffer).not.toBe(sources[1]?.buffer)
   })
 
   it('keeps gestures silent before a click, while the sound is off and while the window is hidden', async () => {
-    const { tools, sources, load } = fakeTools()
+    const { tools, sources } = fakeTools()
     const player = createSoundPlayer(tools)
     player.setLevel(0.5)
     player.playGesture('takeBook')
@@ -189,8 +190,21 @@ describe('the sound player', () => {
     player.setHidden(true)
     player.playGesture('takeBook')
     await settle()
-    expect(load).not.toHaveBeenCalled()
     expect(sources).toHaveLength(0)
+  })
+
+  it('reads the gestures ahead, each file once', async () => {
+    const { tools, load } = fakeTools()
+    const player = createSoundPlayer(tools)
+    player.setLevel(0.5)
+    player.unlock()
+    await settle()
+    const read = load.mock.calls.length
+    expect(read).toBeGreaterThan(0)
+    player.playGesture('openBook')
+    player.unlock()
+    await settle()
+    expect(load).toHaveBeenCalledTimes(read)
   })
 
   it('drops the sound of a gesture that comes too late', async () => {
