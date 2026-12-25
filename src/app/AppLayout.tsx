@@ -5,6 +5,7 @@ import { EMBER_FREE, Embers } from '../components/Embers'
 import { EngravedFrame } from '../components/EngravedFrame'
 import { PageStickers } from '../components/PageStickers'
 import { Sidebar } from '../components/Sidebar'
+import { useSoundPermission } from '../hooks/useSound'
 import { fadeIn } from '../theme/mixins'
 import { overlay } from '../theme/room/look'
 import { frame } from '../theme/whimsical/look'
@@ -17,8 +18,9 @@ import { paths } from './routes'
 // the embers around it. The home page gets all of it like the others. An
 // engraved border runs inside the window, except on a book's page, with a
 // few stickers.
-// Effects: none.
+// Effects: sound (allowed from the first click, paused while the window is hidden).
 export function AppLayout() {
+  useSoundPermission()
   const { pathname } = useLocation()
   // A book's page is the only one under another: #/livres/:id.
   const framed = !pathname.startsWith(`${paths.books}/`)

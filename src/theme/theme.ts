@@ -406,6 +406,7 @@ export const theme = {
     coverAspectRatio: '2 / 3', // every cover, real or fake
     controlHeight: '42px', // text fields and menus
     checkboxSize: '20px',
+    sliderWidth: '260px',
     textAreaMinHeight: '120px',
     paperTextMinHeight: '72px', // text alone on a paper of the notebook
     blockTextMinHeight: '24px', // one text among several: one line

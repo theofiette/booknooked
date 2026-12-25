@@ -24,7 +24,7 @@ export default defineConfig({
       injectRegister: 'script-defer',
       includeManifestIcons: false, // already in globPatterns
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webp,glb,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,glb,woff2,mp3}'],
       },
       manifest: {
         name: 'BookNooked',
