@@ -65,11 +65,11 @@ export function useSound(): [SoundState, (part: Partial<SoundSettings>) => void]
 
 /**
  * Plays the short sound of a gesture.
- * In: the gesture. Out: nothing. Effects: sound, unless it is off or no click
- * has allowed it yet.
+ * In: the gesture, and the seconds to wait before (0 by default). Out:
+ * nothing. Effects: sound, unless it is off or no click has allowed it yet.
  */
-export function playGesture(gesture: Gesture): void {
-  player.playGesture(gesture)
+export function playGesture(gesture: Gesture, after = 0): void {
+  player.playGesture(gesture, after)
 }
 
 // useSoundPermission
@@ -114,6 +114,21 @@ export function useOpeningSound(): void {
       }
     }
   }, [pathname, way])
+}
+
+// useStampSound
+// Inputs: stamped, true once the « LU » stamp is put down before the user's
+// eyes; lands, the seconds its movement takes to reach the paper.
+// Output: none.
+// Effects: sound, when the stamp reaches the paper: at once if the system
+// asks to reduce motion.
+export function useStampSound(stamped: boolean, lands: number): void {
+  useEffect(() => {
+    if (stamped) {
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      playGesture('stamp', still ? 0 : lands)
+    }
+  }, [stamped, lands])
 }
 
 // useFireSound
