@@ -204,6 +204,7 @@ export const quoteScrap = {
   tilt: 'rotate(-1.2deg)',
   shadow: 'drop-shadow(0 1px 1px rgba(0, 0, 0, 0.18)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.16))',
   padding: '16px 48px 18px 26px',
+  narrowPadding: '16px 14px 36px 16px', // the butterfly goes under the text
   paper: 'linear-gradient(100deg, #ece0bd, #e6d8b0)',
   edges: tornEdges(4),
   ink: '#3d3327',
@@ -284,6 +285,7 @@ export const goalSheet = {
     lineTop: '6px', // through the middle of the dots
     pile: '16px', // what shows of a cover under the next one
     coversHeight: '58px', // one cover, so that a month without any keeps its place
+    narrowWordSpacing: '-0.35em', // of « 3 sur 2 », in a narrow window
   },
   // Covers standing on ruled lines, then the numbers of the books to come.
   row: { cell: '46px', height: '66px', line: `1.2px solid ${brownInk}`, numberGap: '7px' },

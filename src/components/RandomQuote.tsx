@@ -47,6 +47,10 @@ const Paper = styled.div`
   background: ${quoteScrap.paper};
   clip-path: ${quoteScrap.edges};
   color: ${quoteScrap.ink};
+
+  @media ${({ theme }) => theme.narrow.window} {
+    padding: ${quoteScrap.narrowPadding};
+  }
 `
 
 const Source = styled.figcaption`
@@ -66,6 +70,7 @@ const Text = styled.blockquote`
   font-family: ${({ theme }) => theme.fonts.title};
   font-size: ${quoteScrap.textSize};
   line-height: ${quoteScrap.lineHeight};
+  overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: ${quoteScrap.lines};
 `

@@ -498,6 +498,7 @@ const Header = styled.div`
   flex-wrap: wrap; /* in a narrow window, the buttons go under the title */
   align-items: flex-end;
   justify-content: space-between;
+  row-gap: ${({ theme }) => theme.spacing.sm};
   margin-bottom: ${({ theme }) => theme.spacing.xs};
 `
 

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import styled from 'styled-components'
 import { stablePick } from '../domain/variety'
 import type { AppTheme } from '../theme/theme'
@@ -32,12 +33,13 @@ function coverWidth(theme: AppTheme, size: CoverSize): string {
 // (form), 'modal' (book page) or 'fill' (book grid, full width).
 // Output: the cover seen as a book lying flat (shaded spine on the left,
 // shadow), always with the same proportions (cropped if needed). Without
-// an address: a washed color, always the same for a given title, with the
+// an address, or when the image cannot be loaded (offline, dead link): a washed color, always the same for a given title, with the
 // title written on it (except on thumbnails, too small to be read).
-// Covers are Google Books links: they do not show offline.
 // Effects: network (the browser loads the image).
 export function BookCover({ url, title, size }: { url?: string; title: string; size: CoverSize }) {
-  if (!url) {
+  // The address that failed: another one, typed in the form, gets its chance.
+  const [failedUrl, setFailedUrl] = useState<string>()
+  if (!url || url === failedUrl) {
     return (
       <CoverFrame $size={size} role="img" aria-label={`Pas de couverture pour ${title}`}>
         <Fake $title={title} $size={size}>
@@ -48,7 +50,7 @@ export function BookCover({ url, title, size }: { url?: string; title: string; s
   }
   return (
     <CoverFrame $size={size}>
-      <Image src={url} alt={`Couverture de ${title}`} loading="lazy" />
+      <Image src={url} alt={`Couverture de ${title}`} loading="lazy" onError={() => setFailedUrl(url)} />
     </CoverFrame>
   )
 }
