@@ -9,10 +9,11 @@ import {
   type DragStartEvent,
   type UniqueIdentifier,
 } from '@dnd-kit/core'
-import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import styled from 'styled-components'
-import { bookPath, VIEW_PARAM } from '../app/routes'
+import { parseScrollPlace, type ScrollPlace, type TimelineBookPageState } from '../app/listReturn'
+import { bookPath, paths, VIEW_PARAM } from '../app/routes'
 import { BookCover } from '../components/BookCover'
 import { BAND_ID, ReadingBand, type ReadingBandHandle } from '../components/ReadingBand'
 import { ReadingPlan } from '../components/ReadingPlan'
@@ -58,17 +59,21 @@ const STATISTICS = 'statistiques'
 // it to « lu ». A click on a book opens its page, where dates can be typed.
 // Under it, the reading plan (see ReadingPlan).
 // Effects: database (live reads; saves each drop and « Terminer »);
-// navigation (address updates, book page).
+// navigation (address updates, book page); scrolls the page when coming back.
 export function TimelinePage() {
   const books = useBooks()
   const navigate = useNavigate()
+  const location = useLocation()
   const [params, setParams] = useSearchParams()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [overBand, setOverBand] = useState(false)
   const [row, setRow] = useState(0) // row under the pointer during a drag, 0 = top
   const [saveFailed, setSaveFailed] = useState(false)
   const [today] = useState(() => dayOf(new Date()))
+  const [place] = useState(() => parseScrollPlace(location.state))
   const band = useRef<ReadingBandHandle>(null)
+  const pageRef = useRef<HTMLDivElement>(null)
+  const restored = useRef(false)
   // A small move is needed before a drag starts, so a click stays a click.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
 
@@ -84,6 +89,22 @@ export function TimelinePage() {
   }, [dragging])
 
   const view: View = params.get(VIEW_PARAM) === STATISTICS ? 'statistics' : 'band'
+  const loaded = books !== undefined
+
+  // Scrolls to where the page was, once, as soon as the books are there. The
+  // window (<main>), shared by every page, scrolls, not the page itself. The
+  // statistics do it on their own.
+  useLayoutEffect(() => {
+    if (!loaded || restored.current) {
+      return
+    }
+    restored.current = true
+    const scroller = pageRef.current?.closest('main')
+    if (view === 'band' && scroller) {
+      scroller.scrollTop = place?.scroll ?? 0
+    }
+  }, [loaded, place, view])
+
   const title = (
     <ViewTitle views={VIEWS} current={view} onChange={showView}>
       Chronologie
@@ -138,11 +159,16 @@ export function TimelinePage() {
   const drop = span && overBand ? { span, row } : undefined
 
   // openBook
-  // In: a book. Out: nothing. Effects: navigation to its page; the
-  // horizontal timeline will show the same days on the way back.
+  // In: a book. Out: nothing. Effects: navigation to its page, whose
+  // « Retour » leads back here; the horizontal timeline will show the same
+  // days. Notes the place of this page on its own history entry first, for
+  // the browser's « back ».
   function openBook(book: Book) {
     band.current?.keepPlace()
-    void navigate(bookPath(book.id))
+    const left: ScrollPlace = { scroll: pageRef.current?.closest('main')?.scrollTop ?? 0 }
+    const state: TimelineBookPageState = { timelineSearch: location.search, timelinePlace: left }
+    void navigate(paths.timeline + location.search, { replace: true, state: left })
+    void navigate(bookPath(book.id), { state })
   }
 
   // handleDragStart
@@ -195,7 +221,7 @@ export function TimelinePage() {
   }
 
   return (
-    <Page>
+    <Page ref={pageRef}>
       {saveFailed && <ErrorText role="alert">La modification a échoué. Réessayer.</ErrorText>}
       <DndContext
         sensors={sensors}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import styled from 'styled-components'
+import type { HomeBookPageState } from '../app/listReturn'
 import { bookPath } from '../app/routes'
 import { Icon } from '../components/Icon'
 import { IconButton } from '../components/IconButton'
@@ -9,6 +10,7 @@ import { PageTitle } from '../components/PageTitle'
 import { placeInBookcase } from '../db/books'
 import { fabricOfYear } from '../domain/fabric'
 import { parseYear, yearShelves } from '../domain/home'
+import type { Book } from '../domain/types'
 import { useBooks } from '../hooks/useBooks'
 import { useFabric } from '../hooks/useFabric'
 import type { ChosenPlace } from '../theme/room/room'
@@ -16,7 +18,7 @@ import { overlay } from '../theme/room/look'
 
 // HomePage
 // Inputs: the year, read from the address (#/?annee=2025), so that « back »
-// from a book finds it again; absent = the current year.
+// and « Retour » from a book find it again; absent = the current year.
 // Output: the home page (#/), the first one shown: a 3D reading room that
 // fills the window, its shelves holding the books finished during one
 // year. The arrows go through the years since 2026; an arrow only shows
@@ -28,6 +30,7 @@ import { overlay } from '../theme/room/look'
 export function HomePage() {
   const books = useBooks()
   const navigate = useNavigate()
+  const location = useLocation()
   const [currentYear] = useState(() => new Date().getFullYear())
   const [params, setParams] = useSearchParams()
   const chosenYear = parseYear(params.get('annee')) ?? currentYear
@@ -48,6 +51,14 @@ export function HomePage() {
   // place of the last one: « back » does not go through the years.
   function showYear(year: number) {
     setParams(year === currentYear ? {} : { annee: String(year) }, { replace: true })
+  }
+
+  // openBook
+  // In: the book clicked. Out: nothing.
+  // Effects: navigation to its page, whose « Retour » leads back to this year.
+  function openBook(book: Book) {
+    const state: HomeBookPageState = { homeSearch: location.search }
+    void navigate(bookPath(book.id), { state })
   }
 
   // arrange
@@ -71,7 +82,7 @@ export function HomePage() {
         <LibraryRoom
           books={shelf.books}
           label={`Livres lus en ${shelf.year}`}
-          onOpen={(book) => void navigate(bookPath(book.id))}
+          onOpen={openBook}
           onArrange={arrange}
           onNear={setNear}
           rug={fabricOfYear(shelf.year)}
