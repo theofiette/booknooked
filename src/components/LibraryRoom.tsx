@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import styled from 'styled-components'
+import styled, { css } from 'styled-components'
 import { tagLines } from '../domain/shelves'
+import type { Fabric } from '../domain/fabric'
 import type { Book } from '../domain/types'
 import { serifTitle } from '../theme/mixins'
 import { bookTag, overlay } from '../theme/room/look'
@@ -10,7 +11,9 @@ import { Bookcase } from './Bookcase'
 // LibraryRoom
 // Inputs: books, the books of one year in reading order; label, their name
 // for screen readers; onOpen, called when the user chooses a book; onNear,
-// called when the view comes close to the shelves (true) or moves away.
+// called when the view comes close to the shelves (true) or moves away; rug,
+// the fabric of the rug; onRug, called by a click on it. Nothing on screen
+// tells that the rug can be clicked: it is a surprise.
 // Output: a 3D room on a winter night, the books on its shelves. The view
 // comes closer when the mouse is on the bookcase, and a paper tag tells
 // about the book under it. The books are also buttons that only the
@@ -22,11 +25,15 @@ export function LibraryRoom({
   label,
   onOpen,
   onNear,
+  rug,
+  onRug,
 }: {
   books: readonly Book[]
   label: string
   onOpen: (book: Book) => void
   onNear: (near: boolean) => void
+  rug: Fabric
+  onRug: () => void
 }) {
   const placeRef = useRef<HTMLDivElement>(null)
   const tagRef = useRef<HTMLDivElement>(null)
@@ -43,6 +50,7 @@ export function LibraryRoom({
     }
   })
   const near = useEffectEvent((value: boolean) => onNear(value))
+  const clickRug = useEffectEvent(() => onRug())
 
   useEffect(() => {
     let here = true
@@ -76,6 +84,7 @@ export function LibraryRoom({
           onHover: setHovered,
           onNear: near,
           onOpen: open,
+          onRug: clickRug,
           onLost: () => {
             leaveRoom(true)
             fail('The graphics card stopped')
@@ -95,6 +104,10 @@ export function LibraryRoom({
   useEffect(() => {
     room?.showBooks(books)
   }, [room, books])
+
+  useEffect(() => {
+    room?.showRug(rug)
+  }, [room, rug])
 
   if (failed) {
     return (
@@ -123,6 +136,9 @@ export function LibraryRoom({
           </li>
         ))}
       </Books>
+      <Hidden type="button" onClick={onRug}>
+        Mettre le tissu du tapis en fond
+      </Hidden>
       <Tag ref={tagRef} $shown={book !== undefined} aria-hidden="true">
         {book && (
           <>
@@ -160,7 +176,7 @@ const Wait = styled.p`
 `
 
 // Out of sight, but still there for the keyboard and for screen readers.
-const Books = styled.ul`
+const outOfSight = css`
   position: absolute;
   overflow: hidden;
   width: 1px;
@@ -168,8 +184,17 @@ const Books = styled.ul`
   margin: 0;
   padding: 0;
   clip-path: inset(50%);
-  list-style: none;
   white-space: nowrap;
+`
+
+const Books = styled.ul`
+  ${outOfSight}
+  list-style: none;
+`
+
+const Hidden = styled.button`
+  ${outOfSight}
+  border: none;
 `
 
 const Tag = styled.div<{ $shown: boolean }>`
