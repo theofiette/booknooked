@@ -1,14 +1,13 @@
 import styled, { css } from 'styled-components'
 import { paths, type AppPath } from '../app/routes'
-import { gingham, pageStickers, sticker, type StickerPlace } from '../theme/whimsical/look'
+import { gingham, pageStickers, sticker, tapeTops, type StickerPlace } from '../theme/whimsical/look'
 
 // PageStickers
 // Inputs: page, the address of the page shown (paths.book for any book).
-// Output: the stickers of this page, glued on the edges of the window and
-// on the wool beside it, and a piece of gingham tape,
-// except on a book's page. They never catch the
-// mouse; in a small window they shrink, and those that would hide something
-// disappear.
+// Output: the stickers of this page, each page with its own places, glued on
+// the edges of the window and on the wool beside it, and a piece of gingham
+// tape, except on a book's page. They never catch the mouse; in a small
+// window they shrink, and those that would hide something disappear.
 // Effects: none.
 export function PageStickers({ page }: { page: string }) {
   const places = Object.hasOwn(pageStickers, page) ? pageStickers[page as AppPath] : undefined
@@ -17,7 +16,7 @@ export function PageStickers({ page }: { page: string }) {
   }
   return (
     <Layer aria-hidden="true">
-      {page !== paths.book && <Tape />}
+      {page !== paths.book && <Tape $top={tapeTops[page as AppPath]} />}
       {places.map((place) => (
         <Sticker key={place.image} src={place.image} alt="" $place={place} />
       ))}
@@ -34,7 +33,7 @@ const Layer = styled.div`
 const Sticker = styled.img<{ $place: StickerPlace }>`
   position: absolute;
   filter: ${sticker.shadow};
-  ${({ $place }) => css`
+  ${({ theme, $place }) => css`
     top: ${$place.top};
     right: ${$place.right};
     bottom: ${$place.bottom};
@@ -46,15 +45,25 @@ const Sticker = styled.img<{ $place: StickerPlace }>`
     object-position: left;
     transform: ${$place.transform};
 
+    ${$place.narrow &&
+    css`
+      @media ${theme.narrow.window} {
+        top: ${$place.narrow.top ?? $place.top};
+        bottom: ${$place.narrow.bottom ?? $place.bottom};
+        left: ${$place.narrow.left ?? $place.left};
+        width: ${$place.narrow.width}px;
+      }
+    `}
+
     @media not all and ${$place.needs} {
       display: none;
     }
   `}
 `
 
-const Tape = styled.div`
+const Tape = styled.div<{ $top?: string }>`
   position: absolute;
-  top: ${gingham.top};
+  top: ${({ $top }) => $top};
   left: ${gingham.left};
   width: ${gingham.width};
   height: ${gingham.height};
