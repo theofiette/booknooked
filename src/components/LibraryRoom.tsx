@@ -136,9 +136,8 @@ export function LibraryRoom({
           </li>
         ))}
       </Books>
-      <Hidden type="button" onClick={onRug}>
-        Mettre le tissu du tapis en fond
-      </Hidden>
+      {/* For the keyboard. It has no name on purpose: the rug is a surprise. */}
+      <Hidden type="button" onClick={onRug} />
       <Tag ref={tagRef} $shown={book !== undefined} aria-hidden="true">
         {book && (
           <>
