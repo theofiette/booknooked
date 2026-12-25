@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { placeOnShelves, spineTitle, tagLines, varyNeighbours } from './shelves'
+import { arrangeBooks, describePlace, moveOnShelves, placeOnShelves, spineTitle, tagLines, varyNeighbours } from './shelves'
 
 const space = { length: 100, rows: 2, minWidth: 10, maxWidth: 30, gap: 0, leanRoom: 20 }
 
@@ -29,6 +29,77 @@ describe('placeOnShelves', () => {
     expect(placeOnShelves([100, 100], space).map((p) => p.leans)).toEqual([false, true])
     expect(placeOnShelves([100], space).map((p) => p.leans)).toEqual([false])
     expect(placeOnShelves([700, 700, 700], space).map((p) => p.leans)).toEqual([false, false, false])
+  })
+})
+
+describe('arrangeBooks', () => {
+  /** Books of 20 wide. In: their places, as [shelf, share of the shelf]. Out: the books. Effects: none. */
+  const books = (...places: ([number, number] | null)[]) =>
+    places.map((place) => ({ pageCount: 400, ...(place ? { shelf: place[0], shelfPlace: place[1] } : {}) }))
+  const seen = (...places: ([number, number] | null)[]) =>
+    arrangeBooks(books(...places), space).map((p) => [p.row, Math.round(p.left)])
+
+  it('does as before without any chosen place', () => {
+    expect(arrangeBooks(books(null, null), space)).toEqual(placeOnShelves([400, 400], space))
+  })
+
+  it('keeps the gaps', () => {
+    expect(seen([1, 0.5], [0, 0.1])).toEqual([[1, 50], [0, 10]])
+  })
+
+  it('puts a book never moved after the others, on the first shelf with room', () => {
+    expect(seen([0, 0.3], null)).toEqual([[0, 30], [0, 50]])
+    expect(seen([0, 0.8], null)).toEqual([[0, 80], [1, 0]])
+  })
+
+  it('separates books that overlap, and keeps them on the shelf', () => {
+    expect(seen([0, 0.5], [0, 0.6])).toEqual([[0, 50], [0, 70]])
+    expect(seen([0, 0.9], [0, 0.85])).toEqual([[0, 80], [0, 60]])
+  })
+
+  it('closes the gaps when there is no room left', () => {
+    const full = Array.from({ length: 4 }, (): [number, number] => [1, 0])
+    const places = seen([0, 0], [0, 0.4], [0, 0.8], ...full, null, null, null)
+    expect(places.filter(([row]) => row === 0).map(([, left]) => left).sort((x = 0, y = 0) => x - y)).toEqual([0, 20, 40, 60, 80])
+  })
+
+  it('never leaves a book out', () => {
+    const places = arrangeBooks(Array.from({ length: 40 }, () => ({ pageCount: 700, shelf: 0, shelfPlace: 0.5 })), space)
+    expect(places.filter(Boolean)).toHaveLength(40)
+    expect(places.every((p) => p.left >= 0 && p.left + p.width <= space.length + 1e-9 && p.row < space.rows)).toBe(true)
+  })
+})
+
+describe('moveOnShelves', () => {
+  /** In: the left edges of books of 20 wide on the top shelf. Out: their places. Effects: none. */
+  const shelf = (...lefts: number[]) => lefts.map((left) => ({ left, width: 20, row: 0, leans: false }))
+  const lefts = (places: { left: number }[] | undefined) => places?.map((p) => p.left)
+
+  it('leaves the others in place when the book falls in a gap', () => {
+    expect(lefts(moveOnShelves(shelf(0, 20, 80), 0, 0, 50, space))).toEqual([50, 20, 80])
+  })
+
+  it('pushes each neighbour on its own side', () => {
+    expect(lefts(moveOnShelves(shelf(0, 30, 50), 0, 0, 39, space))).toEqual([39, 19, 59])
+  })
+
+  it('stops at both ends of the shelf', () => {
+    expect(lefts(moveOnShelves(shelf(50, 0), 0, 0, 12, space))).toEqual([20, 0])
+    expect(lefts(moveOnShelves(shelf(0, 80), 0, 0, 200, space))).toEqual([80, 60])
+  })
+
+  it('changes shelf, and refuses a full one', () => {
+    expect(moveOnShelves(shelf(0, 20), 0, 1, 30, space)?.[0]).toEqual({ left: 30, width: 20, row: 1, leans: false })
+    const full = [...shelf(0, 20, 40, 60, 80), { left: 0, width: 20, row: 1, leans: false }]
+    expect(moveOnShelves(full, 5, 0, 30, space)).toBeUndefined()
+  })
+})
+
+describe('describePlace', () => {
+  it('names the shelf and the book on the left', () => {
+    const places = [40, 0, 20].map((left) => ({ left, width: 20, row: 1, leans: false }))
+    expect(describePlace(places, ['A', 'B', 'C'], 0)).toBe('l’étagère 2, après C')
+    expect(describePlace(places, ['A', 'B', 'C'], 1)).toBe('l’étagère 2, en premier')
   })
 })
 

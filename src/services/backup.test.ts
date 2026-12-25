@@ -18,7 +18,7 @@ const book: Book = {
   volume: 1.5,
   libraries: 'Médiathèque Marguerite Duras',
   shelf: 0,
-  shelfPlace: 3,
+  shelfPlace: 0.25,
   sheet: {
     summary: 'Résumé',
     papers: [
@@ -163,6 +163,7 @@ describe('parseBackup', () => {
     ['an impossible month', { plannedFor: '2026-13' }],
     ['an invalid volume number', { volume: 1.25 }],
     ['a negative shelf', { shelf: -1 }],
+    ['a place outside its shelf', { shelf: 0, shelfPlace: 1.2 }],
     ['a row that is not whole', { bandRow: 1.5 }],
     ['authors that are not texts', { authors: [3] }],
     ['a missing reading sheet', { sheet: null }],

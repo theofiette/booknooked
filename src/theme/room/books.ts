@@ -1,7 +1,7 @@
 // Books of the 3D room: a hollow cover, a block of pages and a printed
 // spine, all built from the title and the number of pages.
 import * as THREE from 'three'
-import { placeOnShelves, spineTitle, varyNeighbours } from '../../domain/shelves'
+import { spineTitle, varyNeighbours, type ShelfPlace } from '../../domain/shelves'
 import type { Book } from '../../domain/types'
 import { stableIndex, stablePick } from '../../domain/variety'
 import { bookShape, covers, print, type Cover } from './look'
@@ -22,6 +22,38 @@ export interface ShelfBook {
   depth: number // usual place, toward us
   pull: number // 0 = in line, 1 = pulled out
   drop: number // 1 = about to slide in, 0 = in place
+  carry: number // 0 = on its shelf, 1 = held in front of the shelves
+  lean: number // in radians, once in place
+  home: THREE.Vector2 // where it goes
+  shade: THREE.Mesh // between the book and the back of the bookcase
+}
+
+const { case: bookcase } = places
+const SHELF_START = bookcase.x - bookcase.w / 2 + bookShape.shelfMargin
+
+/** The bookcase, for the functions that place the books. */
+export const shelfSpace = {
+  length: bookcase.w - 2 * bookShape.shelfMargin,
+  rows: bookcase.rows,
+  minWidth: bookShape.minWidth,
+  maxWidth: bookShape.maxWidth,
+  gap: bookShape.gap,
+  leanRoom: bookShape.leanRoom,
+}
+
+/** Height of a shelf. In: its number, 0 = top. Out: the height in the room. Effects: none. */
+function floorOf(row: number): number {
+  return bookcase.bottom + (bookcase.rows - 1 - row) * bookcase.row + 0.038
+}
+
+/**
+ * Finds the shelf and the place under a point.
+ * In: the center of a book in the room, its height and its width. Out: the
+ * nearest shelf, and the left edge along it. Effects: none.
+ */
+export function placeAt(x: number, y: number, height: number, width: number): { row: number; left: number } {
+  const row = bookcase.rows - 1 - Math.round((y - height / 2 - bookcase.bottom - 0.038) / bookcase.row)
+  return { row: Math.max(0, Math.min(row, bookcase.rows - 1)), left: x - width / 2 - SHELF_START }
 }
 
 /** Adds the light of the strips under the shelves. In: a material. Out: the same. Effects: changes it. */
@@ -236,13 +268,13 @@ function spineFace(width: number, height: number, curve: number, ridged: boolean
  * Fills the shelves of the 3D room.
  * In: the materials of the room, and whether motion is reduced. Out: the
  * object to add to the scene; show(books), which replaces the books and
- * returns them; bookOf(object), the place in the list of the book an
- * object belongs to. Effects: show frees what it replaces.
+ * returns them; arrange(standing, spots), which gives them other places,
+ * where they go by themselves; bookOf(object), the place in the list of the
+ * book an object belongs to. Effects: show frees what it replaces.
  */
 export function createBooks({ texture }: RoomMaterials, still: boolean) {
   const shelf = new THREE.Group()
   const owners = new Map<THREE.Object3D, number>()
-  const { case: bookcase } = places
   // Asked for now, to be loaded with the room.
   const grains = { cloth: texture('cloth_n'), leather: texture('cover_n') }
 
@@ -353,26 +385,29 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
     owners.clear()
   }
 
-  const show = (books: readonly Book[]): ShelfBook[] => {
+  const arrange = (standing: readonly ShelfBook[], spots: readonly ShelfPlace[]) => {
+    standing.forEach((book, i) => {
+      const spot = spots[i]
+      if (!spot) {
+        return
+      }
+      const x = SHELF_START + spot.left + spot.width / 2
+      const floor = floorOf(spot.row)
+      book.lean = spot.leans ? bookShape.lean : 0
+      book.home.set(
+        x + (spot.leans ? Math.sin(bookShape.lean) * book.height * 0.5 + 0.004 : 0),
+        floor + book.height / 2 + (spot.leans ? 0.012 : 0),
+      )
+      book.shade.position.set(x, floor + 0.4, 0.075)
+    })
+  }
+
+  const show = (books: readonly Book[], spots: readonly ShelfPlace[]): ShelfBook[] => {
     clear()
-    const start = bookcase.x - bookcase.w / 2 + bookShape.shelfMargin
-    const floorOf = (row: number) => bookcase.bottom + (bookcase.rows - 1 - row) * bookcase.row + 0.038
-    const spots = placeOnShelves(
-      books.map((book) => book.pageCount),
-      {
-        length: bookcase.w - 2 * bookShape.shelfMargin,
-        rows: bookcase.rows,
-        minWidth: bookShape.minWidth,
-        maxWidth: bookShape.maxWidth,
-        gap: bookShape.gap,
-        leanRoom: bookShape.leanRoom,
-      },
-    )
     const looks = varyNeighbours(
       books.map((book) => stableIndex(book.title, covers.length)),
       covers.length,
     )
-    const ends: number[] = [] // where the books stop on each shelf
 
     const standing = books.flatMap((book, i): ShelfBook[] => {
       const spot = spots[i]
@@ -384,27 +419,20 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
       const height = stablePick(`${title}h`, bookShape.heights)
       const group = build(book, spot.width, height, cover)
       const depth = 0.5 + (stableIndex(`${title}z`, 7) - 3) * 0.006
-      group.position.set(start + spot.left + spot.width / 2, floorOf(spot.row) + height / 2, depth)
       group.rotation.y = (stableIndex(`${title}r`, 5) - 2) * 0.006
-      if (spot.leans) {
-        group.rotation.z = bookShape.lean
-        group.position.x += Math.sin(bookShape.lean) * height * 0.5 + 0.004
-        group.position.y += 0.012
-      }
       group.traverse((o) => owners.set(o, i))
-      shelf.add(group)
-      ends[spot.row] = spot.left + spot.width
-      return [{ group, height, depth, pull: 0, drop: still ? 0 : 1 }]
+      const dark = new THREE.Mesh(new THREE.PlaneGeometry(spot.width + bookShape.gap, 0.8), shade)
+      shelf.add(group, dark)
+      const home = new THREE.Vector2()
+      return [{ group, height, depth, pull: 0, drop: still ? 0 : 1, carry: 0, lean: 0, home, shade: dark }]
     })
-
-    // Shade between the books and the back of the bookcase.
-    ends.forEach((end, row) => {
-      const dark = new THREE.Mesh(new THREE.PlaneGeometry(end + 0.06, 0.8), shade)
-      dark.position.set(start + end / 2 + 0.02, floorOf(row) + 0.4, 0.075)
-      shelf.add(dark)
-    })
+    arrange(standing, spots)
+    for (const { group, home, lean } of standing) {
+      group.position.set(home.x, home.y, 0)
+      group.rotation.z = lean
+    }
     return standing
   }
 
-  return { shelf, show, bookOf: (object: THREE.Object3D) => owners.get(object) }
+  return { shelf, show, arrange, bookOf: (object: THREE.Object3D) => owners.get(object) }
 }

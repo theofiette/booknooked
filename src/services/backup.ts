@@ -194,6 +194,11 @@ function isBook(value: unknown): value is Book {
   return hasBookFields(value) && isReadingSheet(value.sheet)
 }
 
+/** Checks a share of a length. In: any value. Out: true from 0 to 1. Effects: none. */
+function isShare(value: unknown): value is number {
+  return isNumber(value) && value >= 0 && value <= 1
+}
+
 /** Checks a book of a version 1 file. In: any value. Out: true if valid. Effects: none. */
 function isOldBook(value: unknown): value is OldBook {
   return hasBookFields(value) && isOldReadingSheet(value.sheet)
@@ -228,7 +233,7 @@ function hasBookFields(value: unknown): value is Omit<Book, 'sheet'> & { sheet?:
     isOptional(value.sagaRefused, (r): r is true => r === true) &&
     isOptional(value.libraries, isString) &&
     isOptional(value.shelf, isPosition) &&
-    isOptional(value.shelfPlace, isPosition) &&
+    isOptional(value.shelfPlace, isShare) &&
     isOptional(value.bandRow, isPosition) &&
     isOptional(value.startDate, isDay) &&
     isOptional(value.endDate, isDay) &&

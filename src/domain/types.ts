@@ -106,7 +106,7 @@ export interface Book {
   libraries?: string // libraries that have the book, free text
   // Place chosen in the bookcase of the home page; absent = placed by the app.
   shelf?: number // 0 = top
-  shelfPlace?: number // 0 = first of the shelf
+  shelfPlace?: number // left edge of the book, share of the shelf's length (0 to 1); only with shelf
   bandRow?: number // row chosen on the horizontal timeline, 0 = top; absent = placed by the app
   // Reading dates, 'YYYY-MM-DD'. Planned or real depending on the status
   // (see domain/readingDates.ts); absent = not known, or not planned.

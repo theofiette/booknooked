@@ -48,6 +48,9 @@ export const motion = {
   climb: 2, // camera along the shelves
   pull: 10, // book under the mouse
   settle: 2.2, // books sliding in
+  carry: 14, // book held by the mouse or the keyboard
+  shift: 9, // books that step aside
+  grip: 6, // pixels: below, it is a click and not a move
   hesitation: 0.12, // seconds: ignores a mouse that only crosses
 } as const
 
@@ -125,6 +128,7 @@ export const bookShape = {
   lean: 0.13, // in radians
   shelfMargin: 0.085, // inside the sides of the bookcase
   pullOut: 0.16,
+  carried: { out: 0.54, up: 0.05, tilt: -0.07 }, // while it is moved: in front of the shelves
 } as const
 
 /** Print of the spines. */

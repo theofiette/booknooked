@@ -18,7 +18,7 @@ export interface NewBookInput {
 
 /** Fields that callers may change on an existing book. */
 export type BookChanges = Partial<
-  Omit<Book, 'id' | 'createdAt' | 'updatedAt' | 'queuePosition' | 'wantedPosition' | 'bandRow'>
+  Omit<Book, 'id' | 'createdAt' | 'updatedAt' | 'queuePosition' | 'wantedPosition' | 'bandRow' | 'shelf' | 'shelfPlace'>
 >
 
 /** Status proposed by default when a book is added (validated decision). */
@@ -65,7 +65,8 @@ export function createBook(input: NewBookInput, id: string, now: string): Book {
  * In: the current book, the changes and the current ISO time.
  * Out: a new Book; a change set to undefined removes that optional field,
  * duplicate tag ids are dropped, updatedAt is refreshed. queuePosition,
- * wantedPosition and bandRow are kept as is (the database handles them). Effects: none.
+ * wantedPosition, bandRow, shelf and shelfPlace are kept as is (the database
+ * handles them). Effects: none.
  */
 export function applyBookChanges(book: Book, changes: BookChanges, now: string): Book {
   const merged: Book = { ...book, ...changes, updatedAt: now }

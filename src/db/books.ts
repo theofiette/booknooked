@@ -239,6 +239,28 @@ export async function deleteBook(id: string): Promise<void> {
 }
 
 /**
+ * Saves the places chosen in the bookcase of the home page.
+ * In: the books, each with its shelf (0 = top) and its left edge, as a share
+ * of the shelf. Out: a promise resolved when done. Effects: database, all or
+ * nothing. Throws if a place is not in the bookcase or if a book is missing.
+ */
+export async function placeInBookcase(
+  places: readonly { id: string; shelf: number; shelfPlace: number }[],
+): Promise<void> {
+  await db.transaction('rw', db.books, async () => {
+    for (const { id, shelf, shelfPlace } of places) {
+      if (!Number.isInteger(shelf) || shelf < 0 || !(shelfPlace >= 0 && shelfPlace <= 1)) {
+        throw new Error(`Invalid place in the bookcase: ${shelf}, ${shelfPlace}`)
+      }
+      if (!(await db.books.get(id))) {
+        throw new Error(`Book not found: ${id}`)
+      }
+      await db.books.update(id, { shelf, shelfPlace })
+    }
+  })
+}
+
+/**
  * Refuses impossible reading dates.
  * In: a book. Out: nothing. Effects: none. Throws if a date is not a real
  * day, or if the end comes before the start.
@@ -266,6 +288,10 @@ async function saveInLists(before: Book, after: Book): Promise<Book> {
   const saved = { ...after }
   if (before.status !== after.status && (after.status === 'voulu' || after.status === 'a_lire')) {
     delete saved.bandRow // no longer on the horizontal timeline
+  }
+  if (after.status !== 'lu' || before.endDate?.slice(0, 4) !== after.endDate?.slice(0, 4)) {
+    delete saved.shelf // it leaves the bookcase of this year
+    delete saved.shelfPlace
   }
   if (listOfBook(before) === listOfBook(after)) {
     await db.books.put(saved)
