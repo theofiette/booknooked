@@ -581,8 +581,8 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
           floor + book.height / 2 + (spot.leans ? 0.012 : 0),
         )
       }
-      // Shade between the book and the back of the bookcase.
-      const tall = spot.pose === 'lying' ? spot.width : bookShape.shadeHeight
+      // Shade between the book and the back of the bookcase, hidden from the front.
+      const tall = spot.pose === 'lying' ? spot.width : spot.height
       book.shade.scale.set((spot.pose === 'standing' ? spot.width : spot.room) + bookShape.gap, tall, 1)
       book.shade.position.set(x, floor + spot.under + tall / 2, 0.075)
     })

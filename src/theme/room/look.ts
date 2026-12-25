@@ -129,7 +129,6 @@ export const bookShape = {
   shelfMargin: 0.085, // inside the sides of the bookcase
   pullOut: 0.16,
   facing: { back: 0.1, tilt: -0.1 }, // cover out: behind the line of the spines, leaning back
-  shadeHeight: 0.8, // darkness behind the books
   coverLight: '#ffdcb4', // color of the light on a real cover
   coverPixels: 200, // width at which a real cover is laid out, before perspective
   pileShift: 0.02, // books of a pile are not exactly one above the other
