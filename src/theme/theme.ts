@@ -239,7 +239,7 @@ export const theme = {
   coverSpine: 'linear-gradient(90deg, rgba(0, 0, 0, 0.35), rgba(255, 255, 255, 0.18) 55%, rgba(0, 0, 0, 0.12))',
   shadows: {
     window: '0 24px 60px rgba(0, 0, 0, 0.38)',
-    tab: '3px 4px 10px rgba(0, 0, 0, 0.25)',
+    tab: '1px 2px 2px rgba(0, 0, 0, 0.35), 4px 8px 12px rgba(0, 0, 0, 0.5)', // dark enough to show on the wool
     spine: '1px 0 2px rgba(0, 0, 0, 0.3)',
     notebook: '0 2px 0 rgba(0, 0, 0, 0.06), 0 10px 24px rgba(0, 0, 0, 0.14)',
     cover: '1px 2px 0 rgba(0, 0, 0, 0.15), 4px 8px 16px rgba(0, 0, 0, 0.22)',
