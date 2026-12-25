@@ -23,7 +23,7 @@ import { Field, Input, Select, TextArea } from './Field'
 // « Annuler » in edit mode; duplicateLinkState, handed to the page of the
 // existing book, for its « Retour » (optional).
 // Output: every field of the book (prefilled or empty), the starting
-// status when adding, and "Enregistrer". When a duplicate exists, the
+// status when adding (with its last day for a book already read), and "Enregistrer". When a duplicate exists, the
 // button is disabled and a message links to the existing book. Errors
 // appear after the first save attempt. When adding, the cursor starts in
 // the title.
@@ -53,6 +53,7 @@ export function BookForm({
     title: useId(),
     authors: useId(),
     status: useId(),
+    endDate: useId(),
     coverUrl: useId(),
     pageCount: useId(),
     language: useId(),
@@ -63,7 +64,7 @@ export function BookForm({
   // update
   // In: the field to change and its new text. Out: nothing.
   // Effects: calls onChange; re-checks the form after a first attempt.
-  function update(field: Exclude<keyof BookFormValues, 'googleBooksId' | 'status'>, text: string) {
+  function update(field: Exclude<keyof BookFormValues, 'googleBooksId' | 'status' | 'endDate'>, text: string) {
     const next = { ...values, [field]: text }
     onChange(next)
     if (attempted) {
@@ -121,6 +122,16 @@ export function BookForm({
                   </option>
                 ))}
               </Select>
+            </Field>
+          )}
+          {mode === 'add' && values.status === 'lu' && (
+            <Field label="Terminé le" htmlFor={ids.endDate}>
+              <Input
+                id={ids.endDate}
+                type="date"
+                value={values.endDate ?? ''}
+                onChange={(e) => onChange({ ...values, endDate: e.target.value })}
+              />
             </Field>
           )}
         </Fields>

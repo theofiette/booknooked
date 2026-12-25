@@ -341,6 +341,14 @@ const MonthName = styled.span<{ $current: boolean }>`
   font-size: ${({ theme }) => theme.fontSizes.small};
   font-weight: ${({ $current }) => ($current ? 'bold' : 'normal')};
   text-align: center;
+
+  /* Smaller: « 3 sur 2 » must not touch the one of the next month. */
+  @media ${({ theme }) => theme.narrow.window} {
+    & > span {
+      font-size: ${({ theme }) => theme.fontSizes.label};
+      word-spacing: ${goalSheet.months.narrowWordSpacing};
+    }
+  }
 `
 
 // Each month draws its own piece of the line, so that the line can be cut

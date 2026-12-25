@@ -6,8 +6,9 @@ export interface BookIdentity {
 }
 
 /**
- * Normalizes a text for duplicate detection: ignores case, accents and
- * every whitespace (project file, screen 5).
+ * Normalizes a text for searches and duplicate detection: ignores case,
+ * accents and every whitespace (project file, screen 5), and the way the same
+ * sign is typed: ’ or ', œ or oe, æ or ae.
  * In: any text. Out: the normalized text. Effects: none.
  */
 export function normalizeForComparison(text: string): string {
@@ -15,6 +16,9 @@ export function normalizeForComparison(text: string): string {
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
+    .replace(/[’‘ʼ´`]/gu, "'")
+    .replace(/œ/gu, 'oe')
+    .replace(/æ/gu, 'ae')
     .replace(/\s+/gu, '')
 }
 

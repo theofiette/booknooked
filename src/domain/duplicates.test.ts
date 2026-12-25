@@ -13,8 +13,14 @@ const library = [passeMiroir, fourthWing]
 
 describe('normalizeForComparison', () => {
   it('ignores case, accents and spaces', () => {
-    expect(normalizeForComparison('  Les Fiancés  de\tl’Hiver ')).toBe('lesfiancesdel’hiver')
+    expect(normalizeForComparison('  Les Fiancés  de\tl’Hiver ')).toBe("lesfiancesdel'hiver")
     expect(normalizeForComparison('ÉLÉONORE')).toBe(normalizeForComparison('eleonore'))
+  })
+
+  it('ignores how an apostrophe, œ and æ are typed', () => {
+    expect(normalizeForComparison('L’Étranger')).toBe(normalizeForComparison("l'etranger"))
+    expect(normalizeForComparison('Le Cœur')).toBe(normalizeForComparison('le coeur'))
+    expect(normalizeForComparison('Ænéide')).toBe(normalizeForComparison('aeneide'))
   })
 })
 
@@ -32,6 +38,10 @@ describe('findDuplicate', () => {
     expect(findDuplicate({ title: 'FOURTHWING', authors: ['Rebecca Yarros', 'X'] }, library)).toBe(
       fourthWing,
     )
+  })
+
+  it('matches a title typed with the other apostrophe', () => {
+    expect(findDuplicate({ title: "Les Fiancés de l'hiver", authors: ['Christelle Dabos'] }, library)).toBe(passeMiroir)
   })
 
   it('does not match the same title by another first author', () => {

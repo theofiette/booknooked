@@ -156,7 +156,7 @@ const Paper = styled.div<{ $kind: PaperKind; $color: string }>`
 // PaperHeading
 // Inputs: children, the name of the section. Output: a heading written as
 // a field name, in spaced capitals. Effects: none.
-export const PaperHeading = styled.h3`
+export const PaperHeading = styled.h2`
   ${capsLabel}
   flex: 1;
   margin: 0;

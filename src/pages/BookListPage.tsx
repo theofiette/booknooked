@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import styled from 'styled-components'
 import { parseListPlace, type BookPageState, type ListPlace } from '../app/listReturn'
 import { bookPath, paths, SAGAS_VIEW, VIEW_PARAM } from '../app/routes'
@@ -19,10 +19,14 @@ import {
   visibleBooks,
   type BookListState,
 } from '../domain/bookList'
+import { serializeAddBookState } from '../domain/addBookState'
+import { isExportDue, lastExportText } from '../domain/backupMessages'
+import { DEFAULT_STATUS } from '../domain/book'
 import { dayOf } from '../domain/readingDates'
 import { useBooks } from '../hooks/useBooks'
 import { useTagCategories, useTags } from '../hooks/useTags'
 import type { Book } from '../domain/types'
+import { loadLastExport } from '../services/lastExport'
 
 /** The two views of the page. */
 type View = 'books' | 'sagas'
@@ -76,7 +80,9 @@ export function BookListPage() {
 // tabs with their counts, search, sort and tag filter, then the grid of
 // matching books, with their stars when sorted by rating. A click on a
 // book opens its page. A saved quote picked at
-// random is beside the title.
+// random is beside the title. A search for a book she does not have leads to
+// the add-a-book page, as does an empty library. After 30 days without an
+// export, a line reminds of it.
 // Effects: database (live reads of books and tags); navigation (address
 // updates, book page); scrolls the page when coming back.
 function BookList({ title }: { title: ReactNode }) {
@@ -90,6 +96,8 @@ function BookList({ title }: { title: ReactNode }) {
   // read once, when the page opens.
   const [place] = useState(() => parseListPlace(location.state))
   const [tagsOpen, setTagsOpen] = useState(place?.tagsOpen ?? false)
+  const [lastExport] = useState(() => loadLastExport())
+  const [now] = useState(() => new Date())
   const pageRef = useRef<HTMLDivElement>(null)
   const restored = useRef(false)
   const loaded = books !== undefined && tags !== undefined && categories !== undefined
@@ -152,12 +160,18 @@ function BookList({ title }: { title: ReactNode }) {
     return (
       <Page>
         {title}
-        <Message>La bibliothèque est vide pour l’instant.</Message>
+        <Message>
+          La bibliothèque est vide pour l’instant. <TextLink to={paths.addBook}>Ajouter un livre</TextLink>
+        </Message>
       </Page>
     )
   }
 
   const shown = visibleBooks(books, state, dayOf(new Date()).slice(0, 7))
+  // Offered only when no book at all has this text: a tab or a tag may hide it.
+  const search = state.filters.search.trim()
+  const unknown = search !== '' && tabCounts(books, { tagIds: [], search }).tous === 0
+  const addSearch = serializeAddBookState({ title: search, author: '', status: DEFAULT_STATUS }).toString()
 
   return (
     <Page ref={pageRef}>
@@ -165,6 +179,11 @@ function BookList({ title }: { title: ReactNode }) {
         {title}
         <RandomQuote books={books} />
       </Top>
+      {isExportDue(lastExport, books.map((book) => book.createdAt), now) && (
+        <Message>
+          {lastExportText(lastExport).replace(/\.$/, '')}. <TextLink to={paths.settings}>Exporter les données</TextLink>
+        </Message>
+      )}
       <StatusTabs
         current={state.tab}
         counts={tabCounts(books, state.filters)}
@@ -191,7 +210,15 @@ function BookList({ title }: { title: ReactNode }) {
           onSelect={openBook}
         />
       ) : hasActiveFilters(state.filters) ? (
-        <Message role="status">Aucun livre ne correspond à ces filtres.</Message>
+        <Message role="status">
+          Aucun livre ne correspond à ces filtres.
+          {unknown && (
+            <>
+              {' '}
+              <TextLink to={`${paths.addBook}?${addSearch}`}>Ajouter ce livre</TextLink>
+            </>
+          )}
+        </Message>
       ) : (
         <Message role="status">Aucun livre dans cet onglet.</Message>
       )}
@@ -224,6 +251,10 @@ const Top = styled.div`
   align-items: flex-start;
   justify-content: space-between;
   gap: ${({ theme }) => theme.spacing.lg};
+`
+
+const TextLink = styled(Link)`
+  color: ${({ theme }) => theme.text.main};
 `
 
 const Message = styled.p`

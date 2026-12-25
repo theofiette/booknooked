@@ -423,7 +423,7 @@ function BandBook({
         ref={setNodeRef}
         type="button"
         title={book.title}
-        aria-label={`${book.title}, ${STATUS_LABELS[book.status]}, ${spanLabel(span)}`}
+        aria-label={`${book.title}, ${spanLabel(span)}, ${STATUS_LABELS[book.status]}`}
         onPointerDown={listeners?.onPointerDown as React.PointerEventHandler | undefined}
         onClick={() => onOpen(book)}
       >
@@ -498,6 +498,7 @@ const Header = styled.div`
   flex-wrap: wrap; /* in a narrow window, the buttons go under the title */
   align-items: flex-end;
   justify-content: space-between;
+  row-gap: ${({ theme }) => theme.spacing.sm};
   margin-bottom: ${({ theme }) => theme.spacing.xs};
 `
 
