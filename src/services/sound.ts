@@ -20,6 +20,9 @@ import turn3 from '../sounds/livre-tourner-3.mp3?url'
 import page1 from '../sounds/page-1.mp3?url'
 import page2 from '../sounds/page-2.mp3?url'
 import page3 from '../sounds/page-3.mp3?url'
+import pen1 from '../sounds/stylo-1.mp3?url'
+import pen2 from '../sounds/stylo-2.mp3?url'
+import pen3 from '../sounds/stylo-3.mp3?url'
 import stamp from '../sounds/tampon.mp3?url'
 
 /** Fades, in seconds. The cut is short enough to feel immediate, and long
@@ -69,6 +72,7 @@ const gestures: Readonly<Record<Gesture, readonly string[]>> = {
   turnBook: [turn1, turn2, turn3],
   openBook: [page1, page2, page3],
   stamp: [stamp],
+  tickBox: [pen1, pen2, pen3],
 }
 
 /** A sound that comes later than this after its gesture is not played, in seconds. */
