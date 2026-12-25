@@ -3,10 +3,11 @@ import { version } from '../../package.json'
 import { ApiKeySettings } from '../components/ApiKeySettings'
 import { BackupSettings } from '../components/BackupSettings'
 import { PageTitle } from '../components/PageTitle'
+import { SoundSettings } from '../components/SoundSettings'
 
 // SettingsPage
 // Inputs: none.
-// Output: the settings page (#/reglages): backup (export
+// Output: the settings page (#/reglages): the sound, backup (export
 // and import), the Google Books key, and the app's version (from package.json) in a small
 // line at the bottom of the window.
 // Effects: those of its sections (database, file download, localStorage).
@@ -14,6 +15,7 @@ export function SettingsPage() {
   return (
     <Page>
       <PageTitle>Réglages</PageTitle>
+      <SoundSettings />
       <BackupSettings />
       <ApiKeySettings />
       <Version>BookNooked {version}</Version>

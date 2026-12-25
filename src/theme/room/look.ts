@@ -17,6 +17,8 @@ export const overlay = {
   buttonHover: 'rgba(20, 13, 9, 0.8)',
   buttonSize: '44px',
   iconSize: '20px',
+  soundLeft: '18px', // sound button, in the corner without a sticker
+  narrowSoundTop: '76px', // below the arrow of the year, which takes the corner
   // Shade behind the title when the books come under it.
   veil: 'linear-gradient(rgba(12, 8, 5, 0.93) 45%, rgba(12, 8, 5, 0))',
   veilInset: '-18px 0 -52px',

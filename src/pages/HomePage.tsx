@@ -10,9 +10,11 @@ import { PageTitle } from '../components/PageTitle'
 import { placeInBookcase } from '../db/books'
 import { fabricOfYear } from '../domain/fabric'
 import { parseYear, yearShelves } from '../domain/home'
+import { DEFAULT_SOUND } from '../domain/sound'
 import type { Book } from '../domain/types'
 import { useBooks } from '../hooks/useBooks'
 import { useFabric } from '../hooks/useFabric'
+import { useFireSound, useSound } from '../hooks/useSound'
 import { overlay } from '../theme/room/look'
 import { booksInCase, type ChosenPlace } from '../theme/room/space'
 
@@ -24,9 +26,11 @@ import { booksInCase, type ChosenPlace } from '../theme/room/space'
 // year, as long as there is room, without those taken out on their page. The arrows go through the years since 2026; an arrow only shows
 // when there is a year on its side. A click on a book opens its page, a
 // book can be dragged to another place on the shelves, or out of them,
-// and a click on the rug puts its fabric behind all the pages.
+// and a click on the rug puts its fabric behind all the pages. A button in
+// the corner cuts the sound or puts it back; it shows the sound as off until
+// the first click, which is when the browser lets it be heard.
 // Effects: database (live reads; the places of the books); navigation (address updates, book page);
-// localStorage (the chosen fabric).
+// localStorage (the chosen fabric, the sound); sound (the fire of the hearth).
 export function HomePage() {
   const books = useBooks()
   const navigate = useNavigate()
@@ -37,7 +41,11 @@ export function HomePage() {
   const [near, setNear] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
   const [, setFabric] = useFabric()
+  const [{ audible, volume }, changeSound] = useSound()
+  useFireSound(true)
   const shelves = useMemo(() => yearShelves(books ?? [], currentYear), [books, currentYear])
+
+  const soundAction = audible ? 'Couper le son' : 'Activer le son'
 
   // The address may hold a year without a bookcase.
   const found = shelves.findIndex((s) => s.year === chosenYear)
@@ -114,6 +122,14 @@ export function HomePage() {
           <Icon name="forward" />
         </YearButton>
       </Header>
+      <SoundButton
+        type="button"
+        aria-label={soundAction}
+        title={soundAction}
+        onClick={() => changeSound(audible ? { on: false } : { on: true, volume: volume || DEFAULT_SOUND.volume })}
+      >
+        <Icon name={audible ? 'soundOn' : 'soundOff'} />
+      </SoundButton>
     </Frame>
   )
 }
@@ -191,5 +207,15 @@ const YearButton = styled(IconButton)`
      stays in the center. */
   &:disabled {
     visibility: hidden;
+  }
+`
+
+const SoundButton = styled(YearButton)`
+  position: absolute;
+  top: ${overlay.top};
+  left: ${overlay.soundLeft};
+
+  @media ${({ theme }) => theme.narrow.window} {
+    top: ${overlay.narrowSoundTop};
   }
 `
