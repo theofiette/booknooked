@@ -56,9 +56,9 @@ describe('listReturn', () => {
     expect(listReturn(state)).toEqual({ to: '/chronologie?vue=statistiques&annee=2025', state: { scroll: 300 } })
   })
 
-  it('leads back to the Sagas page as it was left', () => {
+  it('leads back to the Sagas view as it was left', () => {
     const state: SagaBookPageState = { sagasPlace: { search: 'dune', scroll: 300 } }
-    expect(listReturn(state)).toEqual({ to: '/sagas', state: { search: 'dune', scroll: 300 } })
+    expect(listReturn(state)).toEqual({ to: '/livres?vue=sagas', state: { search: 'dune', scroll: 300 } })
   })
 
   it('leads to the plain list when the book was opened from elsewhere', () => {

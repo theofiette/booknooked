@@ -1,5 +1,5 @@
 // Logic of the sagas: the number of a volume, the saga guessed from a title,
-// and the rows of the Sagas page with their missing volumes.
+// and the rows of the Sagas view with their missing volumes.
 // Pure functions: no dependency on React or on the database.
 
 import { emptyFilters, matchesFilters } from './bookList'
@@ -179,7 +179,7 @@ export interface SagaRow {
 }
 
 /**
- * Builds the rows of the Sagas page.
+ * Builds the rows of the Sagas view.
  * In: every saga and every book. Out: every saga, even without a book,
  * from A to Z. Their volumes are in order, those without a number last. A volume
  * is missing when no book has its number, from 1 to the highest number
@@ -206,7 +206,7 @@ function volumesOf(saga: Saga, books: readonly Book[]): SagaVolume[] {
 }
 
 /**
- * Keeps the rows of the Sagas page that match a search.
+ * Keeps the rows of the Sagas view that match a search.
  * In: the rows and the typed text. Out: the sagas with the text in their
  * name, or in the title or an author of one of their books (case, accents and
  * spaces ignored); all of them for an empty text. Effects: none.
@@ -239,7 +239,7 @@ export function booksToOffer(books: readonly Book[], text: string, results: read
 
 /**
  * Counts the volumes read of a saga.
- * In: a row of the Sagas page. Out: « 3 lus » or, when the user typed a
+ * In: a row of the Sagas view. Out: « 3 lus » or, when the user typed a
  * number of volumes, « 1 lu sur 5 ». Beside a total, a volume counts once, and
  * one such as 1.5 does not count: it is not one of the five. Effects: none.
  */
@@ -263,7 +263,7 @@ export interface SagaProposal {
 }
 
 /**
- * Lists the sagas to confirm on the Sagas page.
+ * Lists the sagas to confirm on the Sagas view.
  * In: every book. Out: the books whose title gives a saga, by saga, then by
  * volume. Effects: none.
  */

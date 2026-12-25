@@ -9,6 +9,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import type { Fabric } from '../../domain/fabric'
 import type { Book } from '../../domain/types'
 import { createBooks, type ShelfBook } from './books'
 import { roomModel } from './files'
@@ -31,6 +32,7 @@ export interface RoomHost {
   onHover: (index: number | null) => void
   onNear: (near: boolean) => void // the camera comes to the bookcase, or leaves
   onOpen: (index: number) => void // click on a book
+  onRug: () => void // click on the rug
   onLost: () => void // the graphics card gave up: the room can no longer be shown
 }
 
@@ -42,6 +44,8 @@ export interface Room {
   stop: () => void
   /** Replaces the books. Does nothing if they are the same. */
   showBooks: (books: readonly Book[]) => void
+  /** Changes the fabric of the rug. */
+  showRug: (fabric: Fabric) => void
   /** Points at a book, as the mouse does; null = none. For the keyboard. */
   pointAt: (index: number | null) => void
   /** Frees the graphics card. The room cannot be used afterwards. */
@@ -95,6 +99,8 @@ async function buildRoom(
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(lamps.background)
   model.scene.updateMatrixWorld(true)
+  const solids: THREE.Mesh[] = [] // walls, furniture and floor
+  const rugs = new Set<THREE.Object3D>()
   model.scene.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) {
       return
@@ -108,6 +114,10 @@ async function buildRoom(
     mesh.castShadow = !/plaster|parquet|rug|brass/.test(name)
     mesh.receiveShadow = !painted
     scene.add(mesh)
+    solids.push(mesh)
+    if (name.split('.')[0] === 'rug') {
+      rugs.add(mesh)
+    }
   })
   const { objects: lampObjects, fire } = createLamps()
   const night = createNight(materials)
@@ -224,9 +234,15 @@ async function buildRoom(
   }
   const click = (event: MouseEvent) => {
     followMouse(event)
-    const { book } = underMouse()
+    const { onCase, book } = underMouse()
     if (book !== null) {
       host?.onOpen(book)
+    } else if (!onCase) {
+      // The furniture in front of the rug hides it.
+      const seen = ray.intersectObjects(solids, false)[0]
+      if (seen && rugs.has(seen.object)) {
+        host?.onRug()
+      }
     }
   }
   const setHovered = (book: number | null) => {
@@ -387,6 +403,7 @@ async function buildRoom(
         renderer.shadowMap.needsUpdate = true
       }
     },
+    showRug: materials.dressRug,
     pointAt: (index) => {
       pointed = index
     },

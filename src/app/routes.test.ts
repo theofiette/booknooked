@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addNav, bookPath, bottomNav, mainNav, paths } from './routes'
+import { addNav, bookPath, bottomNav, mainNav, paths, sagasPath } from './routes'
 
 describe('routes', () => {
   it('uses the addresses from the project file', () => {
@@ -7,7 +7,6 @@ describe('routes', () => {
       home: '/',
       books: '/livres',
       book: '/livres/:id',
-      sagas: '/sagas',
       goals: '/objectifs',
       timeline: '/chronologie',
       addBook: '/ajouter',
@@ -15,11 +14,14 @@ describe('routes', () => {
     })
   })
 
+  it('shows the sagas in the book list page', () => {
+    expect(sagasPath).toBe('/livres?vue=sagas')
+  })
+
   it('lists the main pages in the sidebar, settings apart at the bottom', () => {
     expect(mainNav.map((item) => item.path)).toEqual([
       '/',
       '/livres',
-      '/sagas',
       '/objectifs',
       '/chronologie',
     ])

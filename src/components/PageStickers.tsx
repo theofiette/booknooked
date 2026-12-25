@@ -1,11 +1,12 @@
 import styled, { css } from 'styled-components'
-import type { AppPath } from '../app/routes'
+import { paths, type AppPath } from '../app/routes'
 import { gingham, pageStickers, sticker, type StickerPlace } from '../theme/whimsical/look'
 
 // PageStickers
-// Inputs: page, the address of the page shown.
+// Inputs: page, the address of the page shown (paths.book for any book).
 // Output: the stickers of this page, glued on the edges of the window and
-// on the wool beside it, and a piece of gingham tape. They never catch the
+// on the wool beside it, and a piece of gingham tape,
+// except on a book's page. They never catch the
 // mouse; in a small window they shrink, and those that would hide something
 // disappear.
 // Effects: none.
@@ -16,7 +17,7 @@ export function PageStickers({ page }: { page: string }) {
   }
   return (
     <Layer aria-hidden="true">
-      <Tape />
+      {page !== paths.book && <Tape />}
       {places.map((place) => (
         <Sticker key={place.image} src={place.image} alt="" $place={place} />
       ))}

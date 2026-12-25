@@ -5,12 +5,20 @@ export const paths = {
   home: '/',
   books: '/livres',
   book: '/livres/:id',
-  sagas: '/sagas',
   goals: '/objectifs',
   timeline: '/chronologie',
   addBook: '/ajouter',
   settings: '/reglages',
 } as const
+
+/** Address parameter of a page with several views, such as ?vue=sagas. */
+export const VIEW_PARAM = 'vue'
+
+/** Its value for the sagas, a view of the book list page. */
+export const SAGAS_VIEW = 'sagas'
+
+/** Address of the sagas. */
+export const sagasPath = `${paths.books}?${VIEW_PARAM}=${SAGAS_VIEW}`
 
 export type AppPath = (typeof paths)[keyof typeof paths]
 
@@ -27,7 +35,6 @@ export interface NavItem {
 export const mainNav: readonly NavItem[] = [
   { path: paths.home, label: 'Accueil', tint: 'burgundy' },
   { path: paths.books, label: 'Mes livres', tint: 'mustard' },
-  { path: paths.sagas, label: 'Sagas', tint: 'pink' },
   { path: paths.goals, label: 'Objectifs', tint: 'blue' },
   { path: paths.timeline, label: 'Chronologie', tint: 'sage' },
 ]

@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import styled from 'styled-components'
 import type { SagaTargetState } from '../app/listReturn'
-import { paths } from '../app/routes'
+import { sagasPath } from '../app/routes'
 import { formatVolume, parseVolume, sagaNames, sagaToPropose, volumeMessage, volumeOf } from '../domain/sagas'
 import { stablePick } from '../domain/variety'
 import type { Book, Saga } from '../domain/types'
@@ -18,7 +18,7 @@ import { TornPaper } from './TornPaper'
 // of true once they are saved; onRefuse, called when the saga guessed from the
 // title is wrong.
 // Output: on the page of a book, a small bookmark with the name of its saga,
-// its number, « Voir la saga » (the Sagas page, at this saga) and « Modifier »,
+// its number, « Voir la saga » (the Sagas view, at this saga) and « Modifier »,
 // which puts a form in their place; or the saga guessed from the title, to
 // confirm or refuse; or only « Ajouter à une saga ».
 // Effects: navigation on « Voir la saga »; else none besides the handlers.
@@ -77,7 +77,7 @@ export function BookSaga({
           {place && <span>{place}</span>}
           {saga ? (
             <Actions>
-              <Link to={paths.sagas} state={target}>
+              <Link to={sagasPath} state={target}>
                 Voir la saga
               </Link>
               <TextButton type="button" aria-label="Modifier la saga du livre" onClick={() => setEditing(true)}>

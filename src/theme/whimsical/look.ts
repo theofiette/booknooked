@@ -7,11 +7,15 @@ import corner from './ornaments/coin.svg'
 import side from './ornaments/frise-cote.svg'
 import row from './ornaments/frise.svg'
 import paper from './ornaments/papier.webp'
+import ange from './stickers/ange.webp'
+import astrolabe from './stickers/astrolabe.webp'
 import bruyere from './stickers/bruyere.webp'
 import chateau from './stickers/chateau.webp'
 import cle from './stickers/cle.webp'
 import colombes from './stickers/colombes.webp'
+import comete from './stickers/comete.webp'
 import couronne from './stickers/couronne.webp'
+import cygne from './stickers/cygne.webp'
 import digitale from './stickers/digitale.webp'
 import dragon from './stickers/dragon.webp'
 import enveloppe from './stickers/enveloppe.webp'
@@ -21,6 +25,7 @@ import glycine from './stickers/glycine.webp'
 import lapin from './stickers/lapin.webp'
 import licorne from './stickers/licorne.webp'
 import lune from './stickers/lune.webp'
+import ours from './stickers/ours.webp'
 import papillonBleu from './stickers/papillon-bleu.webp'
 import papillonCorail from './stickers/papillon-corail.webp'
 import rose from './stickers/rose.webp'
@@ -29,15 +34,9 @@ import soleil from './stickers/soleil.webp'
 const gold = '#a57c34'
 const parchment = '#e6d8ae'
 
-/** Things that have an engraved border. */
-export type FrameKind = 'window' | 'notebook'
-
-/** Place of the border: its gap with the edge, its width, and where the
- * content starts (windows only: the notebook uses theme.layout.pagePadding). */
-export const frames = {
-  window: { margin: '7px', band: '36px', content: '45px' },
-  notebook: { margin: '6px', band: '32px', content: '0' },
-} as const satisfies Record<FrameKind, unknown>
+/** Place of the border of the window: its gap with the edge, its width, and
+ * where the content starts. */
+export const frame = { margin: '7px', band: '36px', content: '45px' } as const
 
 /** The border itself. Its drawings come from tools/engrave.mjs; 'round'
  * fits a whole number of patterns in each side. */
@@ -113,9 +112,9 @@ const always = '(min-width: 0)'
 
 /** On the wool, halfway between the « + » tab and « Réglages ». */
 const onWool = {
-  top: 'calc((100% + 380px) / 2)',
-  maxHeight: 'calc(100vh - 664px)', // smaller in a low window, clear of the tabs
-  needs: '(min-height: 720px) and (min-width: 1101px)', // no room beside the tabs of a narrow window
+  top: 'calc((100% + 315px) / 2)',
+  maxHeight: 'calc(100vh - 599px)', // smaller in a low window, clear of the tabs
+  needs: '(min-height: 655px) and (min-width: 1101px)', // no room beside the tabs of a narrow window
 } as const
 
 const moon: StickerPlace = {
@@ -136,6 +135,15 @@ export const pageStickers: Readonly<Partial<Record<AppPath, readonly StickerPlac
     { image: lapin, width: 112, bottom: '44px', left: '-42px', transform: 'rotate(-6deg)', needs: always },
     { image: chateau, width: 172, left: 'calc(100% + 34px)', transform: 'translateY(-50%) rotate(3deg)', ...onWool },
   ],
+  '/livres/:id': [
+    { image: cygne, width: 112, top: '-34px', right: '-4px', transform: 'rotate(7deg)', needs: always },
+    { image: astrolabe, width: 146, left: 'calc(100% + 44px)', transform: 'translateY(-50%) rotate(6deg)', ...onWool },
+  ],
+  '/objectifs': [
+    { image: comete, width: 128, top: '-40px', right: '-14px', transform: 'rotate(8deg)', needs: always },
+    { image: ours, width: 104, bottom: '40px', left: '-40px', transform: 'rotate(-4deg)', needs: always },
+    { image: ange, width: 150, left: 'calc(100% + 40px)', transform: 'translateY(-50%) rotate(3deg)', ...onWool },
+  ],
   '/chronologie': [
     { image: colombes, width: 176, top: '-30px', right: '4px', transform: 'rotate(4deg)', needs: always },
     { image: glycine, width: 96, top: '78px', left: '-34px', transform: 'rotate(4deg)', needs: always },
@@ -143,8 +151,8 @@ export const pageStickers: Readonly<Partial<Record<AppPath, readonly StickerPlac
   ],
   '/ajouter': [
     { image: digitale, width: 110, top: '-30px', right: '40px', transform: 'rotate(10deg)', needs: '(min-width: 1200px)' },
-    { image: rose, width: 150, bottom: '42px', left: '-30px', transform: 'rotate(-8deg)', needs: always },
-    { image: etoiles, width: 104, bottom: '58px', right: '62px', transform: 'rotate(6deg)', needs: always },
+    { image: rose, width: 98, bottom: '42px', left: '-36px', transform: 'rotate(-8deg)', needs: always },
+    { image: etoiles, width: 104, bottom: '58px', right: '56px', transform: 'rotate(6deg)', needs: '(min-width: 1200px)' },
     { image: cle, width: 120, left: 'calc(100% + 60px)', transform: 'translateY(-50%) rotate(-12deg)', ...onWool },
   ],
   '/reglages': [
@@ -232,6 +240,56 @@ export const bookmark = {
   smallPadding: '16px 14px 15px 16px',
   smallMargin: '0 -4px', // a little wider than the fields below
   tilts: ['rotate(-0.35deg)', 'rotate(0.2deg)', 'rotate(-0.15deg)', 'rotate(0.35deg)', 'rotate(0deg)'],
+} as const
+
+const brownInk = '#54341c'
+const goalPaper = '#f1dfc3'
+
+/** Draws a goal's box as a CSS background. In: whether it is ticked. Out: a
+ * `url()`. Effects: none. */
+function tickBox(ticked: boolean): string {
+  const tick = '<path d="M5 14c2 2 3.5 3.5 5 6C12.5 14 17 8 22 3" fill="none" stroke="#7a2a2a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+  return `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 1.5 24 24"><rect x="3.7" y="6.2" width="14.6" height="14.6" rx="2" fill="none" stroke="${brownInk}" stroke-width="1.4"/>${ticked ? tick : ''}</svg>`,
+  )}") 0 0 / 100% 100%`
+}
+
+/** Sheet of the goals: old paper, ruled in brown ink. */
+export const goalSheet = {
+  ink: brownInk,
+  mutedInk: '#6d4a2c',
+  background: `radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(150, 95, 35, 0.17)), radial-gradient(circle at 12% 88%, rgba(150, 95, 35, 0.14), transparent 22%), linear-gradient(rgba(253, 244, 226, 0.62), rgba(253, 244, 226, 0.62)), url("${paper}") 0 0 / 260px`,
+  shadow: '0 1px 1px rgba(60, 40, 15, 0.3), 0 7px 12px rgba(60, 40, 15, 0.2)',
+  padding: '48px 54px',
+  narrowPadding: '44px 40px',
+  gap: '28px 32px',
+  frame: {
+    outer: `2.2px solid ${brownInk}`,
+    outerInset: '18px',
+    inner: `1px solid ${brownInk}`,
+    innerInset: '24px',
+  },
+  rule: `1px solid ${brownInk}`,
+  ruleGap: '24px',
+  tick: { size: '24px', box: tickBox(false), boxTicked: tickBox(true) },
+  // Months of a goal: dots along a line.
+  months: {
+    dot: '13px',
+    dotBorder: `1.4px solid ${brownInk}`,
+    empty: goalPaper,
+    reached: `radial-gradient(circle, ${brownInk} 3.5px, ${goalPaper} 4.5px)`,
+    currentRing: `1px solid ${brownInk}`,
+    currentRingGap: '3px',
+    line: `1.3px solid ${brownInk}`,
+    lineTop: '6px', // through the middle of the dots
+    pile: '16px', // what shows of a cover under the next one
+    coversHeight: '58px', // one cover, so that a month without any keeps its place
+  },
+  // Covers standing on ruled lines, then the numbers of the books to come.
+  row: { cell: '46px', height: '66px', line: `1.2px solid ${brownInk}`, numberGap: '7px' },
+  maxNumbers: 100, // above, the places to come are not drawn
+  listLine: '1px solid rgba(84, 52, 28, 0.6)',
+  listRow: '46px',
 } as const
 
 const burgundyThread = 'rgba(122, 42, 42, 0.6)'

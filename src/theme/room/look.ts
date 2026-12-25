@@ -2,6 +2,8 @@
 // laid over it. Apart from theme.ts, because only the home page needs it.
 // In the room, 2.2 units are 1 metre; x goes right, y up, z toward us.
 
+import type { Fabric } from '../../domain/fabric'
+
 /** What is written over the room. */
 export const overlay = {
   background: '#15100c', // while the room loads
@@ -87,8 +89,12 @@ export const roughness: Readonly<Record<string, number>> = {
   parquet: 0.62, walnut: 0.72, walnutdark: 0.9, beam: 0.85, Ottoman_01: 0.85,
 }
 export const velvet = { roughness: 0.95, sheen: '#7a1626', sheenRoughness: 0.45 } as const
-/** The rug is the wool behind the window, in a wide weave. */
-export const rug = { tint: [6.5, 9.6, 10], repeat: 9.6 } as const
+/** The rug is the fabric of the year, in a wide weave: how much its colors
+ * are lightened, and how many times its picture is repeated. */
+export const rugs: Readonly<Record<Fabric, { tint: readonly [number, number, number]; repeat: number }>> = {
+  wool: { tint: [6.5, 9.6, 10], repeat: 9.6 },
+  velvet: { tint: [6, 6, 6], repeat: 4.8 },
+}
 
 /** Covers of the books: deep enough for gilded letters, or pale with dark ink. */
 export const covers = [

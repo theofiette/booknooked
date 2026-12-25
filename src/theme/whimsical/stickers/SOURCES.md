@@ -32,6 +32,9 @@ The Metropolitan Museum of Art, New York, Open Access (CC0):
 - `couronne.webp`: Crown of the Andes (object 21698).
 - `soleil.webp`: the face is the Bust of Sol, engraving, 1573 (object 397357).
   The rays and the gold are drawn by us.
+- `ange.webp`: Leaf from a Beatus Manuscript: the Fourth Angel Sounds the
+  Trumpet, about 1180 (object 466204).
+- `astrolabe.webp`: Astrolabe, 1462 (object 923639).
 
 Drawn by us:
 
@@ -40,4 +43,5 @@ Drawn by us:
 Images made by AI with Canva, from a written description only. Canva's terms
 give the output to the account holder:
 
-- `lune.webp`, `bruyere.webp`, `dragon.webp`.
+- `lune.webp`, `bruyere.webp`, `dragon.webp`, `comete.webp`, `ours.webp`,
+  `cygne.webp`.

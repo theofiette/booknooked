@@ -1,15 +1,15 @@
 import styled from 'styled-components'
-import { engraving, frames, type FrameKind } from '../theme/whimsical/look'
+import { engraving, frame } from '../theme/whimsical/look'
 
 // EngravedFrame
-// Inputs: of, what it borders: the window of the pages or the notebook.
-// Output: a border of engraved foliage with a flower in each corner,
+// Inputs: none.
+// Output: the border of the window of the pages, of engraved foliage with a flower in each corner,
 // between two golden lines. It fills its parent and never catches the
 // mouse. The pattern is stretched a little, so that it is never cut.
 // Effects: none.
-export function EngravedFrame({ of }: { of: FrameKind }) {
+export function EngravedFrame() {
   return (
-    <Frame $kind={of} aria-hidden="true">
+    <Frame aria-hidden="true">
       <Corner />
       <Row />
       <Corner />
@@ -23,12 +23,12 @@ export function EngravedFrame({ of }: { of: FrameKind }) {
   )
 }
 
-const Frame = styled.div<{ $kind: FrameKind }>`
+const Frame = styled.div`
   position: absolute;
   isolation: isolate; /* its inner line stays under the stickers */
-  inset: ${({ $kind }) => frames[$kind].margin};
+  inset: ${frame.margin};
   display: grid;
-  grid-template: ${({ $kind }) => `${frames[$kind].band} minmax(0, 1fr) ${frames[$kind].band} / ${frames[$kind].band} minmax(0, 1fr) ${frames[$kind].band}`};
+  grid-template: ${frame.band} minmax(0, 1fr) ${frame.band} / ${frame.band} minmax(0, 1fr) ${frame.band};
   border-radius: ${engraving.radius};
   outline: ${engraving.outerLine};
   overflow: hidden;

@@ -7,7 +7,7 @@ import { PageStickers } from '../components/PageStickers'
 import { Sidebar } from '../components/Sidebar'
 import { fadeIn } from '../theme/mixins'
 import { overlay } from '../theme/room/look'
-import { frames } from '../theme/whimsical/look'
+import { frame } from '../theme/whimsical/look'
 import { paths } from './routes'
 
 // AppLayout
@@ -15,7 +15,8 @@ import { paths } from './routes'
 // Output: the light window that holds the current page, laid on the
 // wool, the folder tabs of the navigation sticking out on its right, and
 // the embers around it. The home page gets all of it like the others. An
-// engraved border runs inside the window, except around a book's page (its notebook has the border), with a few stickers.
+// engraved border runs inside the window, except on a book's page, with a
+// few stickers.
 // Effects: none.
 export function AppLayout() {
   const { pathname } = useLocation()
@@ -25,12 +26,12 @@ export function AppLayout() {
     <Shell>
       <Backdrop />
       <Window {...EMBER_FREE} $framed={framed}>
-        {framed && <EngravedFrame of="window" />}
+        {framed && <EngravedFrame />}
         {/* A new page: it starts at its top and fades in. */}
         <Main key={pathname} $framed={framed}>
           <Outlet />
         </Main>
-        {framed && <PageStickers page={pathname} />}
+        <PageStickers page={framed ? pathname : paths.book} />
       </Window>
       <Sidebar />
       <Embers />
@@ -89,7 +90,7 @@ const Main = styled.main<{ $framed: boolean }>`
     $framed &&
     css`
       position: absolute;
-      inset: ${frames.window.content};
+      inset: ${frame.content};
       height: auto;
       padding: ${theme.layout.framedPadding};
       border-radius: 0;

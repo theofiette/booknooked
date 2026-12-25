@@ -352,6 +352,7 @@ export const theme = {
     window: '(max-width: 1100px)', // media query
     windowMargin: '20px',
     windowPadding: '28px 24px',
+    stampSpace: '44px', // kept free above the tags, for the « LU » stamp
     navWidth: '146px',
     brandMargin: '14px 8px 24px',
     brandSize: '22px',
@@ -435,7 +436,7 @@ export const theme = {
     cardStampBorder: '2px',
     cardStampPadding: '2px 7px',
     cardDatePadding: '6px 12px',
-    // Sagas page.
+    // Sagas view.
     sagaNameWidth: '172px', // name of a saga, on the left of its covers
     sagaHeadHeight: '124px', // the name is centered beside one row of covers
     sagaVolumeWidth: '66px', // a cover (planCoverWidth) and « À acheter » below it
@@ -490,7 +491,7 @@ export const theme = {
     frontLevel: 100000, // above every piece of the page
     newPieceWidth: 0.45, // new paper or picture, share of the page
     photoPadding: '10px 10px 6px',
-    pagePadding: '54px 54px 48px', // inside the border of the notebook
+    pagePadding: '26px 26px 40px',
     pageFreeSpace: '120px', // always empty below the pieces, to click on
     floatingPanelMaxWidth: '640px',
     floatingPanelEdge: 16, // gap kept with the edges of the window, in pixels
@@ -507,8 +508,8 @@ export const theme = {
     tapeLefts: ['40%', '12px', '68%'],
     clipLefts: ['46%', '1px', '75%'], // in the margin of the paper, beside its title
     stampBorderWidth: '3px',
-    stampRight: '52px',
-    stampTop: '52px',
+    stampRight: '20px',
+    stampTop: '14px',
     stampPadding: '4px 14px',
     tagPadding: '6px 14px',
     tagLabelPadding: '6px 14px 6px 22px',

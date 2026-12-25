@@ -6,8 +6,10 @@ import { Icon } from '../components/Icon'
 import { IconButton } from '../components/IconButton'
 import { LibraryRoom } from '../components/LibraryRoom'
 import { PageTitle } from '../components/PageTitle'
+import { fabricOfYear } from '../domain/fabric'
 import { parseYear, yearShelves } from '../domain/home'
 import { useBooks } from '../hooks/useBooks'
+import { useFabric } from '../hooks/useFabric'
 import { overlay } from '../theme/room/look'
 
 // HomePage
@@ -16,8 +18,10 @@ import { overlay } from '../theme/room/look'
 // Output: the home page (#/), the first one shown: a 3D reading room that
 // fills the window, its shelves holding the books finished during one
 // year. The arrows go through the years since 2026; an arrow only shows
-// when there is a year on its side. A click on a book opens its page.
-// Effects: database (live reads); navigation (address updates, book page).
+// when there is a year on its side. A click on a book opens its page,
+// and a click on the rug puts its fabric behind all the pages.
+// Effects: database (live reads); navigation (address updates, book page);
+// localStorage (the chosen fabric).
 export function HomePage() {
   const books = useBooks()
   const navigate = useNavigate()
@@ -25,6 +29,7 @@ export function HomePage() {
   const [params, setParams] = useSearchParams()
   const chosenYear = parseYear(params.get('annee')) ?? currentYear
   const [near, setNear] = useState(false)
+  const [, setFabric] = useFabric()
   const shelves = useMemo(() => yearShelves(books ?? [], currentYear), [books, currentYear])
 
   // The address may hold a year without a bookcase.
@@ -49,6 +54,8 @@ export function HomePage() {
           label={`Livres lus en ${shelf.year}`}
           onOpen={(book) => void navigate(bookPath(book.id))}
           onNear={setNear}
+          rug={fabricOfYear(shelf.year)}
+          onRug={() => setFabric(fabricOfYear(shelf.year))}
         />
       )}
       <Header $near={near}>

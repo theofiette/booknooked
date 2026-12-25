@@ -12,6 +12,7 @@ import {
   planColumns,
   planMonths,
   positionUpdates,
+  shortMonthName,
   slotOf,
   slotOfBook,
   UNDATED,
@@ -160,6 +161,12 @@ describe('positionUpdates', () => {
   it('gives only the positions that change', () => {
     const saved: Record<string, number> = { a: 0, b: 2 }
     expect(positionUpdates(['a', 'b', 'c'], (id) => saved[id])).toEqual([{ id: 'b', position: 1 }, { id: 'c', position: 2 }])
+  })
+})
+
+describe('shortMonthName', () => {
+  it('names a month in a few letters', () => {
+    expect(['2026-02', '2026-05', '2026-12'].map(shortMonthName)).toEqual(['Févr.', 'Mai', 'Déc.'])
   })
 })
 

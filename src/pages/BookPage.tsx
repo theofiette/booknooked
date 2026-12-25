@@ -47,7 +47,7 @@ import { capsLabel, serifTitle } from '../theme/mixins'
 // and « Supprimer ce livre ». A message replaces the page while the book is read, and when it does not exist.
 // Effects: database (live read of the book, the library and the tags;
 // every change is saved at once); navigation to the list, as it was left,
-// or to the add-a-book or Sagas page when the book was opened from it, from
+// or to the add-a-book page or the Sagas view when the book was opened from it, from
 // « Retour » and after a delete.
 export function BookPage() {
   const { id = '' } = useParams()

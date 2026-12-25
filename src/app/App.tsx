@@ -5,7 +5,6 @@ import { BookListPage } from '../pages/BookListPage'
 import { BookPage } from '../pages/BookPage'
 import { GoalsPage } from '../pages/GoalsPage'
 import { HomePage } from '../pages/HomePage'
-import { SagasPage } from '../pages/SagasPage'
 import { SettingsPage } from '../pages/SettingsPage'
 import { TimelinePage } from '../pages/TimelinePage'
 import { GlobalStyle } from '../theme/GlobalStyle'
@@ -28,7 +27,6 @@ export function App() {
             <Route path={paths.home} element={<HomePage />} />
             <Route path={paths.books} element={<BookListPage />} />
             <Route path={paths.book} element={<BookPage />} />
-            <Route path={paths.sagas} element={<SagasPage />} />
             <Route path={paths.goals} element={<GoalsPage />} />
             <Route path={paths.timeline} element={<TimelinePage />} />
             <Route path={paths.addBook} element={<AddBookPage />} />
