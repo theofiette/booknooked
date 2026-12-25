@@ -10,6 +10,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import type { Fabric } from '../../domain/fabric'
+import type { Gesture } from '../../domain/sound'
 import type { Book } from '../../domain/types'
 import { arrangeBooks, moveOnShelves, turnOnShelf, type BookPlace } from '../../domain/shelves'
 import { createBooks, placeAt, type ShelfBook } from './books'
@@ -37,6 +38,7 @@ export interface RoomHost {
   onArrange: (places: ChosenPlace[]) => void // a book was moved: the place of every book; without the one taken out
   onNoRoom: () => void // a book could not be turned: its shelf is full
   onRug: () => void // click on the rug
+  onGesture: (gesture: Gesture) => void // a book is taken, put down or turned by hand
   onLost: () => void // the graphics card gave up: the room can no longer be shown
 }
 
@@ -256,6 +258,7 @@ async function buildRoom(
       turned = null
       held = { book, grip, aimed: spot.left + spot.room / 2, base: spots, places: spots }
       setCursor()
+      host?.onGesture('takeBook')
     }
   }
   /** Keeps new places, and has them saved. */
@@ -283,6 +286,7 @@ async function buildRoom(
         held.base = held.base.map((place, i) => (i === book ? { ...place, pose, level: 0 } : place))
         aim(row, held.aimed)
       }
+      host?.onGesture('turnBook')
       return held.places
     }
     const next = turnOnShelf(spots, index, shelfSpace)
@@ -292,6 +296,7 @@ async function buildRoom(
     }
     keepPlaces(next)
     books.arrange(standing, spots)
+    host?.onGesture('turnBook')
     return spots
   }
   const putDown = (keep: boolean) => {
@@ -305,6 +310,14 @@ async function buildRoom(
       setCursor()
     }
     return spots
+  }
+  /** The same by the hand of the user, hence with its sound: the room also
+   * puts a book down by itself, when it stops or when its books change. */
+  const putDownByHand = (keep: boolean) => {
+    if (held) {
+      host?.onGesture('putBook')
+    }
+    return putDown(keep)
   }
   /** Point under the mouse at some depth. */
   const pointAtDepth = (z: number, point: THREE.Vector3) => {
@@ -342,7 +355,7 @@ async function buildRoom(
     pressed = null
     if (held?.grip) {
       if (underMouse().onCase) {
-        putDown(true)
+        putDownByHand(true)
       } else {
         takeOut()
       }
@@ -351,7 +364,7 @@ async function buildRoom(
   const cancel = () => {
     pressed = null
     if (held?.grip) {
-      putDown(false)
+      putDownByHand(false)
     }
   }
   const escape = (event: KeyboardEvent) => {
@@ -682,7 +695,7 @@ async function buildRoom(
       return held.places
     },
     turn,
-    putDown,
+    putDown: putDownByHand,
     dispose: () => {
       stop()
       sizes.disconnect()

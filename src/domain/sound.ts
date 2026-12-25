@@ -6,6 +6,9 @@ export interface SoundSettings {
   volume: number // 0 to 100
 }
 
+/** Gestures that make a sound: a book of the bookcase is taken, put down or turned. */
+export type Gesture = 'takeBook' | 'putBook' | 'turnBook'
+
 export const DEFAULT_SOUND: SoundSettings = { on: true, volume: 70 }
 
 /** Part of the fire's file that is repeated, in seconds. The file goes on a
@@ -57,6 +60,17 @@ export function soundLevel({ on, volume }: SoundSettings): number {
 }
 
 /**
+ * Draws one of several recordings.
+ * In: how many there are, the rank of the last one heard (null at first), and
+ * a source of numbers from 0 to 1. Out: a rank, never the same twice in a row
+ * when there are several. Effects: none.
+ */
+export function drawOther(count: number, last: number | null, random: () => number): number {
+  const others = Array.from({ length: count }, (_, i) => i).filter((i) => count === 1 || i !== last)
+  return others[Math.min(others.length - 1, Math.floor(random() * others.length))] ?? 0
+}
+
+/**
  * Draws the next passage of another fire.
  * In: how many other fires there are, the rank of the last one heard (null
  * at first), and a source of numbers from 0 to 1. Out: the passage, never the
@@ -64,8 +78,7 @@ export function soundLevel({ on, volume }: SoundSettings): number {
  */
 export function nextVisit(count: number, last: number | null, random: () => number): Visit {
   const between = ([from, to]: readonly [number, number]) => from + (to - from) * random()
-  const others = Array.from({ length: count }, (_, i) => i).filter((i) => count === 1 || i !== last)
-  const fire = others[Math.min(others.length - 1, Math.floor(random() * others.length))] ?? 0
+  const fire = drawOther(count, last, random)
   const length = between(visits.length)
   return { fire, wait: between(visits.wait), from: between([0, VISIT_FILE - length]), length }
 }

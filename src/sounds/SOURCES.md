@@ -13,3 +13,7 @@ the same loudness, and its loudest cracks were softened.
   Up_Reverberant2 », https://freesound.org/people/silencyo/sounds/81801/
 - `feu-sourd.mp3`: HenKonen, « Sauna fireplace loop »,
   https://freesound.org/people/HenKonen/sounds/797669/
+- `livre-prendre-1.mp3` to `-3`, `livre-tourner-1.mp3` to `-3`: j1987,
+  « book_grabs », https://freesound.org/people/j1987/sounds/573200/
+- `livre-poser-1.mp3` to `-4`: nyxlitten, « Hardcover book hitting table »,
+  https://freesound.org/people/nyxlitten/sounds/824382/

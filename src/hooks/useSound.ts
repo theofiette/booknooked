@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { soundLevel, type SoundSettings } from '../domain/sound'
+import { soundLevel, type Gesture, type SoundSettings } from '../domain/sound'
 import { createSoundPlayer } from '../services/sound'
 import { loadSoundSettings, saveSoundSettings } from '../services/soundSettings'
 
@@ -59,6 +59,15 @@ function change(part: Partial<SoundSettings>): void {
 // Effects: localStorage (read once, written by each change); sound.
 export function useSound(): [SoundState, (part: Partial<SoundSettings>) => void] {
   return [useSyncExternalStore(subscribe, current), change]
+}
+
+/**
+ * Plays the short sound of a gesture.
+ * In: the gesture. Out: nothing. Effects: sound, unless it is off or no click
+ * has allowed it yet.
+ */
+export function playGesture(gesture: Gesture): void {
+  player.playGesture(gesture)
 }
 
 // useSoundPermission
