@@ -46,6 +46,8 @@ export interface Room {
   view: HTMLElement // the drawing, and the real covers behind it
   /** Starts drawing, once the view is in the page. */
   start: (host: RoomHost) => void
+  /** Tells if the graphics card gave up, even while the room was not shown. */
+  isLost: () => boolean
   /** Stops drawing; the room can be started again. */
   stop: () => void
   /** Replaces the books, or moves them if only their places changed. */
@@ -220,6 +222,7 @@ async function buildRoom(
 
   // ---------- mouse and keyboard ----------
   let host: RoomHost | null = null
+  let gone = false // the graphics card gave up
   let standing: ShelfBook[] = []
   let shownKey = ''
   let ids: string[] = []
@@ -445,6 +448,7 @@ async function buildRoom(
   }
   const lost = (event: Event) => {
     event.preventDefault()
+    gone = true
     host?.onLost()
   }
   canvas.addEventListener('pointermove', drag)
@@ -624,6 +628,7 @@ async function buildRoom(
 
   return {
     view,
+    isLost: () => gone,
     start: (newHost) => {
       host = newHost
       window.addEventListener('keydown', escape)

@@ -423,7 +423,7 @@ function BandBook({
         ref={setNodeRef}
         type="button"
         title={book.title}
-        aria-label={`${book.title}, ${STATUS_LABELS[book.status]}, ${spanLabel(span)}`}
+        aria-label={`${book.title}, ${spanLabel(span)}, ${STATUS_LABELS[book.status]}`}
         onPointerDown={listeners?.onPointerDown as React.PointerEventHandler | undefined}
         onClick={() => onOpen(book)}
       >
