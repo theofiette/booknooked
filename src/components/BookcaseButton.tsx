@@ -63,6 +63,7 @@ export function BookcaseButton({
 }
 
 const Action = styled(TextButton)`
+  text-align: left;
   font-size: ${({ theme }) => theme.fontSizes.small};
 `
 
