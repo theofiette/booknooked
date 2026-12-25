@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { safetyCopyText, bookCount, importQuestion, lastExportText } from './backupMessages'
+import { safetyCopyText, bookCount, importQuestion, isExportDue, lastExportText } from './backupMessages'
 
 describe('bookCount', () => {
   it('uses the plural from 2', () => {
@@ -35,5 +35,24 @@ describe('safetyCopyText', () => {
     expect(safetyCopyText(new Date(2026, 11, 31))).toBe(
       'Une copie faite juste avant la mise à jour du 31 décembre 2026 est gardée dans ce navigateur.',
     )
+  })
+})
+
+describe('isExportDue', () => {
+  const now = new Date('2026-12-31T12:00:00.000Z')
+
+  it('counts 30 days from the last export', () => {
+    const books = ['2026-01-01T12:00:00.000Z']
+    expect(isExportDue(new Date('2026-12-01T12:00:00.000Z'), books, now)).toBe(true)
+    expect(isExportDue(new Date('2026-12-02T12:00:00.000Z'), books, now)).toBe(false)
+  })
+
+  it('counts them from the first book when there was no export', () => {
+    expect(isExportDue(null, ['2026-12-30T12:00:00.000Z', '2026-11-01T12:00:00.000Z'], now)).toBe(true)
+    expect(isExportDue(null, ['2026-12-30T12:00:00.000Z'], now)).toBe(false)
+  })
+
+  it('says nothing without books', () => {
+    expect(isExportDue(null, [], now)).toBe(false)
   })
 })

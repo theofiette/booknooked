@@ -1,4 +1,5 @@
 import { DEFAULT_STATUS, type BookChanges, type NewBookInput } from './book'
+import { isDay } from './readingDates'
 import type { Book, BookStatus } from './types'
 
 /**
@@ -15,6 +16,7 @@ export interface BookFormValues {
   publishedDate: string
   description: string
   status: BookStatus
+  endDate?: string // last day of a book added as « lu », as typed
 }
 
 /** Book data that can prefill the form (e.g. a Google Books result). */
@@ -120,7 +122,8 @@ export function validateBookForm(values: BookFormValues): BookFormErrors {
 /**
  * Converts valid form values into the input of addBook.
  * In: form values (call validateBookForm first). Out: trimmed fields;
- * empty texts become absent fields. Effects: none.
+ * empty texts become absent fields, as does a day not fully typed. Effects:
+ * none.
  */
 export function bookFormToInput(values: BookFormValues): NewBookInput {
   return {
@@ -133,6 +136,7 @@ export function bookFormToInput(values: BookFormValues): NewBookInput {
     publishedDate: optionalText(values.publishedDate),
     description: optionalText(values.description),
     status: values.status,
+    endDate: values.status === 'lu' && isDay(values.endDate) ? values.endDate : undefined,
   }
 }
 
@@ -152,8 +156,12 @@ function optionalText(text: string): string | undefined {
  * (« a_lire » by default). Out: the same input the form would give
  * unchanged: trimmed fields, lowercase language. Effects: none.
  */
-export function bookInputFromSource(source: BookFormSource, status: BookStatus = DEFAULT_STATUS): NewBookInput {
-  return bookFormToInput({ ...bookFormFromSource(source), status })
+export function bookInputFromSource(
+  source: BookFormSource,
+  status: BookStatus = DEFAULT_STATUS,
+  endDate?: string,
+): NewBookInput {
+  return bookFormToInput({ ...bookFormFromSource(source), status, endDate })
 }
 
 /**

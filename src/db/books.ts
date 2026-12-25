@@ -45,7 +45,8 @@ export class DuplicateBookError extends Error {
  * Out: the saved book, with its new id and dates. A book added as 'a_lire'
  * goes to the end of the books to read, one added as 'voulu' to the top of the
  * wanted list, one added as 'en_cours' starts today; one added as 'lu'
- * has no date, since it may have been read long ago. Effects: database. Throws
+ * only has the last day given, if any, since it may have been read long ago.
+ * Effects: database. Throws an error on a day that does not exist, and
  * DuplicateBookError, and saves nothing, if the library already has the
  * same Google Books id, or the same title and first author.
  */
@@ -60,6 +61,7 @@ export async function addBook(input: NewBookInput): Promise<Book> {
     if (book.status === 'en_cours') {
       book.startDate = dayOf(now)
     }
+    checkDates(book)
     await db.books.add(book)
     return enterList(book)
   })

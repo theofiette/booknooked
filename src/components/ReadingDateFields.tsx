@@ -20,14 +20,12 @@ export function ReadingDateFields({ book, onSave }: { book: Book; onSave: (chang
   return (
     <Fields>
       <DateField
-        key={`start ${startDate ?? ''}`}
         label={labels.start}
         saved={startDate}
         accepts={(day) => areDatesInOrder({ startDate: day, endDate })}
         onSave={(day) => onSave({ startDate: day })}
       />
       <DateField
-        key={`end ${endDate ?? ''}`}
         label={labels.end}
         saved={endDate}
         accepts={(day) => areDatesInOrder({ startDate, endDate: day })}
@@ -43,7 +41,9 @@ export function ReadingDateFields({ book, onSave }: { book: Book; onSave: (chang
 // when the field is emptied.
 // Output: the browser's own date field. While a year is being typed, the
 // field goes through years such as 0202: only a real day is saved. A
-// message shows when the end would come before the start.
+// message shows when the end would come before the start. A day changed
+// elsewhere (new status) replaces the text, but never while the field has the
+// focus: each key can save a day, and the next key must still be typed.
 // Effects: none besides calling onSave.
 function DateField({
   label,
@@ -58,6 +58,14 @@ function DateField({
 }) {
   const id = useId()
   const [text, setText] = useState(saved ?? '')
+  const [seen, setSeen] = useState(saved) // the saved day last received
+  const [focused, setFocused] = useState(false)
+  if (saved !== seen) {
+    setSeen(saved)
+    if (!focused) {
+      setText(saved ?? '')
+    }
+  }
   const outOfOrder = isDay(text) && !accepts(text)
 
   // change
@@ -79,7 +87,9 @@ function DateField({
         onChange={(e) => change(e.target.value)}
         // An empty text is only an erased date once the user leaves the
         // field: while typing, it may be a date still incomplete.
+        onFocus={() => setFocused(true)}
         onBlur={(e) => {
+          setFocused(false)
           if (e.target.value === '' && saved !== undefined && !e.target.validity.badInput) {
             onSave(undefined)
           }

@@ -239,21 +239,22 @@ export function ReadingPlan({ books }: { books: readonly Book[] }) {
   const titleOf = (id: UniqueIdentifier) => byId.get(String(id))?.title ?? String(id)
 
   // describeTarget
-  // In: the id of a list or a book. Out: its French name for the
-  // announcements. Effects: none.
-  function describeTarget(id: UniqueIdentifier): string {
+  // In: the id of a list or a book, and of the book dragged. Out: its French
+  // name for the announcements; a book already in its place is in its list.
+  // Effects: none.
+  function describeTarget(id: UniqueIdentifier, dragged: UniqueIdentifier): string {
     const slot = slotOfTarget(columns, id)
     const list = slot === undefined || slot === UNDATED ? 'la liste des livres sans mois' : `${monthName(slot)} ${slot.slice(0, 4)}`
-    return Object.hasOwn(columns, id) ? list : `${titleOf(id)}, dans ${list}`
+    return Object.hasOwn(columns, id) || id === dragged ? list : `${titleOf(id)}, dans ${list}`
   }
 
   // Screen reader messages, in French (dnd-kit's own are in English).
   const announcements: Announcements = {
     onDragStart: ({ active }) => `${titleOf(active.id)} est attrapé.`,
     onDragOver: ({ active, over }) =>
-      over ? `${titleOf(active.id)} est au-dessus de ${describeTarget(over.id)}.` : `${titleOf(active.id)} n’est plus au-dessus d’une liste.`,
+      over ? `${titleOf(active.id)} est au-dessus de ${describeTarget(over.id, active.id)}.` : `${titleOf(active.id)} n’est plus au-dessus d’une liste.`,
     onDragEnd: ({ active, over }) =>
-      over ? `${titleOf(active.id)} est déposé sur ${describeTarget(over.id)}.` : `${titleOf(active.id)} est lâché hors des listes.`,
+      over ? `${titleOf(active.id)} est déposé sur ${describeTarget(over.id, active.id)}.` : `${titleOf(active.id)} est lâché hors des listes.`,
     onDragCancel: ({ active }) => `Déplacement de ${titleOf(active.id)} annulé.`,
   }
 

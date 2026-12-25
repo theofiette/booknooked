@@ -18,8 +18,9 @@ import {
 import { currentFastener, placeNewPiece, removePlace, setLook, setPlaces, stickerKey, type PageSpot } from '../domain/sheetLayout'
 import { tagAppearance } from '../domain/tagAppearance'
 import type { Book, PaperKind, ReadingSheet, SheetPaper, Tag, TagCategory } from '../domain/types'
+import { useAutoSave } from '../hooks/useAutoSave'
 import { useImages } from '../hooks/useImages'
-import { dropDraft, keepDraft } from '../services/drafts'
+import { dropDraft, keepDraft, type Draft } from '../services/drafts'
 import { preparePicture, UnreadablePictureError } from '../services/pictures'
 import { AutoSaveTextArea } from './AutoSaveTextArea'
 import { BookTagsEditor } from './BookTagsEditor'
@@ -115,6 +116,16 @@ export function ReadingSheetEditor({
   function saveText(paperId: string, blockId: string, text: string) {
     editReadingSheet(book.id, (s) => setBlockText(s, paperId, blockId, text)).then(
       () => dropDraft({ bookId: book.id, paperId, blockId, text }),
+      reportFailure,
+    )
+  }
+
+  // saveCaption
+  // In: the id of a picture and its caption as typed. Out: nothing. Effects:
+  // like saveText.
+  function saveCaption(imageId: string, text: string) {
+    editReadingSheet(book.id, (s) => setImageCaption(s, imageId, text.trim())).then(
+      () => dropDraft({ bookId: book.id, captionOf: imageId, text }),
       reportFailure,
     )
   }
@@ -344,16 +355,11 @@ export function ReadingSheetEditor({
             {/* Not draggable: the browser's own image drag would start instead. */}
             <img src={pictures.get(image.id)} alt={image.caption} draggable={false} />
             <Heading>
-              <Caption
-                aria-label={`Légende de ${label}`}
-                placeholder="Légende"
-                defaultValue={image.caption}
-                onBlur={(e) => {
-                  const caption = e.target.value.trim()
-                  if (caption !== image.caption) {
-                    edit((s) => setImageCaption(s, image.id, caption))
-                  }
-                }}
+              <CaptionField
+                label={`Légende de ${label}`}
+                value={image.caption}
+                draftOf={(text) => ({ bookId: book.id, captionOf: image.id, text })}
+                onSave={(text) => saveCaption(image.id, text)}
               />
               <PieceButtons>
                 <IconButton
@@ -491,6 +497,39 @@ export function ReadingSheetEditor({
         <ConfirmDialog message={confirm.message} choices={[confirm.choice]} onCancel={() => setConfirm(null)} />
       )}
     </>
+  )
+}
+
+// CaptionField
+// Inputs: label, its name for screen readers; value, the saved caption (read
+// once); draftOf, which makes the draft of a text; onSave, called with the text
+// to save.
+// Output: the caption, written on the border of the picture; it saves by
+// itself, like the texts of the papers.
+// Effects: localStorage (keeps the draft); calls onSave (the caller saves).
+function CaptionField({
+  label,
+  value,
+  draftOf,
+  onSave,
+}: {
+  label: string
+  value: string
+  draftOf: (text: string) => Draft
+  onSave: (text: string) => void
+}) {
+  const { text, change, flush } = useAutoSave(value, onSave)
+  return (
+    <Caption
+      aria-label={label}
+      placeholder="Légende"
+      value={text}
+      onChange={(e) => {
+        change(e.target.value)
+        keepDraft(draftOf(e.target.value))
+      }}
+      onBlur={flush}
+    />
   )
 }
 

@@ -141,6 +141,14 @@ describe('bookInputFromSource', () => {
   it('takes the status chosen above the results', () => {
     expect(bookInputFromSource({ title: 'Dune', authors: [] }, 'lu').status).toBe('lu')
   })
+
+  it('keeps the last day of a book already read, once it is fully typed', () => {
+    const dune = { title: 'Dune', authors: [] }
+    expect(bookInputFromSource(dune, 'lu', '2026-03-15').endDate).toBe('2026-03-15')
+    expect(bookInputFromSource(dune, 'lu', '0202-03-15').endDate).toBeUndefined()
+    expect(bookInputFromSource(dune, 'lu', '').endDate).toBeUndefined()
+    expect(bookInputFromSource(dune, 'a_lire', '2026-03-15').endDate).toBeUndefined()
+  })
 })
 
 describe('bookFormFromBook / bookFormToChanges', () => {
