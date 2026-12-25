@@ -4,11 +4,11 @@ import * as THREE from 'three'
 import { spineTitle, varyNeighbours, type BookPlace, type Pose, type ShelvedBook } from '../../domain/shelves'
 import type { Book } from '../../domain/types'
 import { stableIndex, stablePick } from '../../domain/variety'
-import { bookShape, covers, print, type Cover } from './look'
+import { bookShape, coverEdge, covers, print, type Cover } from './look'
 import type { RoomMaterials } from './materials'
 import { paint, randomBetween } from './painting'
 import places from './places.json'
-import { coverHole, shelfLight } from './shaders'
+import { coverHole, shelfLight, spineHole } from './shaders'
 
 const RIDGES = [0.07, 0.17, 0.83, 0.93] // raised bands of the old leather spines
 
@@ -86,25 +86,59 @@ function lightFromShelf<T extends THREE.Material>(material: T): T {
 }
 
 /**
- * Makes the material of the holes behind which the real covers are shown.
- * In: nothing. Out: the material. Effects: none.
+ * Makes a hole in the drawing, through which the page behind it is seen.
+ * In: a material, the end of its drawing (see shaders.ts), and a name for
+ * this kind of hole. Out: the same material. Effects: changes it.
  */
-function holeMaterial(): THREE.Material {
-  const material = lightFromShelf(new THREE.MeshStandardMaterial({ roughness: 1 }))
+function cutHole(material: THREE.MeshStandardMaterial, ending: string, name: string): THREE.MeshStandardMaterial {
+  lightFromShelf(material)
   const light = material.onBeforeCompile.bind(material)
   material.onBeforeCompile = (shader, renderer) => {
     light(shader, renderer)
-    shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', coverHole)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', ending)
   }
-  material.customProgramCacheKey = () => 'cover hole'
+  material.customProgramCacheKey = () => name
   return material
 }
 
-/** A real cover: a picture of the page, seen through a hole of the drawing. */
-interface RealCover {
+/** A picture of the page, seen through a hole of the drawing. */
+interface PagePicture {
   picture: HTMLElement
-  hole: THREE.Mesh
-  toPlane: THREE.Matrix4 // from the pixels of the picture to the hole
+  plane: THREE.Object3D // where it is in the room
+  toPlane: THREE.Matrix4 // from the pixels of the picture to the plane
+}
+
+/**
+ * Makes a piece of the page to put behind the drawing, in the light of the
+ * room.
+ * In: its size in pixels, and what it holds. Out: the element. Effects: none.
+ */
+function pagePicture(width: number, height: number, ...content: HTMLElement[]): HTMLElement {
+  const picture = document.createElement('div')
+  picture.style.cssText = `position:absolute;top:0;left:0;width:${width}px;height:${height}px;transform-origin:0 0;isolation:isolate;overflow:hidden`
+  const light = document.createElement('div')
+  light.style.cssText = `position:absolute;inset:0;mix-blend-mode:multiply;background:${bookShape.coverLight}`
+  picture.append(...content, light)
+  return picture
+}
+
+/**
+ * Makes a plain color from the edge of a cover: the edge is stretched, then
+ * blurred until nothing but its average color is left. No pixel is read:
+ * Google Books does not allow it.
+ * In: the picture of the cover, and the height of the color in pixels.
+ * Out: what shows the color. Effects: styles the picture.
+ */
+function edgeColor(image: HTMLImageElement, height: number): HTMLElement[] {
+  const wide = height * 0.65
+  const strip = document.createElement('div')
+  strip.style.cssText = `position:absolute;left:${-2 * height}px;top:${-1.5 * height}px;width:${4 * height}px;height:${4 * height}px;overflow:hidden;filter:blur(${0.8 * height}px)`
+  const stretch = (4 * height) / (wide * coverEdge.share)
+  image.style.cssText = `position:absolute;top:0;left:0;width:${wide}px;height:100%;transform-origin:0 0;transform:scaleX(${stretch});filter:${coverEdge.tone}`
+  strip.append(image)
+  const floor = document.createElement('div')
+  floor.style.cssText = `position:absolute;inset:0;mix-blend-mode:lighten;background:${coverEdge.darkest}`
+  return [strip, floor]
 }
 
 /**
@@ -268,7 +302,7 @@ function printFront(g: CanvasRenderingContext2D, width: number, height: number, 
 function facePictures(
   width: number,
   height: number,
-  cover: Cover,
+  cover: { color: string; gilt: boolean },
   printFace: (g: CanvasRenderingContext2D, width: number, height: number) => void,
 ) {
   const h = 768
@@ -373,9 +407,11 @@ function spineFace(width: number, height: number, curve: number, ridged: boolean
  * In: the materials of the room, and whether motion is reduced. Out: the
  * object to add to the scene; show(books), which replaces the books and
  * returns them; covers, the page element that holds the real covers, to put
- * behind the drawing, and followCamera, which keeps them in place; arrange(standing, spots), which gives them other places,
- * where they go by themselves; bookOf(object), the place in the list of the
- * book an object belongs to. Effects: show frees what it replaces.
+ * behind the drawing; followCamera, which keeps them in place;
+ * arrange(standing, spots), which gives the books other places, where they
+ * go by themselves; bookOf(object), the place in the list of the book an
+ * object belongs to. Effects: show frees what it replaces, and loads the
+ * covers (network).
  */
 export function createBooks({ texture }: RoomMaterials, still: boolean) {
   const shelf = new THREE.Group()
@@ -383,8 +419,8 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
   // pictures of the page, bent by CSS to match the perspective.
   const coversBox = document.createElement('div')
   coversBox.style.cssText = 'position:absolute;inset:0;overflow:hidden;isolation:isolate'
-  const realCovers = new Set<RealCover>()
-  const hole = holeMaterial()
+  const pictures = new Set<PagePicture>()
+  const hole = cutHole(new THREE.MeshStandardMaterial({ roughness: 1 }), coverHole, 'cover hole')
   const owners = new Map<THREE.Object3D, number>()
   // Asked for now, to be loaded with the room.
   const grains = { cloth: texture('cloth_n'), leather: texture('cover_n') }
@@ -478,38 +514,83 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
     spine.receiveShadow = true
     group.add(body, pages, spine)
 
-    const showRealCover = (url: string, drawn: THREE.Mesh) => {
-      const across = depth - 0.004
-      const pixels = bookShape.coverPixels
-      const tall = (pixels * height) / across
-      const picture = document.createElement('div')
-      picture.style.cssText = `position:absolute;top:0;left:0;width:${pixels}px;height:${tall}px;transform-origin:0 0;isolation:isolate`
-      const image = document.createElement('img')
-      image.alt = ''
-      image.style.cssText = 'display:block;width:100%;height:100%;object-fit:cover'
-      const light = document.createElement('div')
-      light.style.cssText = `position:absolute;inset:0;mix-blend-mode:multiply;background:${bookShape.coverLight}`
-      picture.append(image, light)
+    // Shows a picture of the page behind a face of this book. Offline or
+    // without a picture, nothing happens and the drawn face stays.
+    const showPicture = (
+      image: HTMLImageElement,
+      picture: HTMLElement,
+      plane: THREE.Object3D,
+      size: { pixels: number; across: number; height: number },
+      onShown: () => void,
+    ) => {
       image.onload = () => {
         if (!group.parent) {
           return // the books were replaced
         }
-        const plane = new THREE.Mesh(new THREE.PlaneGeometry(across, height - 0.004), hole)
-        plane.rotation.copy(drawn.rotation)
-        plane.position.set(drawn.position.x, 0, -across / 2 - 0.002)
-        plane.receiveShadow = true
         group.add(plane)
-        drawn.visible = false
         coversBox.append(picture)
-        realCovers.add({
+        const scale = size.across / size.pixels
+        pictures.add({
           picture,
-          hole: plane,
-          toPlane: new THREE.Matrix4()
-            .makeScale(across / pixels, -height / tall, 1)
-            .setPosition(-across / 2, height / 2, 0),
+          plane,
+          toPlane: new THREE.Matrix4().makeScale(scale, -scale, 1).setPosition(-size.across / 2, size.height / 2, 0),
         })
+        onShown()
       }
-      image.src = url // offline or without a picture, the drawn cover stays
+    }
+
+    const showRealCover = (url: string, drawn: THREE.Mesh) => {
+      const size = { pixels: bookShape.coverPixels, across: depth - 0.004, height }
+      const image = document.createElement('img')
+      image.alt = ''
+      image.style.cssText = 'display:block;width:100%;height:100%;object-fit:cover'
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(size.across, height - 0.004), hole)
+      plane.rotation.copy(drawn.rotation)
+      plane.position.set(drawn.position.x, 0, -size.across / 2 - 0.002)
+      plane.receiveShadow = true
+      const picture = pagePicture(size.pixels, (size.pixels * height) / size.across, image)
+      showPicture(image, picture, plane, size, () => {
+        drawn.visible = false
+      })
+      image.src = url
+    }
+
+    const colorSpine = (url: string) => {
+      const margin = 0.012 // more than the spine: its curve goes out of the plane
+      const size = { pixels: coverEdge.pixels, across: width + margin, height: height + margin }
+      const tall = (size.pixels * size.height) / size.across
+      const image = document.createElement('img')
+      image.alt = ''
+      const picture = pagePicture(size.pixels, tall, ...edgeColor(image, tall))
+      picture.style.willChange = 'transform' // the blur is computed only once
+      const plane = new THREE.Object3D()
+      plane.position.z = curve * 0.7
+      showPicture(image, picture, plane, size, () => {
+        const { colors, surface } = facePictures(width, height, { ...cover, gilt: true }, (g, w, h) =>
+          printSpine(g, w, h, title, book.authors[0], decor),
+        )
+        colors.dispose() // the gilding has only one color
+        const drawn = spine.material
+        spine.material = cutHole(
+          new THREE.MeshStandardMaterial({
+            color: print.gilding,
+            roughnessMap: surface,
+            metalnessMap: surface,
+            roughness: 0.75,
+            metalness: 1,
+          }),
+          spineHole,
+          'spine hole',
+        )
+        drawn.map?.dispose()
+        drawn.roughnessMap?.dispose()
+        drawn.dispose()
+        body.material.color.set(coverEdge.boards)
+      })
+      image.src = url
+    }
+    if (book.coverUrl) {
+      colorSpine(book.coverUrl)
     }
 
     let covered = false
@@ -536,7 +617,7 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
 
   const clear = () => {
     coversBox.replaceChildren()
-    realCovers.clear()
+    pictures.clear()
     for (const child of [...shelf.children]) {
       child.removeFromParent()
       child.traverse((o) => {
@@ -638,7 +719,7 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
 
   const toScreen = new THREE.Matrix4()
   const followCamera = (camera: THREE.Camera, width: number, height: number) => {
-    for (const { picture, hole: plane, toPlane } of realCovers) {
+    for (const { picture, plane, toPlane } of pictures) {
       plane.updateWorldMatrix(true, false)
       toScreen
         // From the camera's square, 2 wide and 2 high, to pixels.

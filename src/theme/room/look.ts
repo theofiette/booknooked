@@ -136,6 +136,15 @@ export const bookShape = {
   carried: { out: 0.54, up: 0.05, tilt: -0.07 }, // while it is moved: in front of the shelves
 } as const
 
+/** Spine in the color of the edge of the real cover. */
+export const coverEdge = {
+  share: 0.012, // of the width of the cover, on the side of the spine
+  tone: 'brightness(0.72) saturate(1.2)', // deep enough for gilded letters
+  darkest: '#2a211c', // a black cover does not make a black hole
+  boards: '#33271f', // the sides of the book, whose color cannot be known
+  pixels: 8, // width at which the color is laid out: there is no detail
+} as const
+
 /** Print of the spines. */
 export const print = {
   gilding: '#f2cd7c',

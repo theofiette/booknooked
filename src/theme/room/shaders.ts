@@ -48,6 +48,14 @@ export const shelfLight = `
 export const coverHole =
   '#include <dithering_fragment>\n gl_FragColor=vec4(0.,0.,0.,1.-clamp(dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722))*.25,.004,1.));'
 
+/** The same hole, but only between the gilded letters of a spine. */
+export const spineHole = `
+  #include <dithering_fragment>
+  float ink=clamp(texture2D(metalnessMap,vMetalnessMapUv).b*2.,0.,1.);
+  float lit=clamp(gl_FragColor.r/max(diffuse.r,.01)*.25,.004,1.);
+  gl_FragColor=vec4(gl_FragColor.rgb*ink,1.-(1.-ink)*lit);
+`
+
 /** A flat drawing; `u` goes from 0 to 1 across it. */
 export const flatVertex =
   'varying vec2 u; void main(){u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}'
