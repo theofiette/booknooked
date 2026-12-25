@@ -55,3 +55,11 @@ export const bottomNav: readonly NavItem[] = [
 export function bookPath(id: string): string {
   return paths.book.replace(':id', encodeURIComponent(id))
 }
+
+// isBookPage
+// Input: an address without its parameters, e.g. "/livres/abc".
+// Output: true for the page of one book, the only page under another.
+// Effects: none.
+export function isBookPage(pathname: string): boolean {
+  return pathname.startsWith(`${paths.books}/`)
+}

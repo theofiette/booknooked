@@ -1,4 +1,6 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useLocation, useNavigationType } from 'react-router'
+import { isBookPage } from '../app/routes'
 import { soundLevel, type Gesture, type SoundSettings } from '../domain/sound'
 import { createSoundPlayer } from '../services/sound'
 import { loadSoundSettings, saveSoundSettings } from '../services/soundSettings'
@@ -92,6 +94,26 @@ export function useSoundPermission(): void {
       document.removeEventListener('visibilitychange', follow)
     }
   }, [])
+}
+
+// useOpeningSound
+// Inputs: none. Used once, by the layout.
+// Output: none.
+// Effects: sound; a page is turned when the page of a book opens, from
+// anywhere in the app, but not when the browser goes back to it or when the
+// app starts there.
+export function useOpeningSound(): void {
+  const { pathname } = useLocation()
+  const way = useNavigationType()
+  const last = useRef(pathname)
+  useEffect(() => {
+    if (pathname !== last.current) {
+      last.current = pathname
+      if (isBookPage(pathname) && way !== 'POP') {
+        playGesture('openBook')
+      }
+    }
+  }, [pathname, way])
 }
 
 // useFireSound

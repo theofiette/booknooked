@@ -17,3 +17,5 @@ the same loudness, and its loudest cracks were softened.
   « book_grabs », https://freesound.org/people/j1987/sounds/573200/
 - `livre-poser-1.mp3` to `-4`: nyxlitten, « Hardcover book hitting table »,
   https://freesound.org/people/nyxlitten/sounds/824382/
+- `page-1.mp3` to `-3`: drummy, « book_pages »,
+  https://freesound.org/people/drummy/sounds/458887/
