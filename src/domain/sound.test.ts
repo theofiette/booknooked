@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SOUND, nextVisit, readSoundSettings, soundLevel, VISIT_FILE, visits } from './sound'
+import { DEFAULT_SOUND, drawOther, nextVisit, readSoundSettings, soundLevel, VISIT_FILE, visits } from './sound'
 
 describe('readSoundSettings', () => {
   it('keeps valid settings', () => {
@@ -24,6 +24,19 @@ describe('soundLevel', () => {
 
   it('is silent when the sound is off', () => {
     expect(soundLevel({ on: false, volume: 100 })).toBe(0)
+  })
+})
+
+describe('drawOther', () => {
+  it('never draws the same one twice in a row, and can draw all the others', () => {
+    for (const last of [0, 1, 2]) {
+      const drawn = new Set([0, 0.4, 0.6, 0.9999, 1].map((share) => drawOther(3, last, () => share)))
+      expect(drawn).toEqual(new Set([0, 1, 2].filter((i) => i !== last)))
+    }
+  })
+
+  it('accepts a single recording', () => {
+    expect(drawOther(1, 0, () => 0.5)).toBe(0)
   })
 })
 

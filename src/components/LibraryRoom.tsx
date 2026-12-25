@@ -3,6 +3,7 @@ import styled, { css } from 'styled-components'
 import { describePlace, tagLines, type Pose } from '../domain/shelves'
 import type { Fabric } from '../domain/fabric'
 import type { Book } from '../domain/types'
+import { playGesture } from '../hooks/useSound'
 import { serifTitle } from '../theme/mixins'
 import { bookTag, overlay } from '../theme/room/look'
 import type { Room } from '../theme/room/room'
@@ -40,7 +41,7 @@ const POSES: Readonly<Record<Pose, string>> = { standing: 'debout', lying: 'allo
 // books are also buttons that only the keyboard and screen readers find:
 // Space takes a book, the arrows move it, Space puts it down, T turns it. Without 3D: the plain bookcase.
 // Effects: loads the room (network) and draws it on the graphics card, 30
-// times per second.
+// times per second; the short sounds of the books taken, put down or turned.
 export function LibraryRoom({
   books,
   label,
@@ -128,6 +129,7 @@ export function LibraryRoom({
           onOpen: open,
           onArrange: (places) => void arrange(places),
           onRug: clickRug,
+          onGesture: playGesture,
           onLost: () => {
             leaveRoom(true)
             fail('The graphics card stopped')

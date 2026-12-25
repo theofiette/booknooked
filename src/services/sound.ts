@@ -2,11 +2,21 @@
 // small nodes (source → volume → speakers) that the browser mixes on its own
 // thread, so a loop has no gap. Browsers keep it silent until a click or a
 // key: nothing is even created before.
-import { FIRE_LOOP, nextVisit, visits } from '../domain/sound'
+import { drawOther, FIRE_LOOP, nextVisit, visits, type Gesture } from '../domain/sound'
 import fire from '../sounds/feu.mp3?url'
 import closeFire from '../sounds/feu-proche.mp3?url'
 import mutedFire from '../sounds/feu-sourd.mp3?url'
 import livelyFire from '../sounds/feu-vif.mp3?url'
+import put1 from '../sounds/livre-poser-1.mp3?url'
+import put2 from '../sounds/livre-poser-2.mp3?url'
+import put3 from '../sounds/livre-poser-3.mp3?url'
+import put4 from '../sounds/livre-poser-4.mp3?url'
+import take1 from '../sounds/livre-prendre-1.mp3?url'
+import take2 from '../sounds/livre-prendre-2.mp3?url'
+import take3 from '../sounds/livre-prendre-3.mp3?url'
+import turn1 from '../sounds/livre-tourner-1.mp3?url'
+import turn2 from '../sounds/livre-tourner-2.mp3?url'
+import turn3 from '../sounds/livre-tourner-3.mp3?url'
 
 /** Fades, in seconds. The cut is short enough to feel immediate, and long
  * enough not to click. */
@@ -30,6 +40,8 @@ export interface SoundPlayer {
   setHidden: (hidden: boolean) => void
   /** Lights the fire. Out: a function that puts it out. */
   playFire: () => () => void
+  /** Plays the short sound of a gesture, once. */
+  playGesture: (gesture: Gesture) => void
 }
 
 const browserTools: SoundTools = {
@@ -45,6 +57,16 @@ const browserTools: SoundTools = {
 }
 
 const otherFires = [livelyFire, closeFire, mutedFire]
+
+/** Several recordings of each gesture, so that it does not repeat itself. */
+const gestures: Readonly<Record<Gesture, readonly string[]>> = {
+  takeBook: [take1, take2, take3],
+  putBook: [put1, put2, put3, put4],
+  turnBook: [turn1, turn2, turn3],
+}
+
+/** A sound that comes later than this after its gesture is not played, in seconds. */
+const TOO_LATE = 0.25
 
 /**
  * Moves a volume without a click.
@@ -71,18 +93,25 @@ export function createSoundPlayer(tools: SoundTools = browserTools): SoundPlayer
   let hidden = false
   let holds = 0 // how many parts of the app want the fire
   let burning: { stop: (seconds: number) => void } | null = null
-  let fireSound: Promise<AudioBuffer> | null = null
+  const kept = new Map<string, Promise<AudioBuffer>>() // the main fire and the gestures
+  const lastPlayed = new Map<Gesture, number>()
 
   /** In: a file. Out: its sound, decoded. Effects: reads the file. */
   const read = async (ctx: AudioContext, url: string) => ctx.decodeAudioData(await tools.load(url))
 
-  /** In: the context. Out: the main fire. Effects: reads its file once; again after a failure. */
-  const readFire = (ctx: AudioContext) => {
-    fireSound ??= read(ctx, fire).catch((error: unknown) => {
-      fireSound = null
+  /** In: the context and a file. Out: its sound. Effects: reads the file
+   * once, and keeps its sound; reads it again after a failure. */
+  const readOnce = (ctx: AudioContext, url: string) => {
+    const known = kept.get(url)
+    if (known) {
+      return known
+    }
+    const sound = read(ctx, url).catch((error: unknown) => {
+      kept.delete(url)
       throw error
     })
-    return fireSound
+    kept.set(url, sound)
+    return sound
   }
 
   /** In: the context and the way out. Out: a function that stops the fire
@@ -139,7 +168,7 @@ export function createSoundPlayer(tools: SoundTools = browserTools): SoundPlayer
       visit(after).catch((error: unknown) => console.error('Could not play another fire', error))
     }
 
-    readFire(ctx).then(
+    readOnce(ctx, fire).then(
       (buffer) => {
         if (out) {
           return
@@ -170,12 +199,21 @@ export function createSoundPlayer(tools: SoundTools = browserTools): SoundPlayer
     }
   }
 
+  /** In: the context. Out: nothing. Effects: reads the sounds of the
+   * gestures ahead, so that the first one is heard on time. */
+  const prepareGestures = (ctx: AudioContext) => {
+    for (const url of Object.values(gestures).flat()) {
+      readOnce(ctx, url).catch((error: unknown) => console.error('Could not read the sound of a gesture', error))
+    }
+  }
+
   /** In: how long a stop takes. Out: nothing. Effects: lights the fire or
    * puts it out, as it should be now. */
   const update = (seconds: number) => {
     const wanted = holds > 0 && level > 0
     if (wanted && context && master && !burning) {
       burning = light(context, master)
+      prepareGestures(context) // the books are beside the fire
     } else if (!wanted && burning) {
       burning.stop(seconds)
       burning = null
@@ -230,6 +268,29 @@ export function createSoundPlayer(tools: SoundTools = browserTools): SoundPlayer
           update(FADE.out)
         }
       }
+    },
+    playGesture: (gesture) => {
+      if (!context || !master || level === 0 || hidden) {
+        return
+      }
+      const ctx = context
+      const output = master
+      const files = gestures[gesture]
+      const rank = drawOther(files.length, lastPlayed.get(gesture) ?? null, tools.random)
+      lastPlayed.set(gesture, rank)
+      const asked = ctx.currentTime
+      readOnce(ctx, files[rank] ?? '')
+        .then((buffer) => {
+          if (ctx.currentTime - asked > TOO_LATE) {
+            return
+          }
+          const source = ctx.createBufferSource()
+          source.buffer = buffer
+          source.connect(output)
+          source.onended = () => source.disconnect()
+          source.start()
+        })
+        .catch((error: unknown) => console.error('Could not play the sound of a gesture', error))
     },
   }
 }

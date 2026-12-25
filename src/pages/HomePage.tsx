@@ -215,7 +215,11 @@ const SoundButton = styled(YearButton)`
   top: ${overlay.top};
   left: ${overlay.soundLeft};
 
+  /* In a small window, the arrow of the year and the books take this corner. */
   @media ${({ theme }) => theme.narrow.window} {
-    top: ${overlay.narrowSoundTop};
+    top: auto;
+    right: ${overlay.soundLeft};
+    bottom: ${overlay.top};
+    left: auto;
   }
 `

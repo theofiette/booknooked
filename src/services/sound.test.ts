@@ -164,6 +164,46 @@ describe('the sound player', () => {
     expect(sources[0]?.loop).toBe(true)
   })
 
+  it('plays a gesture once, with another recording the next time', async () => {
+    const { tools, sources, load } = fakeTools()
+    const player = createSoundPlayer(tools)
+    player.setLevel(0.5)
+    player.unlock()
+    player.playGesture('putBook')
+    player.playGesture('putBook')
+    await settle()
+    expect(sources).toHaveLength(2)
+    expect(sources[0]).toMatchObject({ loop: false })
+    expect(load.mock.calls[0]?.[0]).not.toBe(load.mock.calls[1]?.[0])
+  })
+
+  it('keeps gestures silent before a click, while the sound is off and while the window is hidden', async () => {
+    const { tools, sources, load } = fakeTools()
+    const player = createSoundPlayer(tools)
+    player.setLevel(0.5)
+    player.playGesture('takeBook')
+    player.unlock()
+    player.setLevel(0)
+    player.playGesture('takeBook')
+    player.setLevel(0.5)
+    player.setHidden(true)
+    player.playGesture('takeBook')
+    await settle()
+    expect(load).not.toHaveBeenCalled()
+    expect(sources).toHaveLength(0)
+  })
+
+  it('drops the sound of a gesture that comes too late', async () => {
+    const { tools, sources, context } = fakeTools()
+    const player = createSoundPlayer(tools)
+    player.setLevel(0.5)
+    player.unlock()
+    player.playGesture('turnBook')
+    context.currentTime = 2
+    await settle()
+    expect(sources).toHaveLength(0)
+  })
+
   it('does not fail when the browser has no sound', () => {
     const { tools } = fakeTools()
     const player = createSoundPlayer({
