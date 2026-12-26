@@ -14,7 +14,7 @@ import { DEFAULT_SOUND } from '../domain/sound'
 import type { Book } from '../domain/types'
 import { useBooks } from '../hooks/useBooks'
 import { useFabric } from '../hooks/useFabric'
-import { useFireSound, useSound } from '../hooks/useSound'
+import { useSound } from '../hooks/useSound'
 import { overlay } from '../theme/room/look'
 import { booksInCase, type ChosenPlace } from '../theme/room/space'
 
@@ -30,7 +30,7 @@ import { booksInCase, type ChosenPlace } from '../theme/room/space'
 // the corner cuts the sound or puts it back; it shows the sound as off until
 // the first click, which is when the browser lets it be heard.
 // Effects: database (live reads; the places of the books); navigation (address updates, book page);
-// localStorage (the chosen fabric, the sound); sound (the fire of the hearth).
+// localStorage (the chosen fabric, the sound).
 export function HomePage() {
   const books = useBooks()
   const navigate = useNavigate()
@@ -42,7 +42,6 @@ export function HomePage() {
   const [saveFailed, setSaveFailed] = useState(false)
   const [, setFabric] = useFabric()
   const [{ audible, volume }, changeSound] = useSound()
-  useFireSound(true)
   const shelves = useMemo(() => yearShelves(books ?? [], currentYear), [books, currentYear])
 
   const soundAction = audible ? 'Couper le son' : 'Activer le son'

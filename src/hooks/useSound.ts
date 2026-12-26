@@ -130,12 +130,3 @@ export function useStampSound(stamped: boolean, lands: number): void {
     }
   }, [stamped, lands])
 }
-
-// useFireSound
-// Inputs: playing, true while the fire must be heard.
-// Output: none.
-// Effects: sound; the fire fades out when playing turns false or when the
-// component goes away.
-export function useFireSound(playing: boolean): void {
-  useEffect(() => (playing ? player.playFire() : undefined), [playing])
-}

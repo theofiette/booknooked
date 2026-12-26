@@ -1,15 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FIRE_LOOP } from '../domain/sound'
 import { createSoundPlayer, type SoundTools } from './sound'
 
 /** A sound source that only notes what it is asked. */
 interface FakeSource {
   buffer: object | null
-  loop: boolean
-  loopStart: number
-  loopEnd: number
   start: ReturnType<typeof vi.fn>
-  stop: ReturnType<typeof vi.fn>
   onended: ((event: Event) => void) | null
 }
 
@@ -42,8 +37,8 @@ function fakeTools() {
     },
     createBufferSource: () => {
       const source = {
-        loop: false, loopStart: 0, loopEnd: 0, buffer: null, onended: null,
-        start: vi.fn(), stop: vi.fn(), connect: vi.fn(), disconnect: vi.fn(),
+        buffer: null, onended: null,
+        start: vi.fn(), connect: vi.fn(), disconnect: vi.fn(),
       }
       sources.push(source)
       return source
@@ -66,77 +61,24 @@ describe('the sound player', () => {
     const { tools, load, createContext } = fakeTools()
     const player = createSoundPlayer(tools)
     player.setLevel(0.5)
-    player.playFire()
     await settle()
     expect(createContext).not.toHaveBeenCalled()
     expect(load).not.toHaveBeenCalled()
     expect(player.unlocked()).toBe(false)
   })
 
-  it('loops the fire after a click, and plans the passage of another one', async () => {
-    const { tools, sources } = fakeTools()
-    const player = createSoundPlayer(tools)
-    player.setLevel(0.5)
-    player.playFire()
-    player.unlock()
-    await settle()
-    expect(sources).toHaveLength(2)
-    expect(sources[0]).toMatchObject({ loop: true, loopStart: FIRE_LOOP.start, loopEnd: FIRE_LOOP.end })
-    expect(sources[1]?.loop).toBe(false)
-    expect(sources[1]?.start.mock.calls[0]?.[0]).toBeGreaterThan(0)
-  })
-
-  it('plans another passage when one ends', async () => {
-    const { tools, sources } = fakeTools()
-    const player = createSoundPlayer(tools)
-    player.setLevel(0.5)
-    player.playFire()
-    player.unlock()
-    await settle()
-    sources[1]?.onended?.(new Event('ended'))
-    await settle()
-    expect(sources).toHaveLength(3)
-  })
-
-  it('puts every fire out when the page is left', async () => {
-    const { tools, sources } = fakeTools()
-    const player = createSoundPlayer(tools)
-    player.setLevel(0.5)
-    const leave = player.playFire()
-    player.unlock()
-    await settle()
-    leave()
-    leave() // a second call changes nothing
-    expect(sources.every((source) => source.stop.mock.calls.length === 1)).toBe(true)
-    player.playFire()
-    await settle()
-    expect(sources).toHaveLength(4)
-  })
-
   it('cuts the sound at once, and does not load anything while it is off', async () => {
-    const { tools, sources, gains, load } = fakeTools()
+    const { tools, gains, load } = fakeTools()
     const player = createSoundPlayer(tools)
     player.setLevel(0)
-    player.playFire()
     player.unlock()
     await settle()
     expect(load).not.toHaveBeenCalled()
     player.setLevel(0.5)
     await settle()
+    expect(load).toHaveBeenCalled()
     player.setLevel(0)
     expect(gains[0]?.ramps.at(-1)).toBe(0)
-    expect(sources[0]?.stop.mock.calls[0]?.[0]).toBeLessThan(0.1)
-  })
-
-  it('stays silent if the page is left while the file loads', async () => {
-    const { tools, sources } = fakeTools()
-    const player = createSoundPlayer(tools)
-    player.setLevel(0.5)
-    const leave = player.playFire()
-    player.unlock()
-    leave()
-    await settle()
-    expect(sources).toHaveLength(0)
   })
 
   it('pauses while the window is hidden', () => {
@@ -153,16 +95,15 @@ describe('the sound player', () => {
 
   it('tries again after a file could not be read', async () => {
     const { tools, sources, load } = fakeTools()
-    load.mockRejectedValueOnce(new Error('offline'))
+    load.mockRejectedValue(new Error('offline'))
     const player = createSoundPlayer(tools)
     player.setLevel(0.5)
-    player.playFire()
     player.unlock()
     await settle()
-    expect(sources).toHaveLength(0)
-    player.unlock()
+    load.mockImplementation((url: string) => Promise.resolve(new ArrayBuffer(url.length)))
+    player.playGesture('stamp')
     await settle()
-    expect(sources[0]?.loop).toBe(true)
+    expect(sources).toHaveLength(1)
   })
 
   it('plays a gesture once, with another recording the next time', async () => {
@@ -174,7 +115,6 @@ describe('the sound player', () => {
     player.playGesture('putBook')
     await settle()
     expect(sources).toHaveLength(2)
-    expect(sources[0]).toMatchObject({ loop: false })
     expect(sources[0]?.buffer).not.toBe(sources[1]?.buffer)
   })
 

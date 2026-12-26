@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SOUND, drawOther, nextVisit, readSoundSettings, soundLevel, VISIT_FILE, visits } from './sound'
+import { DEFAULT_SOUND, drawOther, readSoundSettings, soundLevel } from './sound'
 
 describe('readSoundSettings', () => {
   it('keeps valid settings', () => {
@@ -37,30 +37,5 @@ describe('drawOther', () => {
 
   it('accepts a single recording', () => {
     expect(drawOther(1, 0, () => 0.5)).toBe(0)
-  })
-})
-
-describe('nextVisit', () => {
-  it('stays inside its file and its bounds', () => {
-    for (const share of [0, 0.3, 0.7, 0.9999]) {
-      const visit = nextVisit(3, null, () => share)
-      expect(visit.from).toBeGreaterThanOrEqual(0)
-      expect(visit.from + visit.length).toBeLessThanOrEqual(VISIT_FILE)
-      expect(visit.length).toBeGreaterThan(2 * visits.fade)
-      expect(visit.wait).toBeGreaterThanOrEqual(visits.wait[0])
-      expect(visit.wait).toBeLessThanOrEqual(visits.wait[1])
-    }
-  })
-
-  it('never plays the same fire twice in a row', () => {
-    for (const last of [0, 1, 2]) {
-      for (const share of [0, 0.4, 0.6, 0.9999]) {
-        expect(nextVisit(3, last, () => share).fire).not.toBe(last)
-      }
-    }
-  })
-
-  it('accepts a single fire', () => {
-    expect(nextVisit(1, 0, () => 0.5).fire).toBe(0)
   })
 })
