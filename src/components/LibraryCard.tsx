@@ -149,15 +149,14 @@ export const CardLabel = styled.h3`
   margin: 0 0 ${({ theme }) => theme.spacing.xs};
 `
 
-/** Ink stamp. Inputs: $large, for the date of a year. Output: the tilted,
- * framed text. Effects: none. */
-export const CardStamp = styled.span<{ $large?: boolean }>`
+/** Ink stamp. Inputs: none. Output: the tilted, framed text. Effects: none. */
+export const CardStamp = styled.span`
   flex: none;
-  padding: ${({ theme, $large }) => ($large ? theme.layout.cardDatePadding : theme.layout.cardStampPadding)};
+  padding: ${({ theme }) => theme.layout.cardStampPadding};
   border: ${({ theme }) => theme.layout.cardStampBorder} solid currentColor;
   border-radius: ${({ theme }) => theme.radii.libraryCard};
   color: ${({ theme }) => theme.libraryCard.stamp};
-  font-size: ${({ theme, $large }) => ($large ? theme.fontSizes.cardDate : theme.fontSizes.cardStamp)};
+  font-size: ${({ theme }) => theme.fontSizes.cardStamp};
   font-weight: ${({ theme }) => theme.fontWeights.bold};
   letter-spacing: ${({ theme }) => theme.letterSpacing.card};
   text-transform: uppercase;
