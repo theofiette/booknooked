@@ -11,6 +11,18 @@ export interface PageSize {
   minPieceWidth: number
 }
 
+/** How far a turned piece goes past its untouched frame, on each side;
+ * negative when it is less wide or less high once turned. */
+export interface Overhang {
+  x: number // share of the page
+  y: number // in pixels
+}
+
+/** Below this angle, a piece turned with the pointer settles straight. */
+const STRAIGHT_ANGLE = 3
+
+const NO_OVERHANG: Overhang = { x: 0, y: 0 }
+
 /** An empty place of the page, clicked by the user. */
 export interface PageSpot {
   x: number // share of the page
@@ -29,30 +41,120 @@ export function stickerKey(tagId: string): string {
 
 /**
  * Keeps a piece on the page.
- * In: a place, and the piece's width as a share of the page. Out: the same
- * place, brought back so that the piece is entirely between the left and
- * right edges, and not above the top. Effects: none.
+ * In: a place, the piece's width as a share of the page, and how far it
+ * goes past its frame if it is turned. Out: the same place, brought back so
+ * that the piece is entirely between the left and right edges, and not
+ * above the top; a turned piece wider than the page is centered. Effects:
+ * none.
  */
-export function keepOnPage(place: PiecePlace, width: number): PiecePlace {
+export function keepOnPage(place: PiecePlace, width: number, over: Overhang = NO_OVERHANG): PiecePlace {
+  const min = over.x
+  const max = 1 - Math.min(width, 1) - over.x
   return {
     ...place,
-    x: Math.max(0, Math.min(place.x, 1 - Math.min(width, 1))),
-    y: Math.max(0, Math.round(place.y)),
+    x: max < min ? (min + max) / 2 : Math.max(min, Math.min(place.x, max)),
+    y: Math.max(Math.ceil(over.y), Math.round(place.y)),
   }
+}
+
+/**
+ * Measures how far a turned piece goes past its frame.
+ * In: its width and height in pixels, its angle in degrees (absent = never
+ * turned) and the page's width in pixels. Out: the overhang on each side;
+ * none for a piece never turned, whose usual tilt is ignored. Effects: none.
+ */
+export function overhang(width: number, height: number, angle: number | undefined, pageWidth: number): Overhang {
+  if (angle === undefined) {
+    return NO_OVERHANG
+  }
+  const cos = Math.abs(Math.cos(toRadians(angle)))
+  const sin = Math.abs(Math.sin(toRadians(angle)))
+  return {
+    x: (width * cos + height * sin - width) / 2 / pageWidth,
+    y: (width * sin + height * cos - height) / 2,
+  }
+}
+
+/**
+ * Turns a vector, such as a move of the pointer.
+ * In: the vector and the angle in degrees, clockwise on the screen. Out:
+ * the turned vector. Effects: none.
+ */
+export function turnVector(x: number, y: number, angle: number): { x: number; y: number } {
+  const cos = Math.cos(toRadians(angle))
+  const sin = Math.sin(toRadians(angle))
+  return { x: x * cos - y * sin, y: x * sin + y * cos }
+}
+
+/**
+ * Gives the direction of a vector.
+ * In: the vector. Out: its angle in degrees, clockwise from the right, as
+ * CSS counts them. Effects: none.
+ */
+export function directionOf(x: number, y: number): number {
+  return (Math.atan2(y, x) * 180) / Math.PI
+}
+
+/**
+ * Brings an angle to its shortest writing.
+ * In: an angle in degrees. Out: the same direction, above -180 and up to
+ * 180, to the tenth of a degree. Effects: none.
+ */
+export function tidyAngle(angle: number): number {
+  const rounded = Math.round(angle * 10) / 10
+  const turned = ((rounded % 360) + 360) % 360
+  return Math.round((turned > 180 ? turned - 360 : turned) * 10) / 10
+}
+
+/**
+ * Helps to put a piece straight again.
+ * In: the angle asked with the pointer. Out: 0 when it is less than 3
+ * degrees away; the tidied angle otherwise. Effects: none.
+ */
+export function settleAngle(angle: number): number {
+  const tidy = tidyAngle(angle)
+  return Math.abs(tidy) < STRAIGHT_ANGLE ? 0 : tidy
+}
+
+/**
+ * Keeps the top left corner of a turned piece where it was while its size
+ * changes: it turns around its center, which moves with the size.
+ * In: its place before (x and y), its sizes before and after in pixels, its
+ * angle and the page's width in pixels. Out: the new x (share of the page)
+ * and y (pixels). Effects: none.
+ */
+export function anchorCorner(
+  place: Pick<PiecePlace, 'x' | 'y'>,
+  before: { width: number; height: number },
+  after: { width: number; height: number },
+  angle: number,
+  pageWidth: number,
+): { x: number; y: number } {
+  // Half of what was added, as seen before and after turning.
+  const half = { x: (after.width - before.width) / 2, y: (after.height - before.height) / 2 }
+  const turned = turnVector(half.x, half.y, angle)
+  return { x: place.x + (turned.x - half.x) / pageWidth, y: place.y + turned.y - half.y }
+}
+
+/** Converts degrees to radians. In: degrees. Out: radians. Effects: none. */
+function toRadians(angle: number): number {
+  return (angle * Math.PI) / 180
 }
 
 /**
  * Resizes a piece from its bottom right corner.
  * In: its place, the wanted width and height in pixels, and the page. Out:
- * the new place, not narrower than the minimum nor past the right edge.
+ * the new place, not narrower than the minimum nor past the right edge (a
+ * turned piece: nor wider than the page, see keepOnPage for the edges).
  * The height is a minimum: a paper always shows its whole text. Effects:
  * none.
  */
 export function resizePlace(place: PiecePlace, width: number, height: number, page: PageSize): PiecePlace {
-  const min = Math.min(page.minPieceWidth / page.width, 1 - place.x)
+  const max = place.angle ? 1 : 1 - place.x
+  const min = Math.min(page.minPieceWidth / page.width, max)
   return {
     ...place,
-    width: Math.max(min, Math.min(width / page.width, 1 - place.x)),
+    width: Math.max(min, Math.min(width / page.width, max)),
     height: Math.max(0, Math.round(height)),
   }
 }

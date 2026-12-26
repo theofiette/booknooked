@@ -28,6 +28,9 @@ export interface PiecePlace {
   width?: number // share of the page; absent for a tag sticker
   height?: number // smallest height, in pixels; a longer text goes past it
   level: number // the highest is on top
+  // Turn around its center, in degrees, clockwise (-180 to 180). Absent =
+  // never turned: a paper or a picture then has its small usual tilt.
+  angle?: number
 }
 
 /** What holds a paper on the page. */

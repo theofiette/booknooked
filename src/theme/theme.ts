@@ -58,6 +58,18 @@ function fade(hex: string, opacity: number): string {
   return `rgba(${channel(1)}, ${channel(3)}, ${channel(5)}, ${opacity})`
 }
 
+/**
+ * Draws the pointer that turns a piece.
+ * In: the color of the arrow and of its outline. Out: a CSS cursor, with
+ * the usual hand where the browser refuses the drawing. Effects: none.
+ */
+function turnCursor(color: string, outline: string): string {
+  const arrow = 'M18.5 8.5A8 8 0 1 0 20 13M19.5 4v5h-5'
+  const line = (stroke: string, width: number) => `<path d="${arrow}" stroke="${stroke}" stroke-width="${width}"/>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" stroke-linecap="round" stroke-linejoin="round">${line(outline, 5)}${line(color, 2)}</svg>`
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 12 12, grab`
+}
+
 const kraftPrint = 'repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.035) 0 2px, transparent 2px 5px)'
 
 /** Colors of the tags, also offered for the papers. */
@@ -203,6 +215,8 @@ export const theme = {
     muted: '#4a3f30', // muted text, readable on every paper color
     photo: '#fffdf8', // border of a picture
     corner: `linear-gradient(135deg, transparent 50%, ${fade(ink.main, 0.35)} 50%)`, // resize corner
+    turnCorner: `linear-gradient(225deg, transparent 50%, ${fade(ink.main, 0.35)} 50%)`,
+    turnCursor: turnCursor(ink.main, cream.paper), // a round arrow: CSS has none
     // What holds the papers, besides the tape (see theme/fasteners.ts).
     fasteners: drawFasteners({
       pin: ink.marginRed,
@@ -230,6 +244,7 @@ export const theme = {
     // whole number of holes in the height, so that none is cut.
     holes: 'radial-gradient(circle, transparent 4px, #000 4.5px) 0 0 / 100% 28px round',
     corner: 'polygon(100% 0, 100% 100%, 0 100%)', // resize corner
+    turnCorner: 'polygon(0 0, 100% 100%, 0 100%)',
     ticket: ticketMask(9),
     tagTorn:
       'polygon(0 8%, 6% 0, 13% 7%, 21% 1%, 30% 8%, 39% 0, 48% 6%, 57% 1%, 66% 8%, 75% 0, 84% 7%, 92% 1%, 100% 7%, 100% 92%, 94% 100%, 86% 94%, 77% 100%, 68% 93%, 59% 99%, 50% 94%, 41% 100%, 32% 93%, 23% 99%, 14% 94%, 6% 100%, 0 93%)',
