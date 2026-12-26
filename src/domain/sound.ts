@@ -7,8 +7,9 @@ export interface SoundSettings {
 }
 
 /** Gestures that make a sound: a book of the bookcase is taken, put down or
- * turned; the page of a book is opened. */
-export type Gesture = 'takeBook' | 'putBook' | 'turnBook' | 'openBook'
+ * turned; the page of a book is opened; the « LU » stamp is put down;
+ * the box of a goal is ticked. */
+export type Gesture = 'takeBook' | 'putBook' | 'turnBook' | 'openBook' | 'stamp' | 'tickBox'
 
 export const DEFAULT_SOUND: SoundSettings = { on: true, volume: 70 }
 

@@ -324,6 +324,7 @@ export const theme = {
     fade: '120ms ease',
     lift: '250ms ease', // cover under the mouse
     stamp: '350ms ease-out', // « LU » stamp
+    stampLands: 0.2, // seconds before it seems to touch the paper, for its sound
   },
   transforms: {
     coverLifted: 'translateY(-8px) rotate(-1.5deg)',

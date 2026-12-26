@@ -1,4 +1,5 @@
 import styled from 'styled-components'
+import { playGesture } from '../hooks/useSound'
 import { goalSheet } from '../theme/whimsical/look'
 
 // GoalTick
@@ -6,7 +7,8 @@ import { goalSheet } from '../theme/whimsical/look'
 // onChange, called with the new value on a click (absent = the app ticks the
 // box itself, and it cannot be clicked).
 // Output: a checkbox drawn in ink, ticked with a red pen.
-// Effects: none besides calling onChange.
+// Effects: calls onChange; sound of a pen when the user ticks the box, none
+// when the tick is taken off or comes from the app.
 export function GoalTick({
   done,
   label,
@@ -22,7 +24,12 @@ export function GoalTick({
       aria-label={label}
       checked={done}
       disabled={!onChange}
-      onChange={(e) => onChange?.(e.target.checked)}
+      onChange={(e) => {
+        if (e.target.checked) {
+          playGesture('tickBox')
+        }
+        onChange?.(e.target.checked)
+      }}
     />
   )
 }

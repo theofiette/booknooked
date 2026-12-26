@@ -20,6 +20,10 @@ import turn3 from '../sounds/livre-tourner-3.mp3?url'
 import page1 from '../sounds/page-1.mp3?url'
 import page2 from '../sounds/page-2.mp3?url'
 import page3 from '../sounds/page-3.mp3?url'
+import pen1 from '../sounds/stylo-1.mp3?url'
+import pen2 from '../sounds/stylo-2.mp3?url'
+import pen3 from '../sounds/stylo-3.mp3?url'
+import stamp from '../sounds/tampon.mp3?url'
 
 /** Fades, in seconds. The cut is short enough to feel immediate, and long
  * enough not to click. */
@@ -43,8 +47,8 @@ export interface SoundPlayer {
   setHidden: (hidden: boolean) => void
   /** Lights the fire. Out: a function that puts it out. */
   playFire: () => () => void
-  /** Plays the short sound of a gesture, once. */
-  playGesture: (gesture: Gesture) => void
+  /** Plays the short sound of a gesture, once, after some seconds (0 by default). */
+  playGesture: (gesture: Gesture, after?: number) => void
 }
 
 const browserTools: SoundTools = {
@@ -61,12 +65,14 @@ const browserTools: SoundTools = {
 
 const otherFires = [livelyFire, closeFire, mutedFire]
 
-/** Several recordings of each gesture, so that it does not repeat itself. */
+/** Several recordings of each gesture that comes often, so that it does not repeat itself. */
 const gestures: Readonly<Record<Gesture, readonly string[]>> = {
   takeBook: [take1, take2, take3],
   putBook: [put1, put2, put3, put4],
   turnBook: [turn1, turn2, turn3],
   openBook: [page1, page2, page3],
+  stamp: [stamp],
+  tickBox: [pen1, pen2, pen3],
 }
 
 /** A sound that comes later than this after its gesture is not played, in seconds. */
@@ -275,7 +281,7 @@ export function createSoundPlayer(tools: SoundTools = browserTools): SoundPlayer
         }
       }
     },
-    playGesture: (gesture) => {
+    playGesture: (gesture, after = 0) => {
       if (!context || !master || level === 0 || hidden) {
         return
       }
@@ -294,7 +300,7 @@ export function createSoundPlayer(tools: SoundTools = browserTools): SoundPlayer
           source.buffer = buffer
           source.connect(output)
           source.onended = () => source.disconnect()
-          source.start()
+          source.start(asked + after)
         })
         .catch((error: unknown) => console.error('Could not play the sound of a gesture', error))
     },

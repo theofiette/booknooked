@@ -19,3 +19,7 @@ the same loudness, and its loudest cracks were softened.
   https://freesound.org/people/nyxlitten/sounds/824382/
 - `page-1.mp3` to `-3`: drummy, « book_pages »,
   https://freesound.org/people/drummy/sounds/458887/
+- `tampon.mp3`: I.fekry, « traditional stamp »,
+  https://freesound.org/people/I.fekry/sounds/470710/
+- `stylo-1.mp3` to `-3`: rui_aires, « writing_pen_2 »,
+  https://freesound.org/people/rui_aires/sounds/365894/

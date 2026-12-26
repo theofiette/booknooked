@@ -193,6 +193,17 @@ describe('the sound player', () => {
     expect(sources).toHaveLength(0)
   })
 
+  it('waits before a gesture whose movement takes time', async () => {
+    const { tools, sources, context } = fakeTools()
+    const player = createSoundPlayer(tools)
+    player.setLevel(0.5)
+    player.unlock()
+    context.currentTime = 3
+    player.playGesture('stamp', 0.25)
+    await settle()
+    expect(sources[0]?.start).toHaveBeenCalledWith(3.25)
+  })
+
   it('reads the gestures ahead, each file once', async () => {
     const { tools, load } = fakeTools()
     const player = createSoundPlayer(tools)
