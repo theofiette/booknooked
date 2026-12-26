@@ -151,6 +151,7 @@ export function GoalDialog({
               ))}
             </Kinds>
           )}
+          {(kind === 'count' || kind === 'book') && optionalName}
           {kind === 'count' && (
             <>
               <CountFields>
@@ -189,7 +190,6 @@ export function GoalDialog({
                   </Select>
                 </Field>
               </CountFields>
-              {optionalName}
               {parsedCount !== null && name.trim() === '' && (
                 <Preview>{countGoalName({ count: parsedCount, period, ...parseScope(scope) }, tagName)}</Preview>
               )}
@@ -209,7 +209,6 @@ export function GoalDialog({
               onChange={(ids) => setBookIds(kind === 'book' ? ids.slice(-1) : ids)}
             />
           )}
-          {kind === 'book' && optionalName}
           {kind === 'boxes' && <BoxesField boxes={boxes} error={checked ? boxesError : undefined} onChange={setBoxes} />}
         </Body>
         {failed && <ErrorText role="alert">La modification a échoué. Réessayer.</ErrorText>}
@@ -457,6 +456,7 @@ const Body = styled.div`
   gap: ${({ theme }) => theme.spacing.md};
   min-height: 0;
   overflow-y: auto;
+  padding-bottom: ${({ theme }) => theme.spacing.xs}; /* room for the focus ring of the last field */
 
   /* Nothing shrinks to fit: the content scrolls. */
   & > * {
