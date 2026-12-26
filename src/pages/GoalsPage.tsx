@@ -25,8 +25,8 @@ import { serifTitle } from '../theme/mixins'
 // Inputs: the year, read from the address (#/objectifs?annee=2026), absent =
 // the current one; how far the page was scrolled, read from the router's state.
 // Output: the Objectifs page: the arrows go from the year of the first goal to
-// the current one; « Ajouter un objectif »; then the goals of the year, on
-// one sheet of paper. A click on a cover opens the page of the book.
+// the current one, and one that leads nowhere is hidden; « Ajouter un
+// objectif »; then the goals of the year, on one sheet of paper. A click on a cover opens the page of the book.
 // Effects: database (live reads; saves, changes and deletes goals); navigation
 // (address updates, book page); scrolls the page when coming back.
 export function GoalsPage() {
@@ -128,25 +128,25 @@ export function GoalsPage() {
         <PageTitle>Objectifs</PageTitle>
         <Tools>
           <Years>
-            <IconButton
+            <YearArrow
               type="button"
               aria-label="Année précédente"
               title="Année précédente"
-              disabled={year <= firstYear}
+              $shown={year > firstYear}
               onClick={() => showYear(year - 1)}
             >
               <Icon name="back" />
-            </IconButton>
+            </YearArrow>
             <Year aria-live="polite">{year}</Year>
-            <IconButton
+            <YearArrow
               type="button"
               aria-label="Année suivante"
               title="Année suivante"
-              disabled={year >= currentYear}
+              $shown={year < currentYear}
               onClick={() => showYear(year + 1)}
             >
               <Icon name="forward" />
-            </IconButton>
+            </YearArrow>
           </Years>
           <Button type="button" disabled={!loaded} onClick={() => setDialog('new')}>
             Ajouter un objectif
@@ -241,6 +241,11 @@ const Years = styled.div`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
+`
+
+// An arrow that leads nowhere keeps its place, so that the year does not move.
+const YearArrow = styled(IconButton)<{ $shown: boolean }>`
+  visibility: ${({ $shown }) => ($shown ? 'visible' : 'hidden')};
 `
 
 const Year = styled.span`

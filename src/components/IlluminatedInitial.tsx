@@ -1,10 +1,10 @@
 import { useTheme } from 'styled-components'
-import { initial, initialGround } from '../theme/whimsical/look'
+import { initial, initialGround, patinaAngle } from '../theme/whimsical/look'
 
 // IlluminatedInitial
 // Inputs: letter, one capital letter.
 // Output: the letter in a gilded square with foliage, like the first
-// letter of an old book. Its size comes from the parent.
+// letter of an old book, worn like the stickers. Its size comes from the parent.
 // Effects: none.
 export function IlluminatedInitial({ letter }: { letter: string }) {
   const theme = useTheme()
@@ -33,6 +33,14 @@ export function IlluminatedInitial({ letter }: { letter: string }) {
       >
         {letter}
       </text>
+      <image
+        href={initial.patina}
+        x="1"
+        y="1"
+        width="58"
+        height="58"
+        transform={`rotate(${patinaAngle(letter)} 30 30)`}
+      />
     </svg>
   )
 }

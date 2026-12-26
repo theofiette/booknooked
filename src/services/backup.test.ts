@@ -110,6 +110,8 @@ describe('parseBackup', () => {
     const goals: Goal[] = [
       goal,
       { ...base, id: 'g2', kind: 'book', bookId: 'b1' },
+      { ...goal, id: 'g5', name: 'Mon défi' },
+      { ...base, id: 'g6', kind: 'book', bookId: 'b1', name: 'Enfin' },
       { ...base, id: 'g3', kind: 'list', name: 'Classiques', bookIds: ['b1', 'gone'] },
       { ...base, id: 'g4', kind: 'boxes', name: 'Défis', boxes: [{ id: 'a', text: 'Relire', done: true }] },
     ]
@@ -144,6 +146,7 @@ describe('parseBackup', () => {
     ['a saga without a name', { sagas: [{ id: 's1', name: '' }] }],
     ['a saga without any volume', { sagas: [{ id: 's1', name: 'X', total: 0 }] }],
     ['a goal of zero books', { goals: [{ ...goal, count: 0 }] }],
+    ['a goal whose title is not a text', { goals: [{ ...goal, name: 3 }] }],
     ['a goal over an unknown period', { goals: [{ ...goal, period: 'week' }] }],
     ['a goal without a first month', { goals: [{ ...goal, startMonth: '2026' }] }],
     ['a goal of an unknown kind', { goals: [{ id: 'g', kind: 'pages', year: 2026, createdAt: goal.createdAt }] }],

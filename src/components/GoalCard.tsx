@@ -1,5 +1,5 @@
 import styled from 'styled-components'
-import { booksOfIds, countGoalName, countProgress, monthsSummary, type GoalMonth } from '../domain/goals'
+import { booksOfIds, countProgress, goalName, monthsSummary, type GoalMonth } from '../domain/goals'
 import { monthName, shortMonthName } from '../domain/readingPlan'
 import { STATUS_LABELS } from '../domain/status'
 import type { Book, BookGoal, BoxesGoal, CountGoal, Goal, ListGoal, Tag } from '../domain/types'
@@ -54,7 +54,7 @@ export function GoalCard({
 // Effects: none besides calling the handlers.
 function CountCard({ goal, books, tags, year, today, onOpen, onEdit }: CardProps & { goal: CountGoal }) {
   const tag = tags.find((t) => t.id === goal.tagId)
-  const name = countGoalName(goal, tag?.name)
+  const name = goalName(goal, books, tags)
   const { books: counted, months, withoutLanguage } = countProgress(goal, books, year, today)
   const monthly = goal.period === 'month'
   const toCome = goal.count > goalSheet.maxNumbers ? 0 : Math.max(0, goal.count - counted.length)
@@ -140,27 +140,29 @@ function MonthBox({
 
 // OneBookCard
 // Inputs: goal, one book to read; the others, see GoalCard.
-// Output: its card: the cover, « Lire » and the title, the author and the
+// Output: its card: the cover, the name of the goal (« Lire » and the title of
+// the book, unless the user chose another), the author and the
 // status, ticked by itself once the book is read; or the way to replace a
 // deleted book.
 // Effects: none besides calling the handlers.
-function OneBookCard({ goal, books, onOpen, onEdit }: CardProps & { goal: BookGoal }) {
+function OneBookCard({ goal, books, tags, onOpen, onEdit }: CardProps & { goal: BookGoal }) {
   const book = books.find((b) => b.id === goal.bookId)
+  const name = goalName(goal, books, tags)
   if (!book) {
     return (
-      <Card aria-label="Lire un livre">
-        <Head name="Lire un livre" onEdit={onEdit} />
+      <Card aria-label={name}>
+        <Head name={name} onEdit={onEdit} />
         <Missing text="Le livre de cet objectif n’existe plus." action="Choisir un autre livre" onEdit={onEdit} />
       </Card>
     )
   }
   const status = STATUS_LABELS[book.status]
   return (
-    <Card aria-label={`Lire ${book.title}`}>
+    <Card aria-label={name}>
       <One>
         <CoverButton book={book} size="preview" onOpen={onOpen} />
         <div>
-          <Head name={`Lire ${book.title}`} onEdit={onEdit} />
+          <Head name={name} onEdit={onEdit} />
           {book.authors.length > 0 && <p>{book.authors.join(', ')}</p>}
           <Status>
             <GoalTick done={book.status === 'lu'} label={book.status === 'lu' ? 'Fait' : 'À faire'} />

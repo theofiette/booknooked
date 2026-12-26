@@ -35,6 +35,13 @@ describe('addGoal', () => {
     expect(await addGoal({ kind: 'boxes', name: 'Défis', boxes }, 2026)).toMatchObject({ boxes: [{ text: 'Relire' }, { done: true }] })
   })
 
+  it('keeps a title chosen for a goal, and drops an empty one', async () => {
+    const count = await addGoal({ count: 1, period: 'year', name: ' Mon défi ' }, 2026)
+    const book = await addGoal({ kind: 'book', bookId: 'b1', name: 'Enfin' }, 2026)
+    expect([count.name, book.name]).toEqual(['Mon défi', 'Enfin'])
+    expect('name' in (await updateGoal(count.id, { count: 1, period: 'year', name: ' ' }))).toBe(false)
+  })
+
   it('saves nothing for an invalid goal', async () => {
     await expect(addGoal({ count: 0, period: 'year' }, 2026)).rejects.toThrow('Invalid goal')
     await expect(addGoal({ kind: 'boxes', name: 'Défis', boxes: [] }, 2026)).rejects.toThrow('Invalid goal')

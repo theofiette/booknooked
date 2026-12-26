@@ -2,12 +2,12 @@
 // Pure functions: no dependency on React or on the database.
 
 import { languageKey, languageName } from './languages'
-import type { Book, BoxesGoal, BookGoal, CountGoal, Goal, GoalPeriod, ListGoal } from './types'
+import type { Book, BoxesGoal, BookGoal, CountGoal, Goal, GoalPeriod, ListGoal, Tag } from './types'
 
 /** What the user chooses for a goal; the rest is set by the database. */
 export type GoalInput =
-  | Pick<CountGoal, 'kind' | 'count' | 'period' | 'language' | 'tagId'>
-  | Pick<BookGoal, 'kind' | 'bookId'>
+  | Pick<CountGoal, 'kind' | 'count' | 'period' | 'language' | 'tagId' | 'name'>
+  | Pick<BookGoal, 'kind' | 'bookId' | 'name'>
   | Pick<ListGoal, 'kind' | 'name' | 'bookIds'>
   | Pick<BoxesGoal, 'kind' | 'name' | 'boxes'>
 
@@ -61,6 +61,27 @@ export function countGoalName(
     words.push(`« ${tagName} »`)
   }
   return [...words, PERIOD_WORDS[goal.period]].join(' ')
+}
+
+/**
+ * Names any goal: the title chosen by the user, or else the name given by the app.
+ * In: the goal, every book and every tag. Out: « Mon défi », « 50 livres par
+ * an », « Lire Emma », or « Lire un livre » if the book was deleted. Effects: none.
+ */
+export function goalName(
+  goal: Goal,
+  books: readonly Pick<Book, 'id' | 'title'>[],
+  tags: readonly Pick<Tag, 'id' | 'name'>[],
+): string {
+  switch (goal.kind) {
+    case undefined:
+      return goal.name ?? countGoalName(goal, tags.find((t) => t.id === goal.tagId)?.name)
+    case 'book':
+      return goal.name ?? `Lire ${books.find((b) => b.id === goal.bookId)?.title ?? 'un livre'}`
+    case 'list':
+    case 'boxes':
+      return goal.name
+  }
 }
 
 /**

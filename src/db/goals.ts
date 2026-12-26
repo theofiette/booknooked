@@ -99,10 +99,10 @@ function cleanInput(input: GoalInput): GoalInput {
   switch (input.kind) {
     case undefined: {
       const { count, period, language, tagId } = input
-      return removeUndefined({ count, period, language, tagId })
+      return removeUndefined({ count, period, language, tagId, name: cleanName(input.name) })
     }
     case 'book':
-      return { kind: 'book', bookId: input.bookId }
+      return removeUndefined({ kind: 'book' as const, bookId: input.bookId, name: cleanName(input.name) })
     case 'list':
       return { kind: 'list', name: input.name.trim(), bookIds: [...new Set(input.bookIds)] }
     case 'boxes':
@@ -112,4 +112,10 @@ function cleanInput(input: GoalInput): GoalInput {
         boxes: input.boxes.map(({ id, text, done }) => ({ id, text: text.trim(), done })),
       }
   }
+}
+
+/** Prepares a title that may be left empty. In: the title. Out: the same,
+ * trimmed, or undefined if nothing is left. Effects: none. */
+function cleanName(name: string | undefined): string | undefined {
+  return name?.trim() || undefined
 }

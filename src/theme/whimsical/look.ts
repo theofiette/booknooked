@@ -7,6 +7,7 @@ import corner from './ornaments/coin.svg'
 import side from './ornaments/frise-cote.svg'
 import row from './ornaments/frise.svg'
 import paper from './ornaments/papier.webp'
+import patina from './ornaments/patine.webp'
 import ange from './stickers/ange.webp'
 import astrolabe from './stickers/astrolabe.webp'
 import bruyere from './stickers/bruyere.webp'
@@ -58,19 +59,21 @@ export const titleWord = {
 } as const
 
 /** Drawing of the initials, on a square of 60. One corner of the foliage is
- * drawn, then turned four times. */
+ * drawn, then turned four times. The colors are faded like those of the
+ * stickers, and `patina` lies over the letter: see tools/patina.py. */
 export const initial = {
-  border: '#b58a3c',
-  gold: '#f3e2b0',
-  edge: '#5e4318',
-  foliage: '#cbb06a',
-  berries: ['#d9a7a0', '#e3cf94'],
+  border: '#ae8541',
+  gold: '#e9d098',
+  edge: '#624822',
+  foliage: '#c3a564',
+  berries: ['#d1a18a', '#dac083'],
   stems: 'M6 6C16 6 22 12 20 20C18 26 10 24 12 18M6 6C6 16 12 22 20 20',
+  patina,
   leaf: 'M24 14q4-5 6 1q-4 3-6-1',
 } as const
 
-const burgundy = '#7a2a2a'
-const grounds: Readonly<Partial<Record<string, string>>> = { A: '#1f2a3c', C: '#2c3a2c', L: '#2c3a2c' }
+const burgundy = '#79372f'
+const grounds: Readonly<Partial<Record<string, string>>> = { A: '#2f3438', C: '#3a402e', L: '#3a402e' }
 
 /**
  * Gives the color behind an initial.
@@ -78,6 +81,15 @@ const grounds: Readonly<Partial<Record<string, string>>> = { A: '#1f2a3c', C: '#
  */
 export function initialGround(letter: string): string {
   return grounds[letter] ?? burgundy
+}
+
+/**
+ * Turns the patina, so that two letters are not worn in the same places.
+ * In: the capital letter. Out: an angle in degrees, 0, 90, 180 or 270; always
+ * the same for a letter. Effects: none.
+ */
+export function patinaAngle(letter: string): number {
+  return (letter.charCodeAt(0) % 4) * 90
 }
 
 /** Status tabs of « Mes livres », between two golden lines. */
@@ -146,7 +158,7 @@ export const pageStickers: Readonly<Partial<Record<AppPath, readonly StickerPlac
     { image: astrolabe, width: 146, left: 'calc(100% + 62px)', transform: `translateY(calc(-50% + ${nudge})) rotate(10deg)`, ...onWool },
   ],
   '/objectifs': [
-    { image: comete, width: 128, top: '-40px', right: '14px', transform: 'rotate(2deg)', needs: always },
+    { image: comete, width: 158, top: '-30px', right: '6px', transform: 'rotate(2deg)', needs: always },
     { image: ours, width: 104, bottom: '58px', left: '-36px', transform: 'rotate(2deg)', needs: always },
     { image: ange, width: 150, left: 'calc(100% + 58px)', transform: `translateY(calc(-50% - ${nudge})) rotate(-2deg)`, ...onWool },
   ],

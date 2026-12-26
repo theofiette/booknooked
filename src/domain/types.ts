@@ -183,6 +183,7 @@ export interface CountGoal extends GoalBase {
   language?: string // ISO code, lowercase: 'fr', 'en'…
   tagId?: string // may be a tag deleted since: the user then picks another one
   startMonth: string // 'YYYY-MM', month of its creation
+  name?: string // title chosen by the user; absent = named by the app
 }
 
 /** One book to read during a year. */
@@ -190,6 +191,7 @@ export interface BookGoal extends GoalBase {
   kind: 'book'
   year: number
   bookId: string // may be a book deleted since: the user then picks another one
+  name?: string // title chosen by the user; absent = named by the app
 }
 
 /** A list of books to read during a year. */

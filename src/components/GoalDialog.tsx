@@ -28,7 +28,8 @@ const KINDS: readonly { kind: Kind; label: string }[] = [
 // onCancel, called on « Annuler » or Échap.
 // Output: a modal window. For a new goal, four radio buttons to choose its kind; then
 // its fields: a number, a period and the books that count; one book or
-// several, searched in the library; or boxes with a text. The kind of an
+// several, searched in the library; or boxes with a text. A list and boxes need
+// a name; the title of the others is optional. The kind of an
 // existing goal cannot change.
 // Effects: none besides calling the handlers.
 export function GoalDialog({
@@ -53,7 +54,7 @@ export function GoalDialog({
   const [count, setCount] = useState(String(counted?.count ?? 1))
   const [period, setPeriod] = useState<GoalPeriod>(counted?.period ?? 'month')
   const [scope, setScope] = useState(() => scopeOf(counted, tags))
-  const [name, setName] = useState(goal?.kind === 'list' || goal?.kind === 'boxes' ? goal.name : '')
+  const [name, setName] = useState(goal?.name ?? '')
   const [bookIds, setBookIds] = useState<readonly string[]>(() => firstBookIds(goal, books))
   const [boxes, setBoxes] = useState<readonly GoalBox[]>(() => (goal?.kind === 'boxes' ? goal.boxes : [newBox()]))
   const [checked, setChecked] = useState(false) // errors show from the first try
@@ -80,10 +81,10 @@ export function GoalDialog({
   function values(): GoalInput | undefined {
     const [bookId] = bookIds
     if (kind === 'count') {
-      return parsedCount === null ? undefined : { count: parsedCount, period, ...parseScope(scope) }
+      return parsedCount === null ? undefined : { count: parsedCount, period, ...parseScope(scope), name }
     }
     if (kind === 'book') {
-      return bookId === undefined ? undefined : { kind, bookId }
+      return bookId === undefined ? undefined : { kind, bookId, name }
     }
     if (nameError) {
       return undefined
@@ -123,6 +124,12 @@ export function GoalDialog({
     }
   }
 
+  // The two kinds the app can name itself.
+  const optionalName = (
+    <Field label="Titre (facultatif)" htmlFor={`${id}-name`}>
+      <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} />
+    </Field>
+  )
   const tagName = tags.find((t) => `tag:${t.id}` === scope)?.name
   return (
     <Dialog ref={dialog} aria-labelledby={`${id}-title`} onClose={onCancel}>
@@ -182,7 +189,8 @@ export function GoalDialog({
                   </Select>
                 </Field>
               </CountFields>
-              {parsedCount !== null && (
+              {optionalName}
+              {parsedCount !== null && name.trim() === '' && (
                 <Preview>{countGoalName({ count: parsedCount, period, ...parseScope(scope) }, tagName)}</Preview>
               )}
             </>
@@ -201,6 +209,7 @@ export function GoalDialog({
               onChange={(ids) => setBookIds(kind === 'book' ? ids.slice(-1) : ids)}
             />
           )}
+          {kind === 'book' && optionalName}
           {kind === 'boxes' && <BoxesField boxes={boxes} error={checked ? boxesError : undefined} onChange={setBoxes} />}
         </Body>
         {failed && <ErrorText role="alert">La modification a échoué. Réessayer.</ErrorText>}

@@ -370,7 +370,8 @@ function isGoal(value: unknown): value is Goal {
       (value.period === 'month' || value.period === 'year') &&
       isOptional(value.language, isId) &&
       isOptional(value.tagId, isId) &&
-      isMonth(value.startMonth)
+      isMonth(value.startMonth) &&
+      isOptional(value.name, isId)
     )
   }
   if (!isPosition(value.year)) {
@@ -378,7 +379,7 @@ function isGoal(value: unknown): value is Goal {
   }
   switch (value.kind) {
     case 'book':
-      return isId(value.bookId)
+      return isId(value.bookId) && isOptional(value.name, isId)
     case 'list':
       return isString(value.name) && isListOf(value.bookIds, isId)
     case 'boxes':

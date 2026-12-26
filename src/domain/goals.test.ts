@@ -5,6 +5,7 @@ import {
   countGoalName,
   countProgress,
   firstGoalYear,
+  goalName,
   goalsOfYear,
   isGoalInput,
   monthsSummary,
@@ -46,6 +47,19 @@ describe('countGoalName', () => {
     expect(countGoalName(monthly, undefined)).toBe('1 livre en anglais par mois')
     expect(countGoalName(yearly, undefined)).toBe('50 livres par an')
     expect(countGoalName({ count: 2, period: 'month' }, 'Fantasy')).toBe('2 livres « Fantasy » par mois')
+  })
+})
+
+describe('goalName', () => {
+  it('gives the title chosen, or else names the goal', () => {
+    const books = [{ id: 'b', title: 'Emma' }]
+    const tags = [{ id: 't', name: 'Fantasy' }]
+    expect(goalName({ ...monthly, name: 'Mon défi' }, books, tags)).toBe('Mon défi')
+    expect(goalName({ ...yearly, tagId: 't' }, books, tags)).toBe('50 livres « Fantasy » par an')
+    expect(goalName({ ...one, name: 'Enfin !' }, books, tags)).toBe('Enfin !')
+    expect(goalName(one, books, tags)).toBe('Lire Emma')
+    expect(goalName(one, [], tags)).toBe('Lire un livre')
+    expect(goalName(list, books, tags)).toBe('Classiques')
   })
 })
 
