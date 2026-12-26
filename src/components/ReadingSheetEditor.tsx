@@ -62,6 +62,7 @@ interface PageMenu {
 //   « + Section » also puts back « Avis » and « Citations »;
 // - the pictures, with an optional caption;
 // - the book's tags, as stickers.
+// The papers, the texts and the pictures are turned by their bottom left corner.
 // A click on what holds a paper or a picture (tape, pin, clip…) changes
 // it. A click on an empty place opens a small menu that adds a section or
 // a picture there, or tags above the page. Every deletion asks first, except taking a tag off the book.
@@ -297,7 +298,7 @@ export function ReadingSheetEditor({
                       setChoosing(
                         choosing?.key === key
                           ? null
-                          : { key, place: placePanel(e.currentTarget, theme.layout.paperPanelWidth) },
+                          : { key, place: placePanel(e.currentTarget, theme.layout.paperPanelWidth, sheet.places?.[key]?.angle) },
                       )
                     }
                   >
