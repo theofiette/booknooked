@@ -7,6 +7,7 @@ import { serifTitle } from '../theme/mixins'
 import { goalSheet } from '../theme/whimsical/look'
 import { TextButton } from './Button'
 import { CoverButton } from './CoverButton'
+import type { GoalDrag } from './GoalSheet'
 import { GoalTick } from './GoalTick'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
@@ -18,13 +19,18 @@ interface CardProps {
   year: number
   today: string // 'YYYY-MM-DD'
   onOpen: (book: Book) => void
+  onRead: (book: Book, read: boolean) => void
+  justRead: ReadonlyMap<string, Book> // by id, the books ticked since the page opened
   onEdit: () => void
+  drag?: GoalDrag // absent = alone on the sheet, it cannot be moved
 }
 
 // GoalCard
 // Inputs: goal, the goal shown; books and tags, all of them; year, the year
-// shown; today, the current day; onOpen, called with the book clicked; onEdit,
-// called on the pencil; onTick, called with the id of a box and whether it is done.
+// shown; today, the current day; onOpen, called with the book clicked; onRead,
+// called with a book when its box is ticked, or unticked; justRead, the books
+// whose box can still be unticked; onEdit,
+// called on the pencil; drag, what moves it (see GoalSheet); onTick, called with the id of a box and whether it is done.
 // Output: the goal, written on the sheet, with its name, its progress and its
 // content: twelve months, covers, one book, a list of books or boxes.
 // Effects: none besides calling the handlers.
@@ -41,7 +47,7 @@ export function GoalCard({
     case 'list':
       return <ListCard goal={goal} {...props} />
     case 'boxes':
-      return <BoxesCard goal={goal} onEdit={props.onEdit} onTick={onTick} />
+      return <BoxesCard goal={goal} onEdit={props.onEdit} drag={props.drag} onTick={onTick} />
   }
 }
 
@@ -52,7 +58,7 @@ export function GoalCard({
 // goalSheet.maxNumbers); then, when it applies, the books that cannot
 // count for lack of a language, or the way to replace a deleted tag.
 // Effects: none besides calling the handlers.
-function CountCard({ goal, books, tags, year, today, onOpen, onEdit }: CardProps & { goal: CountGoal }) {
+function CountCard({ goal, books, tags, year, today, onOpen, onEdit, drag }: CardProps & { goal: CountGoal }) {
   const tag = tags.find((t) => t.id === goal.tagId)
   const name = goalName(goal, books, tags)
   const { books: counted, months, withoutLanguage } = countProgress(goal, books, year, today)
@@ -61,7 +67,7 @@ function CountCard({ goal, books, tags, year, today, onOpen, onEdit }: CardProps
   const tagDeleted = goal.tagId !== undefined && tag === undefined
   return (
     <Card aria-label={name}>
-      <Head name={name} progress={tagDeleted ? undefined : monthly ? monthsSummary(months) : `${counted.length} sur ${goal.count}`} onEdit={onEdit} />
+      <Head name={name} progress={tagDeleted ? undefined : monthly ? monthsSummary(months) : `${counted.length} sur ${goal.count}`} onEdit={onEdit} drag={drag} />
       {tagDeleted ? (
         <Missing text="Le tag de cet objectif n’existe plus." action="Choisir un autre tag" onEdit={onEdit} />
       ) : monthly ? (
@@ -142,16 +148,16 @@ function MonthBox({
 // Inputs: goal, one book to read; the others, see GoalCard.
 // Output: its card: the cover, the name of the goal (« Lire » and the title of
 // the book, unless the user chose another), the author and the
-// status, ticked by itself once the book is read; or the way to replace a
+// status, ticked once the book is read; or the way to replace a
 // deleted book.
 // Effects: none besides calling the handlers.
-function OneBookCard({ goal, books, tags, onOpen, onEdit }: CardProps & { goal: BookGoal }) {
+function OneBookCard({ goal, books, tags, onOpen, onRead, justRead, onEdit, drag }: CardProps & { goal: BookGoal }) {
   const book = books.find((b) => b.id === goal.bookId)
   const name = goalName(goal, books, tags)
   if (!book) {
     return (
       <Card aria-label={name}>
-        <Head name={name} onEdit={onEdit} />
+        <Head name={name} onEdit={onEdit} drag={drag} />
         <Missing text="Le livre de cet objectif n’existe plus." action="Choisir un autre livre" onEdit={onEdit} />
       </Card>
     )
@@ -162,10 +168,10 @@ function OneBookCard({ goal, books, tags, onOpen, onEdit }: CardProps & { goal: 
       <One>
         <CoverButton book={book} size="preview" onOpen={onOpen} />
         <div>
-          <Head name={name} onEdit={onEdit} />
+          <Head name={name} onEdit={onEdit} drag={drag} />
           {book.authors.length > 0 && <p>{book.authors.join(', ')}</p>}
           <Status>
-            <GoalTick done={book.status === 'lu'} label={book.status === 'lu' ? 'Fait' : 'À faire'} />
+            <ReadTick book={book} onRead={onRead} justRead={justRead} />
             {status}
           </Status>
         </div>
@@ -174,12 +180,27 @@ function OneBookCard({ goal, books, tags, onOpen, onEdit }: CardProps & { goal: 
   )
 }
 
+// ReadTick
+// Inputs: book, a book of a goal; onRead and justRead, see GoalCard.
+// Output: its box, ticked when the book is read. A click sets the book to
+// « lu »; the box of a book read before the page opened cannot be unticked.
+// Effects: none besides calling onRead.
+function ReadTick({ book, onRead, justRead }: Pick<CardProps, 'onRead' | 'justRead'> & { book: Book }) {
+  const read = book.status === 'lu'
+  return (
+    <GoalTick
+      done={read}
+      label={`Lu : ${book.title}`}
+      onChange={read && !justRead.has(book.id) ? undefined : (done) => onRead(book, done)}
+    />
+  )
+}
+
 // ListCard
 // Inputs: goal, a list of books; the others, see GoalCard.
-// Output: its card: « 3 sur 5 », then each book, ticked by itself once it is
-// read; or the way to choose others when all are deleted.
+// Output: its card: « 3 sur 5 », then each book, ticked once it is read; or the way to choose others when all are deleted.
 // Effects: none besides calling the handlers.
-function ListCard({ goal, books, onOpen, onEdit }: CardProps & { goal: ListGoal }) {
+function ListCard({ goal, books, onOpen, onRead, justRead, onEdit, drag }: CardProps & { goal: ListGoal }) {
   const listed = booksOfIds(goal.bookIds, books)
   return (
     <Card aria-label={goal.name}>
@@ -187,6 +208,7 @@ function ListCard({ goal, books, onOpen, onEdit }: CardProps & { goal: ListGoal 
         name={goal.name}
         progress={listed.length > 0 ? `${listed.filter((b) => b.status === 'lu').length} sur ${listed.length}` : undefined}
         onEdit={onEdit}
+        drag={drag}
       />
       {listed.length === 0 ? (
         <Missing text="Les livres de cette liste n’existent plus." action="Choisir d’autres livres" onEdit={onEdit} />
@@ -194,7 +216,7 @@ function ListCard({ goal, books, onOpen, onEdit }: CardProps & { goal: ListGoal 
         <Rows>
           {listed.map((book) => (
             <Row key={book.id} $done={book.status === 'lu'}>
-              <GoalTick done={book.status === 'lu'} label={book.status === 'lu' ? 'Fait' : 'À faire'} />
+              <ReadTick book={book} onRead={onRead} justRead={justRead} />
               <CoverButton book={book} size="band" onOpen={onOpen} />
               <span>
                 <RowTitle>{book.title}</RowTitle>
@@ -216,10 +238,12 @@ function ListCard({ goal, books, onOpen, onEdit }: CardProps & { goal: ListGoal 
 function BoxesCard({
   goal,
   onEdit,
+  drag,
   onTick,
 }: {
   goal: BoxesGoal
   onEdit: () => void
+  drag?: GoalDrag
   onTick: (boxId: string, done: boolean) => void
 }) {
   return (
@@ -228,6 +252,7 @@ function BoxesCard({
         name={goal.name}
         progress={`${goal.boxes.filter((b) => b.done).length} sur ${goal.boxes.length}`}
         onEdit={onEdit}
+        drag={drag}
       />
       <Rows>
         {goal.boxes.map((box) => (
@@ -245,16 +270,34 @@ function BoxesCard({
 
 // Head
 // Inputs: name, the name of the goal; progress, such as « 3 sur 5 »
-// (optional); onEdit, called on the pencil.
-// Output: the top of a card. Effects: none besides calling onEdit.
-function Head({ name, progress, onEdit }: { name: string; progress?: string; onEdit: () => void }) {
+// (optional); onEdit, called on the pencil; drag, what moves the goal (optional).
+// Output: the top of a card, by which the goal is dragged; its handle also
+// moves it with the arrow keys. Effects: none besides calling the handlers.
+function Head({
+  name,
+  progress,
+  onEdit,
+  drag,
+}: {
+  name: string
+  progress?: string
+  onEdit: () => void
+  drag?: GoalDrag
+}) {
   return (
-    <Header>
+    <Header {...drag?.listeners} $movable={drag !== undefined}>
       <h2>{name}</h2>
       {progress && <span>{progress}</span>}
-      <IconButton type="button" aria-label={`Modifier l’objectif « ${name} »`} onClick={onEdit}>
-        <Icon name="edit" />
-      </IconButton>
+      <Tools>
+        {drag && (
+          <IconButton type="button" aria-label={`Déplacer l’objectif « ${name} »`} title="Déplacer" onKeyDown={drag.onKeyDown}>
+            <Icon name="dragHandle" />
+          </IconButton>
+        )}
+        <IconButton type="button" aria-label={`Modifier l’objectif « ${name} »`} onClick={onEdit}>
+          <Icon name="edit" />
+        </IconButton>
+      </Tools>
     </Header>
   )
 }
@@ -283,14 +326,16 @@ const Card = styled.section`
   }
 `
 
-const Header = styled.div`
+const Header = styled.div<{ $movable: boolean }>`
   position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 ${({ theme }) => theme.spacing.md};
   margin-bottom: ${({ theme }) => theme.spacing.md};
-  padding-right: ${({ theme }) => theme.spacing.xl};
+  padding-right: ${goalSheet.toolsRoom};
+  cursor: ${({ $movable }) => ($movable ? 'grab' : 'auto')};
+  user-select: ${({ $movable }) => ($movable ? 'none' : 'auto')}; /* a drag selects no text */
 
   & > h2 {
     ${serifTitle}
@@ -305,11 +350,13 @@ const Header = styled.div`
     font-size: ${({ theme }) => theme.fontSizes.small};
   }
 
-  & > button {
-    position: absolute;
-    top: 0;
-    right: 0;
-  }
+`
+
+const Tools = styled.div`
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
 `
 
 const Months = styled.ol`

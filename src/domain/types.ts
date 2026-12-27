@@ -171,6 +171,7 @@ export type GoalPeriod = 'month' | 'year'
 interface GoalBase {
   id: string // UUID
   createdAt: string // ISO 8601
+  order?: number // rank on the page, once the user has moved a goal; absent = after the others
 }
 
 /** A number of books, over and over until it is deleted. The only goal that

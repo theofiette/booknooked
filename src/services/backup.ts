@@ -360,7 +360,7 @@ function isSaga(value: unknown): value is Saga {
 
 /** Checks a goal, of any kind. In: any value. Out: true if valid. Effects: none. */
 function isGoal(value: unknown): value is Goal {
-  if (!isRecord(value) || !isId(value.id) || !isDate(value.createdAt)) {
+  if (!isRecord(value) || !isId(value.id) || !isDate(value.createdAt) || !isOptional(value.order, isPosition)) {
     return false
   }
   if (value.kind === undefined) {

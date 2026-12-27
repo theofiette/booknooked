@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { dayOf } from '../domain/readingDates'
 import { db, openDatabase } from './database'
-import { addGoal, deleteGoal, listGoals, setGoalBox, updateGoal } from './goals'
+import { addGoal, deleteGoal, listGoals, setGoalBox, setGoalOrder, updateGoal } from './goals'
 
 beforeEach(async () => {
   await db.delete()
@@ -78,6 +78,22 @@ describe('setGoalBox', () => {
   it('refuses a goal without boxes', async () => {
     const goal = await addGoal({ kind: 'book', bookId: 'b1' }, 2026)
     await expect(setGoalBox(goal.id, 'a', true)).rejects.toThrow('without boxes')
+  })
+})
+
+describe('setGoalOrder', () => {
+  it('keeps the order through a change, and puts a new goal last', async () => {
+    const [a, b, c] = [
+      await addGoal({ kind: 'book', bookId: 'a' }, 2026),
+      await addGoal({ kind: 'book', bookId: 'b' }, 2025),
+      await addGoal({ kind: 'boxes', name: 'Défis', boxes }, 2026),
+    ]
+    await setGoalOrder([a.id, b.id, c.id])
+    await setGoalOrder([c.id, a.id])
+    await updateGoal(a.id, { kind: 'book', bookId: 'z' })
+    await setGoalBox(c.id, 'a', true)
+    const d = await addGoal({ count: 1, period: 'year' }, 2026)
+    expect((await listGoals()).map((g) => g.id)).toEqual([c.id, b.id, a.id, d.id])
   })
 })
 

@@ -11,8 +11,9 @@ import { GoalSheet } from '../components/GoalSheet'
 import { Icon } from '../components/Icon'
 import { IconButton } from '../components/IconButton'
 import { PageTitle } from '../components/PageTitle'
-import { addGoal, deleteGoal, setGoalBox, updateGoal } from '../db/goals'
-import { firstGoalYear, goalsOfYear, type GoalInput } from '../domain/goals'
+import { updateBook } from '../db/books'
+import { addGoal, deleteGoal, setGoalBox, setGoalOrder, updateGoal } from '../db/goals'
+import { firstGoalYear, goalName, goalsOfYear, type GoalInput } from '../domain/goals'
 import { parseYear } from '../domain/home'
 import { dayOf } from '../domain/readingDates'
 import type { Book, Goal } from '../domain/types'
@@ -27,7 +28,9 @@ import { serifTitle } from '../theme/mixins'
 // Output: the Objectifs page: the arrows go from the year of the first goal to
 // the current one, and one that leads nowhere is hidden; « Ajouter un
 // objectif »; then the goals of the year, on one sheet of paper. A click on a cover opens the page of the book.
-// Effects: database (live reads; saves, changes and deletes goals); navigation
+// The box of a book sets it to « lu »; it can be unticked until the page is left.
+// Effects: database (live reads; saves, changes, moves and deletes goals; sets
+// books to « lu »); navigation
 // (address updates, book page); scrolls the page when coming back.
 export function GoalsPage() {
   const books = useBooks()
@@ -40,6 +43,7 @@ export function GoalsPage() {
   const [place] = useState(() => parseScrollPlace(location.state))
   const [dialog, setDialog] = useState<Goal | 'new'>()
   const [deleting, setDeleting] = useState<Goal>()
+  const [justRead, setJustRead] = useState<ReadonlyMap<string, Book>>(new Map()) // as they were before their tick
   const [failed, setFailed] = useState(false)
   const pageRef = useRef<HTMLDivElement>(null)
   const restored = useRef(false)
@@ -93,6 +97,22 @@ export function GoalsPage() {
       console.error('Could not save the goal', error)
       setFailed(true)
       return false
+    }
+  }
+
+  // setRead
+  // In: a book of a goal, and whether it is read. Out: nothing.
+  // Effects: database: sets it to « lu », finished today; or, for a book
+  // ticked since the page opened, gives it back its status and its dates.
+  async function setRead(book: Book, read: boolean) {
+    const before = justRead.get(book.id)
+    if (read && (await save(updateBook(book.id, { status: 'lu' })))) {
+      setJustRead((all) => new Map(all).set(book.id, book))
+    } else if (!read && before) {
+      const { status, startDate, endDate } = before
+      if (await save(updateBook(book.id, { status, startDate, endDate }))) {
+        setJustRead((all) => new Map([...all].filter(([id]) => id !== book.id)))
+      }
     }
   }
 
@@ -160,22 +180,29 @@ export function GoalsPage() {
       )}
       {loaded && shown.length > 0 && (
         <GoalSheet
+          key={year}
           items={shown.map((goal) => ({
             id: goal.id,
+            name: goalName(goal, books, tags),
             wide: goal.kind === undefined,
-            content: (
+            content: (drag) => (
               <GoalCard
                 goal={goal}
                 books={books}
                 tags={tags}
                 year={year}
                 today={today}
+                drag={drag}
+                justRead={justRead}
                 onOpen={openBook}
+                onRead={(book, read) => void setRead(book, read)}
                 onEdit={() => setDialog(goal)}
                 onTick={(boxId, done) => void save(setGoalBox(goal.id, boxId, done))}
               />
             ),
           }))}
+          version={goals}
+          onMove={(ids) => save(setGoalOrder(ids))}
         />
       )}
       {dialog && !deleting && (

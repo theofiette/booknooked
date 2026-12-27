@@ -299,6 +299,8 @@ export const goalSheet = {
   },
   rule: `1px solid ${brownInk}`,
   ruleGap: '24px',
+  toolsRoom: '64px', // handle and pencil, at the right of a name
+  dragged: { padding: '12px 16px', tilt: 'rotate(-0.6deg)', shadow: '0 2px 3px rgba(60, 40, 15, 0.25), 0 14px 24px rgba(60, 40, 15, 0.28)' },
   tick: { size: '24px', box: tickBox(false), boxTicked: tickBox(true) },
   // Months of a goal: dots along a line.
   months: {

@@ -110,6 +110,56 @@ export function firstGoalYear(goals: readonly Goal[], currentYear: number): numb
   return Math.min(currentYear, ...goals.map(firstYear))
 }
 
+/**
+ * Puts the goals in the order of the page.
+ * In: any goals. Out: a new list: those the user placed, by rank, then the
+ * others, oldest first. Effects: none.
+ */
+export function sortGoals(goals: readonly Goal[]): Goal[] {
+  const rank = (goal: Goal) => goal.order ?? Infinity
+  return [...goals].sort((a, b) => (rank(a) === rank(b) ? a.createdAt.localeCompare(b.createdAt) : rank(a) - rank(b)))
+}
+
+/**
+ * Applies a new order of the goals of one page to all the goals.
+ * In: the ids of every goal, in order, and those of the page, in their new
+ * order. Out: every id: the ones of the page share the places they had, the
+ * others do not move. Effects: none.
+ */
+export function placeGoals(all: readonly string[], page: readonly string[]): string[] {
+  const moved = page.filter((id) => all.includes(id))
+  let next = 0
+  return all.map((id) => (moved.includes(id) ? (moved[next++] ?? id) : id))
+}
+
+/**
+ * Moves an item of a list.
+ * In: the ids, the one to move, and the one whose place it takes. Out: a new
+ * list, or the same one if an id is not in it. Effects: none.
+ */
+export function moveGoal(ids: readonly string[], id: string, target: string): readonly string[] {
+  const from = ids.indexOf(id)
+  const to = ids.indexOf(target)
+  return from < 0 || to < 0 || from === to ? ids : ids.filter((other) => other !== id).toSpliced(to, 0, id)
+}
+
+/**
+ * Finds the goals that take the whole width of the sheet. The others go two
+ * by two, in order; one without a neighbor takes the whole width too.
+ * In: for each goal, in order, whether it needs the whole width. Out: the same
+ * list, with true for those left alone. Effects: none.
+ */
+export function wideGoals(needs: readonly boolean[]): boolean[] {
+  const wide = [...needs]
+  let i = 0
+  while (i < needs.length) {
+    const pair = !needs[i] && needs[i + 1] === false
+    wide[i] = !pair
+    i += pair ? 2 : 1
+  }
+  return wide
+}
+
 /** One month of a monthly goal. */
 export interface GoalMonth {
   month: string // 'YYYY-MM'
