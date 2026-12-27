@@ -327,7 +327,8 @@ function isPiecePlace(value: unknown): value is PiecePlace {
     isNumber(value.y) &&
     isNumber(value.level) &&
     isOptional(value.width, isNumber) &&
-    isOptional(value.height, isNumber)
+    isOptional(value.height, isNumber) &&
+    isOptional(value.angle, isNumber)
   )
 }
 

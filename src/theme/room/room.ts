@@ -12,7 +12,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import type { Fabric } from '../../domain/fabric'
 import type { Gesture } from '../../domain/sound'
 import type { Book } from '../../domain/types'
-import { arrangeBooks, moveOnShelves, turnOnShelf, type BookPlace } from '../../domain/shelves'
+import { arrangeBooks, moveOnShelves, NEXT_POSE, spanOf, turnOnShelf, type BookPlace, type Pose } from '../../domain/shelves'
 import { createBooks, placeAt, type ShelfBook } from './books'
 import { roomModel } from './files'
 import { createFlames, createLamps, flicker } from './fire'
@@ -21,13 +21,14 @@ import { createMaterials } from './materials'
 import { createNight } from './night'
 import places from './places.json'
 import { finishDrawing, finishVertex } from './shaders'
-import { chosenPlaces, shelfSpace, sized, type ChosenPlace } from './space'
+import { chosenPlaces, scrollSpeed, shelfSpace, sized, tagSide, type ChosenPlace, type TagSide } from './space'
 
 const FILES = 70 // about; the total is only known at the end
 const LENS = 30 // field of view, in degrees
 const HALF_VIEW = Math.tan(THREE.MathUtils.degToRad(LENS / 2))
 const CASE = places.case
 const CASE_TOP = CASE.bottom + CASE.row * CASE.rows
+const TALLEST = Math.max(...bookShape.heights)
 
 /** What the room tells the page. Books are given by their place in the list. */
 export interface RoomHost {
@@ -36,7 +37,7 @@ export interface RoomHost {
   onNear: (near: boolean) => void // the camera comes to the bookcase, or leaves
   onOpen: (index: number) => void // click on a book
   onArrange: (places: ChosenPlace[]) => void // a book was moved: the place of every book; without the one taken out
-  onNoRoom: () => void // a book could not be turned: its shelf is full
+  onNoRoom: (full: boolean) => void // true: a book could not be turned, its shelf is full; false: the book in hand no longer has this problem
   onRug: () => void // click on the rug
   onGesture: (gesture: Gesture) => void // a book is taken, put down or turned by hand
   onLost: () => void // the graphics card gave up: the room can no longer be shown
@@ -91,8 +92,9 @@ export async function createRoom(onProgress: (percent: number) => void): Promise
 interface Held {
   book: number
   grip: THREE.Vector2 | null // from the mouse to its center; null = held by the keyboard
+  gripGoal: THREE.Vector2 // where the grip goes once the book is turned: the mouse stays on it
   aimed: number // middle asked for with the keyboard, even where neighbours stop it
-  base: readonly BookPlace[] // of all the books, before the move
+  base: readonly BookPlace[] // of all the books, before the move; the held one is as it was turned since
   places: readonly BookPlace[] // the same, if it is put down now
 }
 
@@ -259,7 +261,8 @@ async function buildRoom(
     const spot = spots[book]
     if (spot) {
       turned = null
-      held = { book, grip, aimed: spot.left + spot.room / 2, base: spots, places: spots }
+      const gripGoal = grip?.clone() ?? new THREE.Vector2()
+      held = { book, grip, gripGoal, aimed: spot.left + spot.room / 2, base: spots, places: spots }
       setCursor()
       host?.onGesture('takeBook')
     }
@@ -275,6 +278,33 @@ async function buildRoom(
     putDown(false)
     host?.onArrange(chosenPlaces(ids, spots).filter((place) => place.id !== id))
   }
+  /** Turns the book held by the mouse, which goes on moving. Out of the bookcase, nothing limits it. */
+  const turnInHand = (hand: Held) => {
+    const { book } = hand
+    const now = hand.base[book]
+    if (!now) {
+      return
+    }
+    // Over a full shelf, the last place found may still have the old pose.
+    const places = hand.places.map((place, i) => (i === book ? { ...place, pose: now.pose, level: 0 } : place))
+    const onCase = underMouse().onCase
+    const next = onCase ? turnOnShelf(places, book, shelfSpace) : places
+    if (onCase && next === places) {
+      host?.onNoRoom(true)
+      return
+    }
+    const pose: Pose = onCase ? (next[book]?.pose ?? now.pose) : NEXT_POSE[now.pose]
+    const tall = (put: Pose) => (put === 'lying' ? now.width : now.height)
+    hand.gripGoal.x *= spanOf({ ...now, pose }) / spanOf(now)
+    hand.gripGoal.y *= tall(pose) / tall(now.pose)
+    hand.base = hand.base.map((place, i) => (i === book ? { ...place, pose, level: 0 } : place))
+    if (onCase) {
+      hand.places = next
+    }
+    books.arrange(standing, onCase ? next : hand.base)
+    host?.onNoRoom(false)
+    host?.onGesture('turnBook')
+  }
   const turn = (index: number) => {
     if (held) {
       const { book, places } = held
@@ -282,7 +312,7 @@ async function buildRoom(
       const next = turnOnShelf(places, book, shelfSpace)
       const pose = next[book]?.pose
       if (next === places) {
-        host?.onNoRoom()
+        host?.onNoRoom(true)
         return null
       }
       if (pose) {
@@ -294,7 +324,7 @@ async function buildRoom(
     }
     const next = turnOnShelf(spots, index, shelfSpace)
     if (next === spots) {
-      host?.onNoRoom()
+      host?.onNoRoom(true)
       return null
     }
     keepPlaces(next)
@@ -338,6 +368,10 @@ async function buildRoom(
   }
   const drag = (event: PointerEvent) => {
     followMouse(event)
+    if (held?.grip && (event.buttons & 1) === 0) {
+      release() // the right button is still down: the browser waits for it to tell
+      return
+    }
     if (!pressed || Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < motion.grip) {
       return
     }
@@ -370,9 +404,23 @@ async function buildRoom(
       putDownByHand(false)
     }
   }
-  const escape = (event: KeyboardEvent) => {
+  // While the mouse holds a book: Escape puts it back, T turns it.
+  const keyInHand = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       cancel()
+    } else if (held?.grip && event.key.toLowerCase() === 't' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.stopPropagation() // a book chosen with the keyboard would turn too
+      if (!event.repeat) {
+        turnInHand(held)
+      }
+    }
+  }
+  // The right button, while the left one holds a book. The other events of
+  // the mouse do not tell about a second button in the same way everywhere.
+  const secondButton = (event: MouseEvent) => {
+    if (event.button === 2 && held?.grip) {
+      followMouse(event)
+      turnInHand(held)
     }
   }
 
@@ -402,6 +450,8 @@ async function buildRoom(
     }
     return { onCase: true, book: null }
   }
+  /** Tells if the mouse is between the two sides of the bookcase, at any height. */
+  const beforeCase = () => Math.abs(pointAtDepth(CASE.d, corner).x - CASE.x) < CASE.w / 2
   const click = (event: MouseEvent) => {
     followMouse(event)
     if (justMoved) {
@@ -443,6 +493,11 @@ async function buildRoom(
   const setInside = (value: boolean) => {
     if (value !== inside) {
       inside = value
+      if (value) {
+        approachMouse()
+      } else {
+        side = 'above'
+      }
       host?.onNear(value)
     }
   }
@@ -453,6 +508,7 @@ async function buildRoom(
   }
   canvas.addEventListener('pointermove', drag)
   canvas.addEventListener('pointerdown', press)
+  canvas.addEventListener('mousedown', secondButton)
   canvas.addEventListener('pointerup', release)
   canvas.addEventListener('pointercancel', cancel)
   canvas.addEventListener('pointerleave', leave)
@@ -470,10 +526,13 @@ async function buildRoom(
         const at = pointAtDepth(0.5, corner)
         const { row, middle } = placeAt(at.x + grip.x, at.y + grip.y)
         if (underMouse().onCase) {
-          aim(row, middle)
+          const before = held.places[held.book]?.row
+          if (aim(row, middle) && row !== before) {
+            host?.onNoRoom(false) // another shelf
+          }
         } else {
           held.places = spots
-          books.arrange(standing, spots)
+          books.arrange(standing, held.base)
         }
       }
       return
@@ -484,10 +543,13 @@ async function buildRoom(
       return
     }
     const { onCase, book } = underMouse()
-    undecided = onCase === inside ? 0 : undecided + seconds
+    // Close to the top or to the bottom, the camera shows more than the
+    // bookcase: the mouse that moves it there must not send it away.
+    const stays = onCase || (inside && mouseHere && scrollSpeed(mouse.y) !== 0 && beforeCase())
+    undecided = stays === inside ? 0 : undecided + seconds
     if (undecided > motion.hesitation) {
       undecided = 0
-      setInside(onCase)
+      setInside(stays)
     }
     setHovered(book)
   }
@@ -496,31 +558,44 @@ async function buildRoom(
   const { lerp, clamp } = THREE.MathUtils
   let approach = 0 // 0 = the whole room, 1 = close to the books
   let height = 2.4 // of the camera along the shelves
-  const sway = new THREE.Vector2()
+  let heightGoal = height
+  let side: TagSide = 'above' // of the paper tag
   const corner = new THREE.Vector3()
   /** Share of a move done in some time. */
   const step = (speed: number, seconds: number) => (still ? 1 : 1 - Math.exp(-seconds * speed))
 
-  const moveCamera = (seconds: number) => {
-    const slow = step(motion.approach, seconds)
-    approach += ((inside ? 1 : 0) - approach) * slow
-    const swings = mouseHere && !still
-    sway.x += ((swings ? mouse.x : 0) - sway.x) * slow
-    sway.y += ((swings ? mouse.y : 0) - sway.y) * slow
-
+  /** Keeps the camera along the shelves. */
+  const alongShelves = (y: number) => {
     const halfHeight = HALF_VIEW * (close - 0.5)
     const low = CASE.bottom + halfHeight - 0.12
-    const high = Math.max(low, CASE_TOP - halfHeight + 0.8)
+    return clamp(y, low, Math.max(low, CASE_TOP - halfHeight + 0.8))
+  }
+  /** The camera is about to come closer: what is under the mouse stays under it. */
+  const approachMouse = () => {
+    if (mouseHere) {
+      const { y } = pointAtDepth(0.5, corner)
+      heightGoal = alongShelves(y - mouse.y * HALF_VIEW * (close - 0.5))
+      if (approach < 0.01) {
+        height = heightGoal // not seen from afar
+      }
+    }
+  }
+
+  const moveCamera = (seconds: number) => {
+    approach += ((inside ? 1 : 0) - approach) * step(motion.approach, seconds)
     const target = pointed === null ? undefined : standing[pointed]?.home.y
     if (target !== undefined) {
-      height += (clamp(target, low, high) - height) * step(motion.climb, seconds)
-    } else if (mouseHere) {
-      height += (lerp(low, high, clamp(mouse.y * 0.72 + 0.5, 0, 1)) - height) * step(motion.climb, seconds)
+      heightGoal = target
+    } else if (mouseHere && inside && approach > 0.9) {
+      // Still while the mouse is on the books: only the edges of the view move it.
+      heightGoal += scrollSpeed(mouse.y) * seconds
     }
+    heightGoal = alongShelves(heightGoal)
+    height += (heightGoal - height) * step(motion.climb, seconds)
     const s = approach * approach * (3 - 2 * approach)
     camera.position.set(
-      lerp(0.1 + sway.x * 0.32, CASE.x + sway.x * 0.12, s),
-      lerp(3.05 + sway.y * 0.14, height + 0.18, s),
+      lerp(0.1, CASE.x, s),
+      lerp(3.05, height + 0.18, s),
       lerp(wide, close, s),
     )
     camera.lookAt(lerp(0.1, CASE.x, s), lerp(2.36, height, s), 0.25)
@@ -536,7 +611,7 @@ async function buildRoom(
         book.drop = Math.max(0, book.drop - (seconds * motion.settle) / (1 + i * 0.03))
         sliding = true
       }
-      const { group, middle, home, turn: aimedTurn, shade } = book
+      const { group, middle, home, turn: aimedTurn, shade, shadeFrom } = book
       const facing = book.pose === 'facing' ? 1 : 0
       const inHand = held?.book === i ? held : null
       const { out, up, tilt } = bookShape.carried
@@ -550,6 +625,7 @@ async function buildRoom(
         Math.max(book.pull * bookShape.pullOut, book.carry * out) +
         book.drop * book.drop * 0.45
       if (inHand?.grip) {
+        inHand.grip.lerp(inHand.gripGoal, shift)
         const at = pointAtDepth(group.position.z, corner)
         middle.set(at.x + inHand.grip.x, at.y + inHand.grip.y)
       } else {
@@ -570,7 +646,12 @@ async function buildRoom(
       group.position.x = middle.x + (Math.sin(rotation.y) * book.deep * group.scale.x) / 2
       group.position.y = middle.y
       sliding ||= turning
-      shade.visible = !inHand
+      // The shade goes with its book, and waits for it to be back and turned.
+      const left = Math.abs(aimedTurn.y - rotation.y) + Math.abs(aimedTurn.z - rotation.z)
+      const there = (1 - book.carry) * (1 - Math.min(1, left / motion.shadeFrom))
+      shade.position.set(middle.x + shadeFrom.x, middle.y + shadeFrom.y, shade.position.z)
+      shade.material.opacity = bookShape.shade * there
+      shade.visible = there > 0
       sliding ||= inHand !== null || book.carry > 0
     })
     if (sliding) {
@@ -578,20 +659,27 @@ async function buildRoom(
     }
   }
 
-  const moveTag = (tag: HTMLElement, { group, middle, pose, width: thick, height: high }: ShelfBook) => {
-    const { x, y } = middle
-    const { z } = group.position
-    const tall = pose === 'lying' ? thick : high
+  // The tag is placed from where the book goes, not from the book: it does not
+  // follow its small moves. Books upright on a shelf all have it at one height.
+  const moveTag = (tag: HTMLElement, { home, depth, pose, width: thick, height: high, group: { scale } }: ShelfBook) => {
+    const { x, y } = home
+    const z = depth + bookShape.pullOut
+    const tall = pose === 'lying' ? thick : high * scale.y
+    const bottom = y - tall / 2
     const width = canvas.clientWidth
     const down = (level: number) => ((1 - corner.set(x, level, z).project(camera).y) / 2) * canvas.clientHeight
-    const under = down(y - tall / 2) + bookTag.gap
-    const above = down(y + tall / 2) - tag.offsetHeight - bookTag.gap
+    const under = down(bottom) + bookTag.gap
+    const above = down(bottom + (pose === 'lying' ? tall : TALLEST)) - tag.offsetHeight - bookTag.gap
+    side = tagSide(side, {
+      above: above > bookTag.titleRoom,
+      under: under + tag.offsetHeight + bookTag.gap < canvas.clientHeight,
+    })
     const left = clamp(
       ((corner.x + 1) / 2) * width - tag.offsetWidth / 2,
       bookTag.gap,
       width - tag.offsetWidth - bookTag.gap,
     )
-    tag.style.transform = `translate(${left}px, ${above > bookTag.titleRoom ? above : under}px) rotate(${bookTag.tilt}deg)`
+    tag.style.transform = `translate(${left}px, ${side === 'above' ? above : under}px) rotate(${bookTag.tilt}deg)`
   }
 
   const draw = (t: number, seconds: number) => {
@@ -615,7 +703,7 @@ async function buildRoom(
   // ---------- what the page uses ----------
   const stop = () => {
     renderer.setAnimationLoop(null)
-    window.removeEventListener('keydown', escape)
+    window.removeEventListener('keydown', keyInHand, true)
     pressed = null
     putDown(false)
     pointed = null
@@ -631,7 +719,7 @@ async function buildRoom(
     isLost: () => gone,
     start: (newHost) => {
       host = newHost
-      window.addEventListener('keydown', escape)
+      window.addEventListener('keydown', keyInHand, true)
       resize()
       let last = 0
       // The browser stops this loop by itself in a hidden tab.

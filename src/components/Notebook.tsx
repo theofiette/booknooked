@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import styled, { css, keyframes, useTheme } from 'styled-components'
 import type { PaperKind } from '../domain/types'
 import { pickAt } from '../domain/variety'
-import { useStampSound } from '../hooks/useSound'
+import { useFinishSound } from '../hooks/useSound'
 import { capsLabel } from '../theme/mixins'
 import type { AppTheme } from '../theme/theme'
 
@@ -11,9 +11,9 @@ import type { AppTheme } from '../theme/theme'
 // « LU » stamp is in the top right corner; justRead, true when it has just been
 // finished: the stamp is then put down with a short movement.
 // Output: a ring-bound page with small dots.
-// Effects: sound of the stamp, when it is put down.
+// Effects: sound of success, when the stamp is put down.
 export function Notebook({ read, justRead, children }: { read: boolean; justRead: boolean; children: ReactNode }) {
-  useStampSound(read && justRead, useTheme().motion.stampLands)
+  useFinishSound(read && justRead, useTheme().motion.stampLands)
   return (
     <Binding aria-label="Fiche de lecture">
       <Rings aria-hidden="true" />
