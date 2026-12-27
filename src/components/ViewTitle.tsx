@@ -1,4 +1,5 @@
 import styled from 'styled-components'
+import { playGesture } from '../hooks/useSound'
 import { PageTitle } from './PageTitle'
 import { Row, Tab } from './StatusTabs'
 
@@ -7,7 +8,7 @@ import { Row, Tab } from './StatusTabs'
 // views of the page with their labels; current, the view shown; onChange,
 // called with the view picked; className, given by styled().
 // Output: the title of the page and, beside it, a tab for each view.
-// Effects: none besides calling onChange.
+// Effects: sound; calls onChange.
 export function ViewTitle<View extends string>({
   children,
   initials,
@@ -28,7 +29,18 @@ export function ViewTitle<View extends string>({
       <PageTitle initials={initials}>{children}</PageTitle>
       <Row role="tablist" aria-label="Vue">
         {views.map(({ view, label }) => (
-          <Tab key={view} type="button" role="tab" aria-selected={view === current} onClick={() => onChange(view)}>
+          <Tab
+            key={view}
+            type="button"
+            role="tab"
+            aria-selected={view === current}
+            onClick={() => {
+              if (view !== current) {
+                playGesture('pick')
+              }
+              onChange(view)
+            }}
+          >
             {label}
           </Tab>
         ))}

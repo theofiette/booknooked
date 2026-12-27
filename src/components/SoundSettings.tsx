@@ -1,29 +1,26 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import styled from 'styled-components'
-import { useFireSound, useSound } from '../hooks/useSound'
+import { playGesture, useSound } from '../hooks/useSound'
 import { Field } from './Field'
 import { SettingsSection } from './SettingsSection'
-
-/** How long the fire is heard after the volume was changed, in milliseconds. */
-const PREVIEW = 2500
 
 // SoundSettings
 // Inputs: none.
 // Output: the « Son » section: the volume, from 0 to 100 %. Moving it turns
-// the sound on again, and lets the fire be heard for a moment.
+// the sound on again; a short sound lets it be judged once it is released.
 // Effects: localStorage (the volume); sound.
 export function SoundSettings() {
   const inputId = useId()
+  const slider = useRef<HTMLInputElement>(null)
   const [{ on, volume }, change] = useSound()
-  const [moved, setMoved] = useState(0) // counts the changes, 0 = no preview
-  useFireSound(moved > 0)
-
+  // React's onChange follows every move; the browser's own `change` event
+  // comes once, when the slider is released, or after a key.
   useEffect(() => {
-    if (moved > 0) {
-      const timer = setTimeout(() => setMoved(0), PREVIEW)
-      return () => clearTimeout(timer)
-    }
-  }, [moved])
+    const input = slider.current
+    const release = () => playGesture('pick')
+    input?.addEventListener('change', release)
+    return () => input?.removeEventListener('change', release)
+  }, [])
 
   const shown = on ? volume : 0
   return (
@@ -31,6 +28,7 @@ export function SoundSettings() {
       <Field label="Volume" htmlFor={inputId}>
         <Row>
           <Slider
+            ref={slider}
             id={inputId}
             type="range"
             min={0}
@@ -38,10 +36,7 @@ export function SoundSettings() {
             step={5}
             value={shown}
             aria-valuetext={`${shown} %`}
-            onChange={(e) => {
-              change({ on: true, volume: Number(e.target.value) })
-              setMoved((count) => count + 1)
-            }}
+            onChange={(e) => change({ on: true, volume: Number(e.target.value) })}
           />
           <span aria-hidden="true">{shown} %</span>
         </Row>
