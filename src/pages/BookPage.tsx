@@ -263,8 +263,8 @@ function BookDetails({
             {book.status === 'a_lire' && (
               <PlanField book={book} books={books ?? []} onSave={(plannedFor) => void save({ plannedFor })} />
             )}
-            <LibrariesField book={book} onSave={(libraries) => track(updateBook(book.id, { libraries }))} />
             <ReadingDateFields book={book} onSave={(changes) => void save(changes)} />
+            <LibrariesField book={book} onSave={(libraries) => track(updateBook(book.id, { libraries }))} />
             {canRate(book.status) && (
               <div>
                 <FieldName aria-hidden="true">Note</FieldName>

@@ -453,7 +453,8 @@ export const theme = {
     bandCardHeight: '64px', // the cover and title alone
     bandBarHeight: '9px', // bar as long as the reading
     bandMinRows: 2,
-    bandPlannedWidth: 44, // a planned book: its cover alone
+    bandCoverRoom: 44, // a cover alone
+    bandTitleRoom: 120, // narrower, a book only shows its cover
     bandHeaderHeight: '56px',
     bandTicks: [5, 10, 15, 20, 25], // days written under each month
     bandMarkWidth: '2px', // line of today and of the drop day
