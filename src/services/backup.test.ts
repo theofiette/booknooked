@@ -30,7 +30,7 @@ const book: Book = {
         title: 'Avis',
         blocks: [
           { id: 'first', text: 'Avis « génial » 💛' },
-          { id: 'b2', text: 'Suite', place: { x: 0.5, y: 24, width: 0.5, level: 1 } },
+          { id: 'b2', text: 'Suite', place: { x: 0.5, y: 24, width: 0.5, level: 1, angle: -12.5 } },
         ],
       },
     ],
@@ -177,6 +177,7 @@ describe('parseBackup', () => {
     ['a row that is not whole', { bandRow: 1.5 }],
     ['authors that are not texts', { authors: [3] }],
     ['a missing reading sheet', { sheet: null }],
+    ['an angle that is not a number', { sheet: { ...book.sheet, places: { review: { x: 0, y: 0, level: 1, angle: '90' } } } }],
     ['a place that is not a number', { sheet: { ...book.sheet, places: { review: { x: 'left', y: 0, level: 1 } } } }],
     ['an unknown fastener', { sheet: { ...book.sheet, looks: { review: { fastener: 'glue' } } } }],
     ['an unknown paper', { sheet: { ...book.sheet, looks: { review: { paper: 'silk' } } } }],
