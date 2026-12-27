@@ -22,11 +22,11 @@ import dragon from './stickers/dragon.webp'
 import enveloppe from './stickers/enveloppe.webp'
 import etoiles from './stickers/etoiles.webp'
 import faisans from './stickers/faisans.webp'
+import fee from './stickers/fee.webp'
 import glycine from './stickers/glycine.webp'
 import lapin from './stickers/lapin.webp'
 import licorne from './stickers/licorne.webp'
 import lune from './stickers/lune.webp'
-import ours from './stickers/ours.webp'
 import papillonBleu from './stickers/papillon-bleu.webp'
 import papillonCorail from './stickers/papillon-corail.webp'
 import rose from './stickers/rose.webp'
@@ -159,7 +159,7 @@ export const pageStickers: Readonly<Partial<Record<AppPath, readonly StickerPlac
   ],
   '/objectifs': [
     { image: comete, width: 158, top: '-30px', right: '6px', transform: 'rotate(2deg)', needs: always },
-    { image: ours, width: 104, bottom: '58px', left: '-36px', transform: 'rotate(2deg)', needs: always },
+    { image: fee, width: 112, bottom: '58px', left: '-40px', transform: 'rotate(-1deg)', needs: always },
     { image: ange, width: 150, left: 'calc(100% + 58px)', transform: `translateY(calc(-50% - ${nudge})) rotate(-2deg)`, ...onWool },
   ],
   '/chronologie': [
