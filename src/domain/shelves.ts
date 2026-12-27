@@ -75,7 +75,8 @@ function widthOf(pages: number | undefined, { minWidth, maxWidth }: ShelfSpace):
 /** How a book is put on its shelf: spine out, flat (spine out too), or cover out. */
 export type Pose = 'standing' | 'lying' | 'facing'
 
-const NEXT_POSE: Readonly<Record<Pose, Pose>> = { standing: 'lying', lying: 'facing', facing: 'standing' }
+/** What a turn makes of each pose. */
+export const NEXT_POSE: Readonly<Record<Pose, Pose>> = { standing: 'lying', lying: 'facing', facing: 'standing' }
 
 /** A book to place: its size, and the place chosen by the user, if any. */
 export type ShelvedBook = Pick<Book, 'pageCount' | 'shelf' | 'shelfPlace' | 'shelfPose' | 'shelfLevel'> & {
