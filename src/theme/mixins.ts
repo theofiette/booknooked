@@ -38,3 +38,15 @@ export const dialogWindow = css`
     background: ${({ theme }) => theme.surface.backdrop};
   }
 `
+
+/** Out of sight, but still read by screen readers. */
+export const outOfSight = css`
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+`

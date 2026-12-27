@@ -1,10 +1,10 @@
 import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent } from 'react'
-import styled, { css } from 'styled-components'
+import styled from 'styled-components'
 import { describePlace, tagLines, type Pose } from '../domain/shelves'
 import type { Fabric } from '../domain/fabric'
 import type { Book } from '../domain/types'
 import { playGesture } from '../hooks/useSound'
-import { serifTitle } from '../theme/mixins'
+import { outOfSight, serifTitle } from '../theme/mixins'
 import { bookTag, overlay } from '../theme/room/look'
 import type { Room } from '../theme/room/room'
 import type { ChosenPlace } from '../theme/room/space'
@@ -295,18 +295,6 @@ const Wait = styled.p`
   height: fit-content;
   margin: auto;
   text-align: center;
-`
-
-// Out of sight, but still there for the keyboard and for screen readers.
-const outOfSight = css`
-  position: absolute;
-  overflow: hidden;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  padding: 0;
-  clip-path: inset(50%);
-  white-space: nowrap;
 `
 
 const Books = styled.ul`

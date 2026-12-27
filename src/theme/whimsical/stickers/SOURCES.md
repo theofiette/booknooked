@@ -43,5 +43,5 @@ Drawn by us:
 Images made by AI with Canva, from a written description only. Canva's terms
 give the output to the account holder:
 
-- `lune.webp`, `bruyere.webp`, `dragon.webp`, `comete.webp`, `ours.webp`,
+- `lune.webp`, `bruyere.webp`, `dragon.webp`, `comete.webp`, `fee.webp`,
   `cygne.webp`.

@@ -5,10 +5,15 @@ import {
   countGoalName,
   countProgress,
   firstGoalYear,
+  goalName,
   goalsOfYear,
   isGoalInput,
   monthsSummary,
+  moveGoal,
   parseGoalCount,
+  placeGoals,
+  sortGoals,
+  wideGoals,
 } from './goals'
 import type { Book, BookGoal, CountGoal, ListGoal } from './types'
 
@@ -46,6 +51,42 @@ describe('countGoalName', () => {
     expect(countGoalName(monthly, undefined)).toBe('1 livre en anglais par mois')
     expect(countGoalName(yearly, undefined)).toBe('50 livres par an')
     expect(countGoalName({ count: 2, period: 'month' }, 'Fantasy')).toBe('2 livres « Fantasy » par mois')
+  })
+})
+
+describe('order of the goals', () => {
+  it('puts the placed goals first, then the others by age', () => {
+    const late = { ...one, id: 'late', createdAt: '2026-05-01T00:00:00.000Z' }
+    expect(sortGoals([late, one, { ...yearly, order: 1 }, { ...list, order: 0 }]).map((g) => g.id)).toEqual(['l', 'y', 'o', 'late'])
+  })
+
+  it('moves the goals of a page without moving the others', () => {
+    expect(placeGoals(['a', 'x', 'b', 'c'], ['c', 'a', 'b'])).toEqual(['c', 'x', 'a', 'b'])
+    expect(placeGoals(['a', 'b'], ['gone', 'b', 'a'])).toEqual(['b', 'a'])
+  })
+
+  it('gives a goal the place of another one', () => {
+    expect(moveGoal(['a', 'b', 'c'], 'a', 'c')).toEqual(['b', 'c', 'a'])
+    expect(moveGoal(['a', 'b', 'c'], 'c', 'a')).toEqual(['c', 'a', 'b'])
+    expect(moveGoal(['a', 'b'], 'a', 'gone')).toEqual(['a', 'b'])
+  })
+
+  it('widens a goal left without a neighbor', () => {
+    expect(wideGoals([false, false, false])).toEqual([false, false, true])
+    expect(wideGoals([false, true, false, false])).toEqual([true, true, false, false])
+  })
+})
+
+describe('goalName', () => {
+  it('gives the title chosen, or else names the goal', () => {
+    const books = [{ id: 'b', title: 'Emma' }]
+    const tags = [{ id: 't', name: 'Fantasy' }]
+    expect(goalName({ ...monthly, name: 'Mon défi' }, books, tags)).toBe('Mon défi')
+    expect(goalName({ ...yearly, tagId: 't' }, books, tags)).toBe('50 livres « Fantasy » par an')
+    expect(goalName({ ...one, name: 'Enfin !' }, books, tags)).toBe('Enfin !')
+    expect(goalName(one, books, tags)).toBe('Lire Emma')
+    expect(goalName(one, [], tags)).toBe('Lire un livre')
+    expect(goalName(list, books, tags)).toBe('Classiques')
   })
 })
 

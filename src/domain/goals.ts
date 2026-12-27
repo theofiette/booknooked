@@ -2,12 +2,12 @@
 // Pure functions: no dependency on React or on the database.
 
 import { languageKey, languageName } from './languages'
-import type { Book, BoxesGoal, BookGoal, CountGoal, Goal, GoalPeriod, ListGoal } from './types'
+import type { Book, BoxesGoal, BookGoal, CountGoal, Goal, GoalPeriod, ListGoal, Tag } from './types'
 
 /** What the user chooses for a goal; the rest is set by the database. */
 export type GoalInput =
-  | Pick<CountGoal, 'kind' | 'count' | 'period' | 'language' | 'tagId'>
-  | Pick<BookGoal, 'kind' | 'bookId'>
+  | Pick<CountGoal, 'kind' | 'count' | 'period' | 'language' | 'tagId' | 'name'>
+  | Pick<BookGoal, 'kind' | 'bookId' | 'name'>
   | Pick<ListGoal, 'kind' | 'name' | 'bookIds'>
   | Pick<BoxesGoal, 'kind' | 'name' | 'boxes'>
 
@@ -64,6 +64,27 @@ export function countGoalName(
 }
 
 /**
+ * Names any goal: the title chosen by the user, or else the name given by the app.
+ * In: the goal, every book and every tag. Out: « Mon défi », « 50 livres par
+ * an », « Lire Emma », or « Lire un livre » if the book was deleted. Effects: none.
+ */
+export function goalName(
+  goal: Goal,
+  books: readonly Pick<Book, 'id' | 'title'>[],
+  tags: readonly Pick<Tag, 'id' | 'name'>[],
+): string {
+  switch (goal.kind) {
+    case undefined:
+      return goal.name ?? countGoalName(goal, tags.find((t) => t.id === goal.tagId)?.name)
+    case 'book':
+      return goal.name ?? `Lire ${books.find((b) => b.id === goal.bookId)?.title ?? 'un livre'}`
+    case 'list':
+    case 'boxes':
+      return goal.name
+  }
+}
+
+/**
  * Finds the first year a goal is shown.
  * In: the goal. Out: a year. Effects: none.
  */
@@ -87,6 +108,56 @@ export function goalsOfYear(goals: readonly Goal[], year: number): Goal[] {
  */
 export function firstGoalYear(goals: readonly Goal[], currentYear: number): number {
   return Math.min(currentYear, ...goals.map(firstYear))
+}
+
+/**
+ * Puts the goals in the order of the page.
+ * In: any goals. Out: a new list: those the user placed, by rank, then the
+ * others, oldest first. Effects: none.
+ */
+export function sortGoals(goals: readonly Goal[]): Goal[] {
+  const rank = (goal: Goal) => goal.order ?? Infinity
+  return [...goals].sort((a, b) => (rank(a) === rank(b) ? a.createdAt.localeCompare(b.createdAt) : rank(a) - rank(b)))
+}
+
+/**
+ * Applies a new order of the goals of one page to all the goals.
+ * In: the ids of every goal, in order, and those of the page, in their new
+ * order. Out: every id: the ones of the page share the places they had, the
+ * others do not move. Effects: none.
+ */
+export function placeGoals(all: readonly string[], page: readonly string[]): string[] {
+  const moved = page.filter((id) => all.includes(id))
+  let next = 0
+  return all.map((id) => (moved.includes(id) ? (moved[next++] ?? id) : id))
+}
+
+/**
+ * Moves an item of a list.
+ * In: the ids, the one to move, and the one whose place it takes. Out: a new
+ * list, or the same one if an id is not in it. Effects: none.
+ */
+export function moveGoal(ids: readonly string[], id: string, target: string): readonly string[] {
+  const from = ids.indexOf(id)
+  const to = ids.indexOf(target)
+  return from < 0 || to < 0 || from === to ? ids : ids.filter((other) => other !== id).toSpliced(to, 0, id)
+}
+
+/**
+ * Finds the goals that take the whole width of the sheet. The others go two
+ * by two, in order; one without a neighbor takes the whole width too.
+ * In: for each goal, in order, whether it needs the whole width. Out: the same
+ * list, with true for those left alone. Effects: none.
+ */
+export function wideGoals(needs: readonly boolean[]): boolean[] {
+  const wide = [...needs]
+  let i = 0
+  while (i < needs.length) {
+    const pair = !needs[i] && needs[i + 1] === false
+    wide[i] = !pair
+    i += pair ? 2 : 1
+  }
+  return wide
 }
 
 /** One month of a monthly goal. */

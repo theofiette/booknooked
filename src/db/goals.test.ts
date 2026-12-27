@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { dayOf } from '../domain/readingDates'
 import { db, openDatabase } from './database'
-import { addGoal, deleteGoal, listGoals, setGoalBox, updateGoal } from './goals'
+import { addGoal, deleteGoal, listGoals, setGoalBox, setGoalOrder, updateGoal } from './goals'
 
 beforeEach(async () => {
   await db.delete()
@@ -33,6 +33,13 @@ describe('addGoal', () => {
     const list = await addGoal({ kind: 'list', name: ' Classiques ', bookIds: ['b2', 'b1', 'b2'] }, 2026)
     expect(list).toMatchObject({ name: 'Classiques', bookIds: ['b2', 'b1'], year: 2026 })
     expect(await addGoal({ kind: 'boxes', name: 'Défis', boxes }, 2026)).toMatchObject({ boxes: [{ text: 'Relire' }, { done: true }] })
+  })
+
+  it('keeps a title chosen for a goal, and drops an empty one', async () => {
+    const count = await addGoal({ count: 1, period: 'year', name: ' Mon défi ' }, 2026)
+    const book = await addGoal({ kind: 'book', bookId: 'b1', name: 'Enfin' }, 2026)
+    expect([count.name, book.name]).toEqual(['Mon défi', 'Enfin'])
+    expect('name' in (await updateGoal(count.id, { count: 1, period: 'year', name: ' ' }))).toBe(false)
   })
 
   it('saves nothing for an invalid goal', async () => {
@@ -71,6 +78,22 @@ describe('setGoalBox', () => {
   it('refuses a goal without boxes', async () => {
     const goal = await addGoal({ kind: 'book', bookId: 'b1' }, 2026)
     await expect(setGoalBox(goal.id, 'a', true)).rejects.toThrow('without boxes')
+  })
+})
+
+describe('setGoalOrder', () => {
+  it('keeps the order through a change, and puts a new goal last', async () => {
+    const [a, b, c] = [
+      await addGoal({ kind: 'book', bookId: 'a' }, 2026),
+      await addGoal({ kind: 'book', bookId: 'b' }, 2025),
+      await addGoal({ kind: 'boxes', name: 'Défis', boxes }, 2026),
+    ]
+    await setGoalOrder([a.id, b.id, c.id])
+    await setGoalOrder([c.id, a.id])
+    await updateGoal(a.id, { kind: 'book', bookId: 'z' })
+    await setGoalBox(c.id, 'a', true)
+    const d = await addGoal({ count: 1, period: 'year' }, 2026)
+    expect((await listGoals()).map((g) => g.id)).toEqual([c.id, b.id, a.id, d.id])
   })
 })
 
