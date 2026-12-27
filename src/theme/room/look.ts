@@ -37,7 +37,7 @@ export const bookTag = {
   titleSize: '19px',
   fade: '120ms',
   tilt: -1, // in degrees
-  gap: 10, // to the book and to the edges, in pixels
+  gap: 10, // to the line of the books and to the edges, in pixels
   titleRoom: 70, // kept free for the year, in pixels
 } as const
 
@@ -46,11 +46,14 @@ export const motion = {
   frame: 31, // milliseconds between two images: about 30 per second
   stillTime: 3, // moment shown when the system asks to reduce motion
   approach: 2.6, // camera toward the bookcase
-  climb: 2, // camera along the shelves
+  climb: 2, // camera along the shelves, toward what the mouse or the keyboard points at
+  edge: 0.3, // share of each half of the view, at the top and at the bottom, where the mouse moves the camera
+  scroll: 1.1, // units per second, with the mouse at the very edge
   pull: 10, // book under the mouse
   settle: 2.2, // books sliding in
   carry: 14, // book held by the mouse or the keyboard
   shift: 9, // books that step aside
+  shadeFrom: 0.5, // radians: a turning book has its shade back once it is closer than this
   grip: 6, // pixels: below, it is a click and not a move
   hesitation: 0.12, // seconds: ignores a mouse that only crosses
 } as const
@@ -134,6 +137,7 @@ export const bookShape = {
   coverPixels: 200, // width at which a real cover is laid out, before perspective
   pileShift: 0.02, // books of a pile are not exactly one above the other
   clearance: 0.8, // free height above a shelf
+  shade: 0.9, // darkness between a book and the back of the bookcase
   carried: { out: 0.54, up: 0.05, tilt: -0.07 }, // while it is moved: in front of the shelves
 } as const
 

@@ -33,9 +33,11 @@ const POSES: Readonly<Record<Pose, string>> = { standing: 'debout', lying: 'allo
 // the fabric of the rug; onRug, called by a click on it. Nothing on screen
 // tells that the rug can be clicked: it is a surprise.
 // Output: a 3D room on a winter night, the books on its shelves. The view
-// comes closer when the mouse is on the bookcase, and a paper tag tells
-// about the book under it. A book can be dragged to
-// another place, or out of the bookcase, and a right click turns it: standing, lying, cover out. When
+// comes closer when the mouse is on the bookcase, then only moves along the
+// shelves when the mouse is at the top or at the bottom of the window. A
+// paper tag tells about the book under the mouse. A book can be dragged to
+// another place, or out of the bookcase, and a right click turns it:
+// standing, lying, cover out. While it is dragged, the right button or T turns it too. When
 // its shelf is too full for that, a message says so until the user does
 // something else. The
 // books are also buttons that only the keyboard and screen readers find:
@@ -81,9 +83,11 @@ export function LibraryRoom({
     setHovered(index)
     setNoRoom(false)
   })
-  const refuseTurn = useEffectEvent(() => {
-    setNoRoom(true)
-    setSpoken(NO_ROOM)
+  const refuseTurn = useEffectEvent((full: boolean) => {
+    setNoRoom(full)
+    if (full) {
+      setSpoken(NO_ROOM)
+    }
   })
   const arrange = useEffectEvent(async (places: ChosenPlace[]) => {
     setNoRoom(false)
