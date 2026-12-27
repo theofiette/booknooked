@@ -1,5 +1,5 @@
 // Reading dates of a book: a start and an end, to the day. They are
-// planned or real depending on the status (« a_lire »: both planned, only by the V1;
+// planned or real depending on the status (« a_lire »: both planned;
 // « en_cours »: real start, planned end; « lu » and « dnf »: both real).
 // A day is written 'YYYY-MM-DD', without time or time zone.
 // Pure functions: no dependency on React or on the database.
@@ -102,10 +102,12 @@ export function datesForStatus(
 
 /**
  * Names the two dates in French, planned or real according to the status.
- * In: the status of a book started or finished. Out: the label of the start and of the end. Effects: none.
+ * In: the status of any book but one to buy. Out: the label of the start and of the end. Effects: none.
  */
-export function dateLabels(status: Exclude<BookStatus, 'voulu' | 'a_lire'>): { start: string; end: string } {
+export function dateLabels(status: Exclude<BookStatus, 'voulu'>): { start: string; end: string } {
   switch (status) {
+    case 'a_lire':
+      return { start: 'Début prévu', end: 'Fin prévue' }
     case 'en_cours':
       return { start: 'Commencé le', end: 'Fin prévue' }
     case 'lu':

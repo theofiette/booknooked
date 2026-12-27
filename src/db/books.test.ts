@@ -411,6 +411,23 @@ describe('reading plan', () => {
     expect(moved.endDate).toBeUndefined()
   })
 
+  it('plans a book to the day, in the month of its start', async () => {
+    const { id } = await addBook({ title: 'A', authors: [] })
+    const days = { startDate: `${LATER}-28`, endDate: '2099-12-31' }
+    expect(await updateBook(id, days)).toMatchObject({ ...days, plannedFor: LATER })
+    expect((await updateBook(id, { startDate: undefined })).plannedFor).toBe('2099-12')
+    const erased = await updateBook(id, { endDate: undefined })
+    expect(erased).toMatchObject({ plannedFor: '2099-12' })
+    expect(erased.endDate).toBeUndefined()
+  })
+
+  it('keeps the planned end of a book when it is started', async () => {
+    const { id } = await addBook({ title: 'A', authors: [] })
+    await updateBook(id, { startDate: `${LATER}-02`, endDate: `${LATER}-09` })
+    const started = await updateBook(id, { status: 'en_cours' })
+    expect(started).toMatchObject({ startDate: dayOf(new Date()), endDate: `${LATER}-09` })
+  })
+
   it('replaces those days with the month chosen on the book page', async () => {
     const { id } = await addBook({ title: 'A', authors: [] })
     await db.books.update(id, { startDate: `${LATER}-05` })

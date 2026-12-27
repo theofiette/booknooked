@@ -8,6 +8,7 @@ import {
   isMonth,
   isPlan,
   monthName,
+  monthOfDates,
   moveBook,
   planColumns,
   planMonths,
@@ -55,6 +56,19 @@ describe('slotOfBook', () => {
   it('gives a book back to those without a month once its month is over', () => {
     expect(slotOfBook(book('a', { plannedFor: DECEMBER }), '2027-01')).toBe(UNDATED)
     expect(slotOfBook(book('a', { startDate: '2026-11-02' }), DECEMBER)).toBe(UNDATED)
+  })
+
+  it('keeps a reading planned to the day until its end is over', () => {
+    const across = book('a', { plannedFor: DECEMBER, startDate: '2026-12-28', endDate: '2027-01-05' })
+    expect(slotOfBook(across, DECEMBER)).toBe(DECEMBER)
+    expect(slotOfBook(across, '2027-01')).toBe('2027-01')
+    expect(slotOfBook(across, '2027-02')).toBe(UNDATED)
+  })
+
+  it('finds the month of two dates', () => {
+    expect(monthOfDates({ startDate: '2026-12-28', endDate: '2027-01-05' })).toBe(DECEMBER)
+    expect(monthOfDates({ endDate: '2027-01-05' })).toBe('2027-01')
+    expect(monthOfDates({})).toBeUndefined()
   })
 
   it('uses the month of the start planned by the V1', () => {

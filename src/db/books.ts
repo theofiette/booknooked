@@ -12,6 +12,7 @@ import {
   isMonth,
   isPlan,
   listOfBook,
+  monthOfDates,
   positionUpdates,
   slotOfBook,
   UNDATED,
@@ -89,7 +90,8 @@ export async function listBooks(): Promise<Book[]> {
  * In: the book id and the changes (a field set to undefined is removed).
  * Out: the updated book. A new status also updates the reading dates (see
  * datesForStatus), except those given in the changes; a book to buy has no
- * plan. A new plan erases the days planned by the V1. A book that
+ * plan. For a book to read, a new month erases the planned days, and new
+ * planned days set its month. A book that
  * becomes 'a_lire' goes to the end of the books to read; one that becomes
  * 'voulu', to the top of the wanted list; the list it leaves is renumbered.
  * Effects: database. Throws if the book does not exist, if a date or the
@@ -108,7 +110,12 @@ export async function updateBook(id: string, changes: BookChanges): Promise<Book
     const dates = { ...NO_DATES, ...datesForStatus(current, status, dayOf(now)) }
     const plan = status === 'voulu' ? { plannedFor: undefined } : {}
     const replanned = 'plannedFor' in changes && status === 'a_lire' ? NO_DATES : {}
-    const updated = applyBookChanges(current, { ...dates, ...plan, ...replanned, ...changes }, now.toISOString())
+    const dated = applyBookChanges(current, { ...dates, ...plan, ...replanned, ...changes }, now.toISOString())
+    const daysChanged = 'startDate' in changes || 'endDate' in changes
+    const updated =
+      status === 'a_lire' && daysChanged && !('plannedFor' in changes)
+        ? { ...dated, plannedFor: monthOfDates(dated) ?? dated.plannedFor }
+        : dated
     checkDates(updated)
     if (updated.plannedFor !== undefined && !isPlan(updated.plannedFor)) {
       throw new Error(`Invalid plan: ${updated.plannedFor}`)
@@ -128,7 +135,7 @@ export async function updateBook(id: string, changes: BookChanges): Promise<Book
  * Puts a book to read in a slot of the reading plan, at a given place.
  * In: the book id, a month or UNDATED, and the book's new index in it
  * (0 = first; clamped to the end). Out: the updated book. Another slot
- * erases the days planned by the V1. Effects: database, all in one
+ * erases the planned days. Effects: database, all in one
  * transaction; positions stay continuous (0, 1, 2…). Throws if the book does
  * not exist or is not to read, or if the slot is neither of those.
  */
