@@ -101,7 +101,7 @@ describe('the sound player', () => {
     player.unlock()
     await settle()
     load.mockImplementation((url: string) => Promise.resolve(new ArrayBuffer(url.length)))
-    player.playGesture('stamp')
+    player.playGesture('finishBook')
     await settle()
     expect(sources).toHaveLength(1)
   })
@@ -139,7 +139,7 @@ describe('the sound player', () => {
     player.setLevel(0.5)
     player.unlock()
     context.currentTime = 3
-    player.playGesture('stamp', 0.25)
+    player.playGesture('finishBook', 0.25)
     await settle()
     expect(sources[0]?.start).toHaveBeenCalledWith(3.25)
   })

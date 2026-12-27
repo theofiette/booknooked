@@ -3,6 +3,7 @@
 // thread. Browsers keep it silent until a click or a key: nothing is even
 // created before.
 import { drawOther, type Gesture } from '../domain/sound'
+import pick from '../sounds/clic.mp3?url'
 import put1 from '../sounds/livre-poser-1.mp3?url'
 import put2 from '../sounds/livre-poser-2.mp3?url'
 import put3 from '../sounds/livre-poser-3.mp3?url'
@@ -13,13 +14,14 @@ import take3 from '../sounds/livre-prendre-3.mp3?url'
 import turn1 from '../sounds/livre-tourner-1.mp3?url'
 import turn2 from '../sounds/livre-tourner-2.mp3?url'
 import turn3 from '../sounds/livre-tourner-3.mp3?url'
+import tab from '../sounds/onglet.mp3?url'
 import page1 from '../sounds/page-1.mp3?url'
 import page2 from '../sounds/page-2.mp3?url'
 import page3 from '../sounds/page-3.mp3?url'
+import success from '../sounds/reussite.mp3?url'
 import pen1 from '../sounds/stylo-1.mp3?url'
 import pen2 from '../sounds/stylo-2.mp3?url'
 import pen3 from '../sounds/stylo-3.mp3?url'
-import stamp from '../sounds/tampon.mp3?url'
 
 /** How long a change of volume takes, in seconds: short enough to feel
  * immediate, and long enough not to click. */
@@ -63,8 +65,10 @@ const gestures: Readonly<Record<Gesture, readonly string[]>> = {
   putBook: [put1, put2, put3, put4],
   turnBook: [turn1, turn2, turn3],
   openBook: [page1, page2, page3],
-  stamp: [stamp],
+  finishBook: [success],
   tickBox: [pen1, pen2, pen3],
+  pick: [pick],
+  changeTab: [tab],
 }
 
 /** A sound that comes later than this after its gesture is not played, in seconds. */

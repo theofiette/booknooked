@@ -9,7 +9,14 @@ the same loudness.
   https://freesound.org/people/nyxlitten/sounds/824382/
 - `page-1.mp3` to `-3`: drummy, « book_pages »,
   https://freesound.org/people/drummy/sounds/458887/
-- `tampon.mp3`: I.fekry, « traditional stamp »,
-  https://freesound.org/people/I.fekry/sounds/470710/
+- `clic.mp3`: cabled_mess, « Click 02_Minimal UI Sounds »,
+  https://freesound.org/people/cabled_mess/sounds/370960/. A synthetic sound,
+  softened above 6 kHz.
+- `onglet.mp3`: Breviceps, « Click / Cursor SFX - Scroll through files / folder
+  / cabinet », https://freesound.org/people/Breviceps/sounds/445972/
+- `reussite.mp3`: a melody made from one note of moodyfingers, « Hand Crank
+  Music Box [G5 Note] »,
+  https://freesound.org/people/moodyfingers/sounds/732943/, lowered and
+  softened.
 - `stylo-1.mp3` to `-3`: rui_aires, « writing_pen_2 »,
   https://freesound.org/people/rui_aires/sounds/365894/

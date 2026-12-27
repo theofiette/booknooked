@@ -1,5 +1,6 @@
 import styled from 'styled-components'
 import { BOOK_LIST_TABS, type BookListTab } from '../domain/bookList'
+import { playGesture } from '../hooks/useSound'
 import { statusRow } from '../theme/whimsical/look'
 
 // StatusTabs
@@ -7,7 +8,7 @@ import { statusRow } from '../theme/whimsical/look'
 // tab; onChange, called with the tab the user picks.
 // Output: the row of status tabs (Tous, En cours, Lus, DNF, À acheter,
 // TBR), each with its number of books.
-// Effects: none besides calling onChange.
+// Effects: sound; calls onChange.
 export function StatusTabs({
   current,
   counts,
@@ -20,7 +21,18 @@ export function StatusTabs({
   return (
     <Row role="tablist" aria-label="Statut">
       {BOOK_LIST_TABS.map(({ tab, label }) => (
-        <Tab key={tab} type="button" role="tab" aria-selected={tab === current} onClick={() => onChange(tab)}>
+        <Tab
+          key={tab}
+          type="button"
+          role="tab"
+          aria-selected={tab === current}
+          onClick={() => {
+            if (tab !== current) {
+              playGesture('pick')
+            }
+            onChange(tab)
+          }}
+        >
           {label} <Count>{counts[tab]}</Count>
         </Tab>
       ))}

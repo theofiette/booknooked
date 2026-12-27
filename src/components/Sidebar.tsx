@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router'
 import styled from 'styled-components'
 import { addNav, bottomNav, mainNav, paths, type NavItem, type TabTint } from '../app/routes'
+import { useTabSound } from '../hooks/useSound'
 import { Icon } from './Icon'
 import { serifTitle } from '../theme/mixins'
 
@@ -11,13 +12,23 @@ import { serifTitle } from '../theme/mixins'
 // with a small round « + » (add a book) a little below the others and
 // « Réglages » apart at the bottom. The tab of the current page looks
 // like an open folder: color of the window, longer, in bold.
-// Effects: navigation when a link is clicked.
+// Effects: navigation and sound when a link is clicked.
 export function Sidebar() {
+  const tabSound = useTabSound()
   return (
     <Nav aria-label="Navigation principale">
-      <Brand to={paths.home}>BookNooked</Brand>
+      <Brand to={paths.home} onClick={() => tabSound(paths.home)}>
+        BookNooked
+      </Brand>
       <TabList items={mainNav} />
-      <AddTab to={addNav.path} $tint={addNav.tint} $small aria-label={addNav.label} title={addNav.label}>
+      <AddTab
+        to={addNav.path}
+        $tint={addNav.tint}
+        $small
+        aria-label={addNav.label}
+        title={addNav.label}
+        onClick={() => tabSound(addNav.path)}
+      >
         <Icon name="add" />
       </AddTab>
       <Spacer />
@@ -29,14 +40,21 @@ export function Sidebar() {
 // TabList
 // Inputs: items, the links to render; small, true for shorter tabs.
 // Output: a vertical list of folder tabs.
-// Effects: navigation when a link is clicked.
+// Effects: navigation and sound when a link is clicked.
 function TabList({ items, small = false }: { items: readonly NavItem[]; small?: boolean }) {
+  const tabSound = useTabSound()
   return (
     <List>
       {items.map((item) => (
         <li key={item.path}>
           {/* `end` on "/" so that Accueil is not active on every page. */}
-          <Tab to={item.path} end={item.path === paths.home} $tint={item.tint} $small={small}>
+          <Tab
+            to={item.path}
+            end={item.path === paths.home}
+            $tint={item.tint}
+            $small={small}
+            onClick={() => tabSound(item.path)}
+          >
             {item.label}
           </Tab>
         </li>

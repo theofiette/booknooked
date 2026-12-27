@@ -85,10 +85,13 @@ export function useSoundPermission(): void {
       show(settings)
     }
     const follow = () => player.setHidden(document.hidden)
+    // pointerup comes before the click, so that the first click is heard too.
+    window.addEventListener('pointerup', allow)
     window.addEventListener('click', allow)
     window.addEventListener('keydown', allow)
     document.addEventListener('visibilitychange', follow)
     return () => {
+      window.removeEventListener('pointerup', allow)
       window.removeEventListener('click', allow)
       window.removeEventListener('keydown', allow)
       document.removeEventListener('visibilitychange', follow)
@@ -116,17 +119,31 @@ export function useOpeningSound(): void {
   }, [pathname, way])
 }
 
-// useStampSound
+// useTabSound
+// Inputs: none.
+// Output: a function to call with the address of a tab of the menu when it is
+// clicked.
+// Effects: sound, unless the tab is the one already shown.
+export function useTabSound(): (path: string) => void {
+  const { pathname, search } = useLocation()
+  return (path) => {
+    if (path !== pathname + search) {
+      playGesture('changeTab')
+    }
+  }
+}
+
+// useFinishSound
 // Inputs: stamped, true once the « LU » stamp is put down before the user's
 // eyes; lands, the seconds its movement takes to reach the paper.
 // Output: none.
-// Effects: sound, when the stamp reaches the paper: at once if the system
-// asks to reduce motion.
-export function useStampSound(stamped: boolean, lands: number): void {
+// Effects: sound of success, when the stamp reaches the paper: at once if the
+// system asks to reduce motion.
+export function useFinishSound(stamped: boolean, lands: number): void {
   useEffect(() => {
     if (stamped) {
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      playGesture('stamp', still ? 0 : lands)
+      playGesture('finishBook', still ? 0 : lands)
     }
   }, [stamped, lands])
 }
