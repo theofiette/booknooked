@@ -31,7 +31,8 @@ export interface ShelfBook {
   middle: THREE.Vector2 // where it is
   home: THREE.Vector2 // where its middle goes
   showCover: () => void // prints its front cover, if it is not done yet
-  shade: THREE.Mesh // between the book and the back of the bookcase
+  shade: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> // between the book and the back of the bookcase
+  shadeFrom: THREE.Vector2 // from the middle of the book to the middle of its shade
 }
 
 const { case: bookcase } = places
@@ -421,7 +422,7 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
     color: '#000',
     transparent: true,
     depthWrite: false,
-    opacity: 0.9,
+    opacity: bookShape.shade,
     alphaMap: paint(
       4,
       128,
@@ -605,7 +606,9 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
           return
         }
         ;(o.geometry as THREE.BufferGeometry).dispose()
-        if (o.material !== paper && o.material !== shade && o.material !== hole && o.material instanceof THREE.MeshStandardMaterial) {
+        if (o.material instanceof THREE.MeshBasicMaterial) {
+          o.material.dispose() // the shade: its picture is shared
+        } else if (o.material !== paper && o.material !== hole && o.material instanceof THREE.MeshStandardMaterial) {
           o.material.map?.dispose()
           o.material.roughnessMap?.dispose()
           o.material.dispose()
@@ -645,7 +648,7 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
       // Shade between the book and the back of the bookcase, hidden from the front.
       const tall = spot.pose === 'lying' ? spot.width : spot.height
       book.shade.scale.set((spot.pose === 'standing' ? spot.width : spot.room) + bookShape.gap, tall, 1)
-      book.shade.position.set(x, floor + spot.under + tall / 2, 0.075)
+      book.shadeFrom.set(x, floor + spot.under + tall / 2).sub(book.home)
     })
   }
 
@@ -667,7 +670,8 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
       const { group, showCover } = build(spot, book, cover)
       const depth = 0.5 + (stableIndex(`${title}z`, 7) - 3) * 0.006
       owners.set(group, i)
-      const dark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shade)
+      const dark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shade.clone()) // each one fades by itself
+      dark.position.z = 0.075
       shelf.add(group, dark)
       return [
         {
@@ -686,6 +690,7 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
           home: new THREE.Vector2(),
           showCover,
           shade: dark,
+          shadeFrom: new THREE.Vector2(),
         },
       ]
     })

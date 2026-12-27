@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createBook } from '../../domain/book'
-import { booksInCase, chosenPlaces, hasRoomInCase, placesInCase } from './space'
+import { motion } from './look'
+import { booksInCase, chosenPlaces, hasRoomInCase, placesInCase, scrollSpeed, tagSide } from './space'
 
 /** Builds the books of a year. In: how many. Out: the books. Effects: none. */
 const year = (count: number) =>
@@ -35,5 +36,30 @@ describe('the 3D bookcase', () => {
     const back = after.map(({ shelfOut, ...book }) => (book.id === 'b99' || !shelfOut ? book : { ...book, shelfOut }))
     expect(booksInCase(back).map(({ id }) => id)).toContain('b99')
     expect(hasRoomInCase(back, 'b10')).toBe(false)
+  })
+})
+
+describe('the camera along the shelves', () => {
+  it('stays still while the mouse is away from the top and the bottom', () => {
+    for (const y of [0, 0.5, -0.5, 1 - motion.edge, motion.edge - 1]) {
+      expect(scrollSpeed(y)).toBe(0)
+    }
+  })
+
+  it('goes faster toward the edge, up or down', () => {
+    expect(scrollSpeed(1)).toBeCloseTo(motion.scroll)
+    expect(scrollSpeed(-1)).toBeCloseTo(-motion.scroll)
+    expect(scrollSpeed(1 - motion.edge / 2)).toBeCloseTo(motion.scroll / 2)
+    expect(scrollSpeed(3)).toBeCloseTo(motion.scroll) // a book dragged out of the window
+  })
+})
+
+describe('the side of the paper tag', () => {
+  it('only changes when there is no more room', () => {
+    expect(tagSide('above', { above: true, under: true })).toBe('above')
+    expect(tagSide('under', { above: true, under: true })).toBe('under')
+    expect(tagSide('above', { above: false, under: true })).toBe('under')
+    expect(tagSide('under', { above: true, under: false })).toBe('above')
+    expect(tagSide('above', { above: false, under: false })).toBe('above')
   })
 })

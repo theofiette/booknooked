@@ -4,7 +4,7 @@
 import { arrangeBooks, booksThatFit, fitsWith, type BookPlace, type ShelvedBook } from '../../domain/shelves'
 import type { Book } from '../../domain/types'
 import { stableIndex, stablePick } from '../../domain/variety'
-import { bookShape } from './look'
+import { bookShape, motion } from './look'
 import places from './places.json'
 
 const { case: bookcase } = places
@@ -27,6 +27,31 @@ export function sized(book: Book): Book & ShelvedBook {
     height: stablePick(`${book.title}h`, bookShape.heights),
     depth: 0.4 + 0.012 * stableIndex(book.title, 4),
   }
+}
+
+/**
+ * Tells how fast the mouse moves the camera along the shelves.
+ * In: the height of the mouse, from -1 (bottom of the view) to 1 (top). Out:
+ * the speed, in units per second: up above 0, down below, 0 away from the
+ * two edges. Effects: none.
+ */
+export function scrollSpeed(mouseY: number): number {
+  const past = Math.min(1, Math.abs(mouseY)) - (1 - motion.edge)
+  return past <= 0 ? 0 : Math.sign(mouseY) * (past / motion.edge) * motion.scroll
+}
+
+/** Side of a book where its paper tag is. */
+export type TagSide = 'above' | 'under'
+
+/**
+ * Chooses the side of a paper tag: it only changes when there is no more
+ * room, so that the tag does not jump.
+ * In: the side it is on, and whether it fits on each side. Out: the side.
+ * Effects: none.
+ */
+export function tagSide(side: TagSide, fits: Readonly<Record<TagSide, boolean>>): TagSide {
+  const other = side === 'above' ? 'under' : 'above'
+  return !fits[side] && fits[other] ? other : side
 }
 
 /** Place of a book, as it is saved. */

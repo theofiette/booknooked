@@ -1,6 +1,17 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import styled, { css, useTheme } from 'styled-components'
-import { keepOnPage, resizePlace, topLevel, type PageSpot } from '../domain/sheetLayout'
+import {
+  anchorCorner,
+  directionOf,
+  keepOnPage,
+  overhang,
+  resizePlace,
+  settleAngle,
+  tidyAngle,
+  topLevel,
+  turnVector,
+  type PageSpot,
+} from '../domain/sheetLayout'
 import type { PiecePlace } from '../domain/types'
 import { pickAt, stableIndex } from '../domain/variety'
 import { Button } from './Button'
@@ -20,20 +31,36 @@ interface Draft {
   places: Record<string, PiecePlace>
 }
 
-/** A move or a resize in progress. */
+/** A move, a resize or a turn in progress. */
 interface Gesture {
   key: string
-  action: 'move' | 'resize'
+  action: 'move' | 'resize' | 'turn'
   // At the start, in pixels: the pointer (from the top left corner of the
-  // board, which may scroll meanwhile), then the piece.
+  // page, which may scroll meanwhile), then the piece.
   pointerX: number
   pointerY: number
   left: number
   top: number
   width: number
   height: number
+  // Its center, from the same corner as the pointer, and its angle.
+  centerX: number
+  centerY: number
+  angle: number
   places: Record<string, PiecePlace> | null // null until it really moves
   offPage: boolean // a sticker held above the page: dropped there, it goes back to the row
+}
+
+/** Size of a piece before it is turned, in pixels. */
+interface Size {
+  width: number
+  height: number
+}
+
+/** Where a piece is on its board before it is turned, in pixels. */
+interface Frame extends Size {
+  left: number
+  top: number
 }
 
 type Places = Readonly<Record<string, PiecePlace>>
@@ -46,20 +73,25 @@ const DRAG_DISTANCE = 4
 /** Step of the arrow keys, in pixels. */
 const KEY_STEP = 10
 
+/** Step of the arrow keys that turn a piece, in degrees. */
+const KEY_TURN = 1
+
 // FreeBoard
 // Inputs: source, the saved data the places come from (the sheet or the
 // paper): a new object means that a save has arrived; saved, the places
 // of the pieces; pieces, what is on the board; added, the piece the user
 // has just added, scrolled into view; lineHeight, the distance between the
 // printed lines the pieces settle on, in pixels, if any; onPlace, called
-// with the places that changed after a move or a resize; onUnstick, called
+// with the places that changed after a move, a resize or a turn; onUnstick, called
 // with the key of a sticker dropped above the board; onEmptyClick, called
 // with an empty place the user clicked, and where that is in the window.
 // The page has both, a paper has neither.
 // Output: a free surface: the page of the notebook, with its papers,
 // pictures and stickers, or a paper with its texts. A piece is dragged by
 // any part that is not a text or a button (a text alone on its paper moves
-// with it, until it is resized), and resized by its bottom right corner; the arrow keys do the same on the piece itself and on the corner.
+// with it, until it is resized or turned), resized by its bottom right corner
+// and turned by its bottom left one (not the stickers); the arrow keys do the
+// same on the piece itself and on the corners.
 // Pieces not placed yet follow each other down the board; stickers not
 // placed yet wait in a row above it, and go back there when they are
 // dropped above the board. The piece last touched is on top. A click that
@@ -124,20 +156,39 @@ export function FreeBoard({
   }
 
   // moved
-  // In: the piece, the wanted left and top in pixels, its width and the
+  // In: the piece, the wanted left and top in pixels, its size and the
   // starting places. Out: the places with this one moved, on top of the
   // others. Effects: none (reads the page).
-  function moved(key: string, left: number, top: number, width: number, from: Places): Record<string, PiecePlace> {
+  function moved(key: string, left: number, top: number, size: Size, from: Places): Record<string, PiecePlace> {
     const pageWidth = board.current?.clientWidth ?? 1
     const place = { ...from[key], x: left / pageWidth, y: top, level: topLevel(from, key) }
-    return { ...from, [key]: keepOnPage(place, width / pageWidth) }
+    return { ...from, [key]: keepWhole(place, size, pageWidth) }
+  }
+
+  // turned
+  // In: the piece, its frame before turning (left, top and size in pixels),
+  // the wanted angle and the starting places. Out: the places with this one
+  // turned around its center, on top. Effects: none (reads the page).
+  function turned(key: string, frame: Frame, angle: number, from: Places): Record<string, PiecePlace> {
+    const pageWidth = board.current?.clientWidth ?? 1
+    const start = from[key]
+    if (!start) {
+      return { ...from }
+    }
+    const place = { ...start, x: frame.left / pageWidth, y: frame.top, angle, level: topLevel(from, key) }
+    // A text that filled its paper keeps its height, or its center would move.
+    if (!places[key] && pieces.some((p) => p.key === key && p.kind === 'text')) {
+      place.height = frame.height
+    }
+    return { ...from, [key]: keepWhole(place, frame, pageWidth) }
   }
 
   // resized
-  // In: the piece, the wanted size in pixels and the starting places.
-  // Out: the places with this one resized, on top. Effects: none (reads
-  // the page).
-  function resized(key: string, width: number, height: number, from: Places): Record<string, PiecePlace> {
+  // In: the piece, its frame before (left, top and size in pixels), the
+  // wanted size in pixels and the starting places. Out: the places with this
+  // one resized, on top; the top left corner of a turned piece stays where
+  // it was. Effects: none (reads the page).
+  function resized(key: string, frame: Frame, width: number, height: number, from: Places): Record<string, PiecePlace> {
     const place = from[key]
     if (!place) {
       return { ...from }
@@ -147,7 +198,18 @@ export function FreeBoard({
       width: board.current?.clientWidth ?? 1,
       minPieceWidth: isText ? theme.layout.blockMinWidth : theme.layout.pieceMinWidth,
     }
-    return { ...from, [key]: { ...resizePlace(place, width, height, page), level: topLevel(from, key) } }
+    const next = { ...resizePlace(place, width, height, page), level: topLevel(from, key) }
+    if (next.angle) {
+      // Its real height depends on what it holds: the one on the screen.
+      const after = {
+        width: (next.width ?? 0) * page.width,
+        height: elements.current.get(key)?.offsetHeight ?? frame.height,
+      }
+      const corner = { x: frame.left / page.width, y: frame.top }
+      Object.assign(next, anchorCorner(corner, frame, after, next.angle, page.width))
+      return { ...from, [key]: keepWhole(next, after, page.width) }
+    }
+    return { ...from, [key]: next }
   }
 
   // save
@@ -183,7 +245,7 @@ export function FreeBoard({
     }
     // Inside the board, the offsets ignore the tilt of the piece and of the
     // paper around it. A waiting sticker, outside, is not tilted itself.
-    const page = board.current.getBoundingClientRect()
+    const page = fixedCorner(board.current)
     const box = element.getBoundingClientRect()
     const inside = board.current.contains(element)
     setGesture({
@@ -195,6 +257,10 @@ export function FreeBoard({
       top: inside ? element.offsetTop : box.top - page.top,
       width: element.offsetWidth,
       height: element.offsetHeight,
+      // Turning leaves the center where it is, even on a turned paper.
+      centerX: (box.left + box.right) / 2 - page.left,
+      centerY: (box.top + box.bottom) / 2 - page.top,
+      angle: places[key]?.angle ?? tiltOf(element),
       places: null,
       offPage: false,
     })
@@ -207,25 +273,38 @@ export function FreeBoard({
       return
     }
     const follow = (event: globalThis.PointerEvent) => {
-      const page = board.current?.getBoundingClientRect()
-      if (!page) {
+      if (!board.current) {
         return
       }
-      const dx = event.clientX - page.left - gesture.pointerX
-      const dy = event.clientY - page.top - gesture.pointerY
-      if (!gesture.places && Math.hypot(dx, dy) < DRAG_DISTANCE) {
+      const page = fixedCorner(board.current)
+      const x = event.clientX - page.left
+      const y = event.clientY - page.top
+      const across = x - gesture.pointerX
+      const down = y - gesture.pointerY
+      if (!gesture.places && Math.hypot(across, down) < DRAG_DISTANCE) {
         return
       }
       const from = gesture.places ?? allPlaces()
-      if (gesture.action === 'move') {
+      // On a turned paper, « down » for the user is not « down » for its texts.
+      const paperTilt = tiltOf(board.current.closest<HTMLElement>('[data-piece]'))
+      if (gesture.action === 'turn') {
+        const start = directionOf(gesture.pointerX - gesture.centerX, gesture.pointerY - gesture.centerY)
+        const now = directionOf(x - gesture.centerX, y - gesture.centerY)
+        setGesture({ ...gesture, places: turned(gesture.key, gesture, settleAngle(gesture.angle + now - start), from) })
+      } else if (gesture.action === 'move') {
+        const { x: dx, y: dy } = turnVector(across, down, -paperTilt)
         const y = gesture.top + dy
-        const next = moved(gesture.key, gesture.left + dx, y, gesture.width, from)
+        const next = moved(gesture.key, gesture.left + dx, y, gesture, from)
         const place = next[gesture.key]
         const offPage = isSticker(gesture.key) && event.clientY < page.top
         // Above the page, the sticker still follows the pointer.
         setGesture({ ...gesture, offPage, places: offPage && place ? { ...next, [gesture.key]: { ...place, y } } : next })
       } else {
-        setGesture({ ...gesture, places: resized(gesture.key, gesture.width + dx, gesture.height + dy, from) })
+        const { x: dx, y: dy } = turnVector(across, down, -paperTilt - (from[gesture.key]?.angle ?? 0))
+        setGesture({
+          ...gesture,
+          places: resized(gesture.key, gesture, gesture.width + dx, gesture.height + dy, from),
+        })
       }
       scrollNear(board.current, event.clientY, theme.layout.dragScrollEdge)
     }
@@ -233,7 +312,21 @@ export function FreeBoard({
       if (gesture.places && gesture.offPage) {
         unstick(gesture.key)
       } else if (gesture.places) {
-        save(gesture.places)
+        const place = gesture.places[gesture.key]
+        const element = elements.current.get(gesture.key)
+        const again = gesture.action === 'resize' && place?.angle && element && board.current
+        // A turned piece is placed from its height, known only once drawn.
+        save(
+          again
+            ? resized(
+                gesture.key,
+                gesture,
+                (place.width ?? 0) * again.clientWidth,
+                place.height ?? element.offsetHeight,
+                gesture.places,
+              )
+            : gesture.places,
+        )
       }
       setGesture(null)
     }
@@ -250,7 +343,7 @@ export function FreeBoard({
 
   // handleKey
   // In: the key press, the piece and what the arrows do. Out: nothing.
-  // Effects: on an arrow, moves or resizes the piece by a step and saves;
+  // Effects: on an arrow, moves, resizes or turns the piece by a step and saves;
   // a sticker moved up from the top of the page goes back to the row.
   function handleKey(event: KeyboardEvent, piece: BoardPiece, action: Gesture['action']) {
     const steps: Partial<Record<string, readonly [number, number]>> = {
@@ -267,12 +360,24 @@ export function FreeBoard({
     event.preventDefault()
     const [dx, dy] = step
     const from = allPlaces()
-    if (action === 'resize') {
-      save(resized(piece.key, element.offsetWidth + dx, element.offsetHeight + dy, from))
-      return
-    }
     const pageWidth = board.current?.clientWidth ?? 1
     const place = from[piece.key]
+    const frame: Frame = {
+      left: (place?.x ?? 0) * pageWidth,
+      top: place?.y ?? 0,
+      width: element.offsetWidth,
+      height: element.offsetHeight,
+    }
+    if (action === 'resize') {
+      save(resized(piece.key, frame, frame.width + dx, frame.height + dy, from))
+      return
+    }
+    if (action === 'turn') {
+      // Right and down turn clockwise.
+      const angle = (place?.angle ?? tiltOf(element)) + Math.sign(dx + dy) * KEY_TURN
+      save(turned(piece.key, frame, tidyAngle(angle), from))
+      return
+    }
     if (piece.kind === 'sticker' && step[1] < 0 && (!place || place.y === 0)) {
       if (place) {
         refocus.current = piece.key
@@ -283,7 +388,7 @@ export function FreeBoard({
     if (!place) {
       refocus.current = piece.key
     }
-    save(moved(piece.key, (place?.x ?? 0) * pageWidth + dx, (place?.y ?? 0) + dy, element.offsetWidth, from))
+    save(moved(piece.key, frame.left + dx, frame.top + dy, frame, from))
   }
 
   useEffect(() => {
@@ -366,7 +471,8 @@ export function FreeBoard({
     // Alone and never moved, a text fills its paper: a click anywhere
     // writes, and its edges move the paper itself.
     const fills = piece.kind === 'text' && !place && laidOut.length === 1
-    const top = place && lineHeight ? Math.round(place.y / lineHeight) * lineHeight : place?.y
+    // A turned text no longer follows the printed lines.
+    const top = place && lineHeight && !place.angle ? Math.round(place.y / lineHeight) * lineHeight : place?.y
     const style: CSSProperties = place
       ? {
           gridRow: 1,
@@ -375,6 +481,9 @@ export function FreeBoard({
           width: place.width === undefined ? undefined : `${place.width * 100}%`,
           minHeight: piece.kind === 'picture' ? undefined : place.height,
           zIndex: place.level,
+          transform: place.angle === undefined ? undefined : `rotate(${place.angle}deg)`,
+          // Room for the corner that goes below the frame, at most.
+          marginBottom: place.angle ? `${Math.abs(Math.sin((place.angle * Math.PI) / 180)) * (place.width ?? 0) * 50}%` : undefined,
         }
       : {
           gridRow: rank + 2, // the first row holds every placed piece
@@ -419,16 +528,28 @@ export function FreeBoard({
       >
         {piece.content}
         {piece.kind !== 'sticker' && (
-          <Corner
-            type="button"
-            aria-label={`Changer la taille de ${piece.label} (flèches du clavier)`}
-            title="Changer la taille"
-            onPointerDown={(e) => {
-              e.stopPropagation()
-              startGesture(e, piece.key, 'resize')
-            }}
-            onKeyDown={(e) => handleKey(e, piece, 'resize')}
-          />
+          <>
+            <TurnCorner
+              type="button"
+              aria-label={`Faire pivoter ${piece.label} (flèches du clavier)`}
+              title="Faire pivoter"
+              onPointerDown={(e) => {
+                e.stopPropagation()
+                startGesture(e, piece.key, 'turn')
+              }}
+              onKeyDown={(e) => handleKey(e, piece, 'turn')}
+            />
+            <Corner
+              type="button"
+              aria-label={`Changer la taille de ${piece.label} (flèches du clavier)`}
+              title="Changer la taille"
+              onPointerDown={(e) => {
+                e.stopPropagation()
+                startGesture(e, piece.key, 'resize')
+              }}
+              onKeyDown={(e) => handleKey(e, piece, 'resize')}
+            />
+          </>
         )}
       </Piece>
     )
@@ -457,6 +578,41 @@ export function FreeBoard({
       {surface}
     </Page>
   )
+}
+
+/**
+ * Keeps a piece on its board, corners included.
+ * In: its place, its size and the board's width, in pixels. Out: the place,
+ * brought back if needed. Effects: none.
+ */
+function keepWhole(place: PiecePlace, size: Size, pageWidth: number): PiecePlace {
+  return keepOnPage(place, size.width / pageWidth, overhang(size.width, size.height, place.angle, pageWidth))
+}
+
+/**
+ * Reads how much an element is turned on the screen, its usual tilt
+ * included.
+ * In: the element, if any. Out: its own angle in degrees, clockwise; 0
+ * without element. Effects: none (reads the page).
+ */
+function tiltOf(element: HTMLElement | null): number {
+  if (!element) {
+    return 0
+  }
+  const { a, b } = new DOMMatrix(getComputedStyle(element).transform)
+  return directionOf(a, b)
+}
+
+/**
+ * Finds the corner that the pointer is measured from during a gesture. It
+ * only moves when the page scrolls: a turned paper moves its own corners
+ * when its texts make it grow.
+ * In: the board. Out: the box of the page around a paper's board, or of the
+ * board itself. Effects: none (reads the page).
+ */
+function fixedCorner(board: HTMLElement): DOMRect {
+  const page = board.closest('[data-piece]') ? board.closest('[data-page]') : null
+  return (page ?? board).getBoundingClientRect()
 }
 
 /**
@@ -577,6 +733,15 @@ const Corner = styled.button`
   &:focus-visible {
     opacity: 1;
   }
+`
+
+// Like the resize corner, on the other side.
+const TurnCorner = styled(Corner)`
+  right: auto;
+  left: 0;
+  background: ${({ theme }) => theme.paper.turnCorner};
+  clip-path: ${({ theme }) => theme.edges.turnCorner};
+  cursor: ${({ theme }) => theme.paper.turnCursor};
 `
 
 // Tags are close to each other: the one under the pointer comes to the

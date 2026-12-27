@@ -9,6 +9,7 @@ import {
 } from '../domain/bookList'
 import { groupTags, tagAppearance } from '../domain/tagAppearance'
 import type { Tag, TagCategory } from '../domain/types'
+import { playGesture } from '../hooks/useSound'
 import { TextButton } from './Button'
 import { Input, Select } from './Field'
 import { Icon } from './Icon'
@@ -68,7 +69,10 @@ export function BookFiltersPanel({
       name={tag.name}
       appearance={tagAppearance(tag, categories)}
       selected={filters.tagIds.includes(tag.id)}
-      onClick={() => toggleTag(tag.id)}
+      onClick={() => {
+        playGesture('pick')
+        toggleTag(tag.id)
+      }}
     />
   )
 
@@ -106,7 +110,10 @@ export function BookFiltersPanel({
             type="button"
             aria-expanded={tagsOpen}
             aria-controls={ids.tags}
-            onClick={() => onTagsOpenChange(!tagsOpen)}
+            onClick={() => {
+              playGesture('pick')
+              onTagsOpenChange(!tagsOpen)
+            }}
           >
             Tags <Icon name="expand" />
           </TagsButton>
@@ -127,7 +134,13 @@ export function BookFiltersPanel({
       {hasActiveFilters(filters) && (
         <Chips>
           {chosen.map(chip)}
-          <TextButton type="button" onClick={() => onFiltersChange(emptyFilters())}>
+          <TextButton
+            type="button"
+            onClick={() => {
+              playGesture('pick')
+              onFiltersChange(emptyFilters())
+            }}
+          >
             Effacer les filtres
           </TextButton>
         </Chips>
