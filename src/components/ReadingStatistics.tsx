@@ -91,7 +91,6 @@ export function ReadingStatistics({
             {month === undefined ? (
               <YearCard
                 year={year}
-                finished={year < currentYear}
                 statistics={yearStatistics(books, tags, year)}
                 onMonth={(m) => onShow(year, m)}
                 onOpen={openBook}

@@ -56,7 +56,7 @@ const STATISTICS = 'statistiques'
 // Output: the reading timeline page (#/chronologie), in two views chosen
 // beside its title: « Statistiques » (see ReadingStatistics) and « Frise »: the horizontal timeline
 // of the books read, abandoned or being read. A book is dragged to another
-// row; planned books show through on it; the end of the bar of a book being read is dragged to plan its last day. « Terminer » sets
+// row; planned books show through on it, and are pulled sideways to plan their days; the end of the bar of a book being read is dragged to plan its last day. « Terminer » sets
 // it to « lu », and « Annuler » puts it back as it was. A click on a book opens its page, where dates can be typed.
 // Under it, the reading plan (see ReadingPlan).
 // Effects: database (live reads; saves each drop and « Terminer »);
@@ -260,7 +260,7 @@ export function TimelinePage() {
           today={today}
           drop={drop}
           onOpen={openBook}
-          onPlanEnd={(book, endDate) => save(() => updateBook(book.id, { endDate }))}
+          onDates={(book, dates) => save(() => updateBook(book.id, dates))}
           onStatus={(book, status: BookStatus) => void changeStatus(book, status)}
         />
         {/* Dropped on the timeline, the book is already in place: no flight back. */}

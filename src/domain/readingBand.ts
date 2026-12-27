@@ -18,6 +18,12 @@ export interface PlacedSpan extends BandSpan {
   row: number
 }
 
+/** Days that a book takes on screen, however short its reading. */
+export interface BandRoom {
+  cover: number // its cover alone
+  title: number // its cover and the start of its title
+}
+
 /** A month drawn on the timeline. */
 export interface BandMonth {
   start: number // its first day
@@ -52,11 +58,12 @@ export function bandSpan(book: Book, today: string): BandSpan | undefined {
 }
 
 /**
- * Gives the days where the planned books are drawn on the timeline. A plan
- * only has a month: its books share it in equal parts, in reading order;
+ * Gives the days where the planned books are drawn on the timeline. A book
+ * planned to the day covers its dates, a single date covering that day. The
+ * others only have a month: they share it in equal parts, in reading order;
  * those of the current month share the days left after today.
  * In: the whole library and today. Out: a span per book to read with a
- * month, in reading order. Effects: none.
+ * month, month after month. Effects: none.
  */
 export function plannedSpans(books: readonly Book[], today: string): BandSpan[] {
   const byId = new Map(books.map((b) => [b.id, b]))
@@ -64,15 +71,57 @@ export function plannedSpans(books: readonly Book[], today: string): BandSpan[] 
     if (month === UNDATED) {
       return []
     }
+    const planned = ids.map((id) => byId.get(id)).filter((b): b is Book => b !== undefined)
+    const sharing = planned.filter((b) => !hasDays(b))
     const first = dayToNumber(`${month}-01`)
     const end = monthStart(monthIndex(first) + 1) // the day after its last one
     const from = Math.min(Math.max(first, dayToNumber(today) + 1), end - 1)
-    const day = (index: number) => from + Math.floor((index * (end - from)) / ids.length)
-    return ids.flatMap((id, index) => {
-      const book = byId.get(id)
-      return book ? [{ book, start: day(index), end: Math.max(day(index), day(index + 1) - 1) }] : []
+    const day = (index: number) => from + Math.floor((index * (end - from)) / sharing.length)
+    return planned.map((book) => {
+      const start = book.startDate ?? book.endDate
+      if (start !== undefined) {
+        return { book, start: dayToNumber(start), end: dayToNumber(book.endDate ?? start) }
+      }
+      const index = sharing.indexOf(book)
+      return { book, start: day(index), end: Math.max(day(index), day(index + 1) - 1) }
     })
   })
+}
+
+/** Tells whether a book has a date, planned or real. In: the book. Out: true
+ * or false. Effects: none. */
+function hasDays({ startDate, endDate }: Book): boolean {
+  return startDate !== undefined || endDate !== undefined
+}
+
+/** What the pointer pulls: one end of a bar, or the whole bar. */
+export type PulledPart = 'start' | 'end' | 'both'
+
+/**
+ * Gives the days of a bar being pulled.
+ * In: its first and last days before the gesture, the part pulled, the
+ * number of days the pointer moved, and today. Out: its new days. Nothing is
+ * planned in the past: a start does not go before today (or before where it
+ * was, if it is already late), an end stays after the start and not before
+ * today. Effects: none.
+ */
+export function pulledDays(
+  { start, end }: { start: number; end: number },
+  part: PulledPart,
+  moved: number,
+  today: number,
+): { start: number; end: number } {
+  const earliest = Math.min(today, start)
+  switch (part) {
+    case 'start':
+      return { start: Math.min(end, Math.max(earliest, start + moved)), end }
+    case 'end':
+      return { start, end: Math.max(start, today, end + moved) }
+    case 'both': {
+      const shift = Math.max(moved, earliest - start)
+      return { start: start + shift, end: end + shift }
+    }
+  }
 }
 
 /**
@@ -94,19 +143,20 @@ export function bandMonths(spans: readonly BandSpan[], today: string): BandMonth
 }
 
 /**
- * Gives each book a row, so that two books never overlap.
- * In: the spans, and the number of days the shortest one takes on screen
- * (room for its cover and title). Out: the spans from the earliest start.
+ * Gives each book a row, so that no reading or cover overlaps another. A
+ * title may have no room left (see roomOnRow).
+ * In: the spans, and the days a book takes on screen. Out: the spans from
+ * the earliest start.
  * A book keeps the row chosen by the user (bandRow); the others, and a
  * book whose chosen row is already taken on those days, go to the highest
  * free row. Effects: none.
  */
-export function placeOnRows(spans: readonly BandSpan[], minDays: number): PlacedSpan[] {
+export function placeOnRows(spans: readonly BandSpan[], room: BandRoom): PlacedSpan[] {
   const sorted = [...spans].sort(
     (a, b) => a.start - b.start || a.end - b.end || a.book.title.localeCompare(b.book.title, 'fr'),
   )
   const rows: BandSpan[][] = [] // the spans already on each row
-  const isFree = (span: BandSpan, row: number) => !(rows[row] ?? []).some((s) => overlap(s, span, minDays))
+  const isFree = (span: BandSpan, row: number) => !(rows[row] ?? []).some((s) => overlap(s, span, room))
   const rowOf = new Map<BandSpan, number>()
   const place = (span: BandSpan, row: number) => {
     ;(rows[row] ??= []).push(span)
@@ -132,21 +182,19 @@ export function placeOnRows(spans: readonly BandSpan[], minDays: number): Placed
 
 /**
  * Gives each planned book a row, without moving any reading.
- * In: the readings already placed and the days the shortest one takes on
- * screen; the planned spans and the days the shortest one takes (a cover
- * alone). Out: the planned spans, each on the highest free row. Effects: none.
+ * In: the readings already placed, the planned spans, and the days a book
+ * takes on screen. Out: the planned spans, each on the highest free row. Effects: none.
  */
 export function placePlanned(
   placed: readonly PlacedSpan[],
-  minDays: number,
   planned: readonly BandSpan[],
-  plannedMinDays: number,
+  room: BandRoom,
 ): PlacedSpan[] {
   const result: PlacedSpan[] = []
   for (const span of planned) {
     const isTaken = (row: number) =>
-      placed.some((s) => s.row === row && touch(s, minDays, span, plannedMinDays)) ||
-      result.some((s) => s.row === row && touch(s, plannedMinDays, span, plannedMinDays))
+      placed.some((s) => s.row === row && overlap(s, span, room)) ||
+      result.some((s) => s.row === row && overlap(s, span, room))
     let row = 0
     while (isTaken(row)) {
       row += 1
@@ -158,28 +206,41 @@ export function placePlanned(
 
 /**
  * Finds the books that must leave a row to make room for another one.
- * In: every span, the span to put there, its row, and the days the
- * shortest book takes on screen. Out: the ids of the other books that chose
+ * In: every span, the span to put there, its row, and the days a book
+ * takes on screen. Out: the ids of the other books that chose
  * this row and share days with it. Effects: none.
  */
-export function booksInTheWay(spans: readonly BandSpan[], span: BandSpan, row: number, minDays: number): string[] {
+export function booksInTheWay(spans: readonly BandSpan[], span: BandSpan, row: number, room: BandRoom): string[] {
   return spans
-    .filter((s) => s.book.id !== span.book.id && s.book.bandRow === row && overlap(s, span, minDays))
+    .filter((s) => s.book.id !== span.book.id && s.book.bandRow === row && overlap(s, span, room))
     .map((s) => s.book.id)
 }
 
 /** Tells whether two books would touch on the same row. In: their spans and
- * the days the shortest one takes on screen. Out: true or false. Effects:
- * none. */
-function overlap(a: BandSpan, b: BandSpan, minDays: number): boolean {
-  return touch(a, minDays, b, minDays)
+ * the days a book takes on screen. Out: true or false. Effects: none. */
+function overlap(a: BandSpan, b: BandSpan, room: BandRoom): boolean {
+  return a.start < dayAfter(b, room) && b.start < dayAfter(a, room)
 }
 
-/** The same for books that do not take the same room. In: each span with
- * the days it takes at least. Out: true or false. Effects: none. */
-function touch(a: BandSpan, aMinDays: number, b: BandSpan, bMinDays: number): boolean {
-  const after = (s: BandSpan, minDays: number) => Math.max(s.end + 1, s.start + minDays)
-  return a.start < after(b, bMinDays) && b.start < after(a, aMinDays)
+/**
+ * Gives the first day left free by a book on its row. A book being read
+ * always keeps the room of its title, where « Terminer » is.
+ * In: its span and the days a book takes on screen. Out: the day. Effects: none.
+ */
+export function dayAfter({ book, start, end }: BandSpan, room: BandRoom): number {
+  return Math.max(end + 1, start + (book.status === 'en_cours' ? room.title : room.cover))
+}
+
+/**
+ * Tells how many days a book can take on its row before the next one.
+ * In: the book and every book placed, itself included. Out: the days from
+ * its start to the next book of its row, Infinity if it is the last. Effects: none.
+ */
+export function roomOnRow(span: PlacedSpan, placed: readonly PlacedSpan[]): number {
+  return placed.reduce(
+    (days, s) => (s.row === span.row && s.start > span.start ? Math.min(days, s.start - span.start) : days),
+    Infinity,
+  )
 }
 
 /**

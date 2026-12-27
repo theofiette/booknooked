@@ -1,80 +1,100 @@
 import { useId, useState } from 'react'
 import styled from 'styled-components'
 import type { BookChanges } from '../domain/book'
-import { areDatesInOrder, dateLabels, isDay } from '../domain/readingDates'
+import { areDatesInOrder, dateLabels, isDay, type ReadingDates } from '../domain/readingDates'
 import type { Book } from '../domain/types'
 import { Field, Input } from './Field'
 
 // ReadingDateFields
-// Inputs: book, the book shown; onSave, called with the changed date.
+// Inputs: book, the book shown; onSave, called with the changed dates.
 // Output: the start and the end of the reading, in two date fields named
-// after the status (« Commencé le », « Fin prévue », « Terminé le »…).
-// Nothing for a book not started yet.
+// after the status (« Début prévu », « Commencé le », « Terminé le »…).
+// Nothing for a book to buy. A day typed before the other one is corrected
+// waits, with a message, and both are saved once they are in order.
 // Effects: none besides calling onSave (the caller saves).
 export function ReadingDateFields({ book, onSave }: { book: Book; onSave: (changes: BookChanges) => void }) {
-  if (book.status === 'voulu' || book.status === 'a_lire') {
+  const { startDate, endDate } = book
+  const [typed, setTyped] = useState<ReadingDates>({}) // days typed, until the saved ones change
+  const [seen, setSeen] = useState({ startDate, endDate }) // the saved days last received
+  if (startDate !== seen.startDate || endDate !== seen.endDate) {
+    setSeen({ startDate, endDate })
+    setTyped({})
+  }
+  if (book.status === 'voulu') {
     return null
   }
   const labels = dateLabels(book.status)
-  const { startDate, endDate } = book
+  const shown = { startDate, endDate, ...typed }
+  const inOrder = areDatesInOrder(shown)
+
+  // change
+  // In: the field, 'startDate' or 'endDate', and its new day, undefined once
+  // emptied. Out: nothing. Effects: saves it, with the other day if it was
+  // waiting, when both are in order.
+  function change(changes: ReadingDates) {
+    const next = { ...typed, ...changes }
+    setTyped(next)
+    if (areDatesInOrder({ startDate, endDate, ...next })) {
+      onSave(next)
+    }
+  }
+
   return (
     <Fields>
       <DateField
         label={labels.start}
-        saved={startDate}
-        accepts={(day) => areDatesInOrder({ startDate: day, endDate })}
-        onSave={(day) => onSave({ startDate: day })}
+        day={shown.startDate}
+        outOfOrder={!inOrder && 'startDate' in typed}
+        onChange={(day) => change({ startDate: day })}
       />
       <DateField
         label={labels.end}
-        saved={endDate}
-        accepts={(day) => areDatesInOrder({ startDate, endDate: day })}
-        onSave={(day) => onSave({ endDate: day })}
+        day={shown.endDate}
+        outOfOrder={!inOrder && 'endDate' in typed}
+        onChange={(day) => change({ endDate: day })}
       />
     </Fields>
   )
 }
 
 // DateField
-// Inputs: label; saved, the saved day if any; accepts, tells whether a day
-// fits with the other date; onSave, called with the new day, or undefined
-// when the field is emptied.
+// Inputs: label; day, the day to show if any; outOfOrder, true to say that
+// the end comes before the start; onChange, called with the new day, or
+// undefined when the field is emptied.
 // Output: the browser's own date field. While a year is being typed, the
-// field goes through years such as 0202: only a real day is saved. A
-// message shows when the end would come before the start. A day changed
+// field goes through years such as 0202: only a real day is given. A day changed
 // elsewhere (new status) replaces the text, but never while the field has the
 // focus: each key can save a day, and the next key must still be typed.
-// Effects: none besides calling onSave.
+// Effects: none besides calling onChange.
 function DateField({
   label,
-  saved,
-  accepts,
-  onSave,
+  day,
+  outOfOrder,
+  onChange,
 }: {
   label: string
-  saved: string | undefined
-  accepts: (day: string) => boolean
-  onSave: (day: string | undefined) => void
+  day: string | undefined
+  outOfOrder: boolean
+  onChange: (day: string | undefined) => void
 }) {
   const id = useId()
-  const [text, setText] = useState(saved ?? '')
-  const [seen, setSeen] = useState(saved) // the saved day last received
+  const [text, setText] = useState(day ?? '')
+  const [seen, setSeen] = useState(day) // the day last received
   const [focused, setFocused] = useState(false)
-  if (saved !== seen) {
-    setSeen(saved)
+  if (day !== seen) {
+    setSeen(day)
     if (!focused) {
-      setText(saved ?? '')
+      setText(day ?? '')
     }
   }
-  const outOfOrder = isDay(text) && !accepts(text)
 
   // change
   // In: the field's new text ('' while the date is incomplete).
-  // Out: nothing. Effects: saves a complete, possible day.
+  // Out: nothing. Effects: gives a complete, possible day.
   function change(value: string) {
     setText(value)
-    if (isDay(value) && accepts(value)) {
-      onSave(value)
+    if (isDay(value)) {
+      onChange(value)
     }
   }
 
@@ -90,8 +110,8 @@ function DateField({
         onFocus={() => setFocused(true)}
         onBlur={(e) => {
           setFocused(false)
-          if (e.target.value === '' && saved !== undefined && !e.target.validity.badInput) {
-            onSave(undefined)
+          if (e.target.value === '' && day !== undefined && !e.target.validity.badInput) {
+            onChange(undefined)
           }
         }}
       />

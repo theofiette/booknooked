@@ -39,18 +39,34 @@ export function isPlan(value: unknown): value is string {
 /**
  * Finds the slot of a book.
  * In: the book and the current month. Out: its slot; undefined for a book
- * that is not to read. A book that the V1 planned to the day is in the month
- * of its start, until it is planned again. Effects: none.
+ * that is not to read. A book planned to the day is in the month of its
+ * start; once that month is over, in the current one as long as its end is
+ * still to come this month or later. Effects: none.
  */
 export function slotOfBook(
-  book: Pick<Book, 'status' | 'startDate' | 'plannedFor'>,
+  book: Pick<Book, 'status' | 'startDate' | 'endDate' | 'plannedFor'>,
   thisMonth: string,
 ): PlanSlot | undefined {
   if (book.status !== 'a_lire') {
     return undefined
   }
-  const month = book.plannedFor ?? book.startDate?.slice(0, 7)
-  return isMonth(month) && month >= thisMonth ? month : UNDATED
+  const month = book.plannedFor ?? monthOfDates(book)
+  if (!isMonth(month)) {
+    return UNDATED
+  }
+  if (month >= thisMonth) {
+    return month
+  }
+  return book.endDate !== undefined && book.endDate.slice(0, 7) >= thisMonth ? thisMonth : UNDATED
+}
+
+/**
+ * Finds the month of a reading planned to the day.
+ * In: its dates. Out: the month of its start, or of its end when the start
+ * is missing; undefined without any date. Effects: none.
+ */
+export function monthOfDates({ startDate, endDate }: Pick<Book, 'startDate' | 'endDate'>): string | undefined {
+  return (startDate ?? endDate)?.slice(0, 7)
 }
 
 /**

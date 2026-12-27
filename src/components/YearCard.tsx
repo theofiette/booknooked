@@ -3,26 +3,24 @@ import { monthName } from '../domain/readingPlan'
 import { busiestLabel, type YearStatistics } from '../domain/statistics'
 import type { Book } from '../domain/types'
 import { CoverButton } from './CoverButton'
-import { CardHalves, CardLabel, CardLink, CardPaper, CardStamp, LibraryCard, MarginRows, ShareFacts, TotalFacts } from './LibraryCard'
+import { CardHalves, CardLabel, CardLink, CardPaper, LibraryCard, MarginRows, ShareFacts, TotalFacts } from './LibraryCard'
 
 // YearCard
-// Inputs: year; finished, whether the year is over; statistics, of this year;
+// Inputs: year; statistics, of this year;
 // onMonth, called with the month picked ('YYYY-MM'); onOpen, called with the
 // book clicked.
-// Output: the library card of the year, stamped « 31 déc. » once it is over:
+// Output: the library card of the year:
 // its totals, its best rated books, its languages, authors and tags; then a
 // second card, a line per month with the covers of the books read, faded
 // without any.
 // Effects: none besides calling onMonth and onOpen.
 export function YearCard({
   year,
-  finished,
   statistics,
   onMonth,
   onOpen,
 }: {
   year: number
-  finished: boolean
   statistics: YearStatistics
   onMonth: (month: string) => void
   onOpen: (book: Book) => void
@@ -33,7 +31,6 @@ export function YearCard({
       <LibraryCard
         call={['LEC', String(year)]}
         title={`Lectures de l’année ${year}`}
-        aside={finished && <CardStamp $large>31 déc. {year}</CardStamp>}
       >
         {books === 0 ? (
           <Empty>Aucun livre lu.</Empty>
