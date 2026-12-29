@@ -9,7 +9,7 @@ import { LibraryRoom } from '../components/LibraryRoom'
 import { PageTitle } from '../components/PageTitle'
 import { placeInBookcase } from '../db/books'
 import { fabricOfYear } from '../domain/fabric'
-import { parseYear, yearShelves } from '../domain/home'
+import { lastShelfYear, parseYear, yearShelves } from '../domain/home'
 import { roomOfYear } from '../domain/room'
 import { DEFAULT_SOUND } from '../domain/sound'
 import type { Book } from '../domain/types'
@@ -43,7 +43,7 @@ export function HomePage() {
   const [saveFailed, setSaveFailed] = useState(false)
   const [, setFabric] = useFabric()
   const [{ audible, volume }, changeSound] = useSound()
-  const shelves = useMemo(() => yearShelves(books ?? [], currentYear), [books, currentYear])
+  const shelves = useMemo(() => yearShelves(books ?? [], lastShelfYear(currentYear)), [books, currentYear])
 
   const soundAction = audible ? 'Couper le son' : 'Activer le son'
 

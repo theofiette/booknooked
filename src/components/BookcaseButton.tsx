@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import styled from 'styled-components'
 import { placeInBookcase, putBackInBookcase } from '../db/books'
-import { yearShelves } from '../domain/home'
+import { lastShelfYear, yearShelves } from '../domain/home'
 import { roomOfYear } from '../domain/room'
 import type { Book } from '../domain/types'
 import { hasRoomInCase, placesInCase } from '../theme/room/space'
@@ -26,7 +26,7 @@ export function BookcaseButton({
 }) {
   const [currentYear] = useState(() => new Date().getFullYear())
   const [refused, setRefused] = useState(false)
-  const shelf = yearShelves(books, currentYear).find((s) => s.books.some((b) => b.id === book.id))
+  const shelf = yearShelves(books, lastShelfYear(currentYear)).find((s) => s.books.some((b) => b.id === book.id))
   if (!shelf) {
     return null
   }
