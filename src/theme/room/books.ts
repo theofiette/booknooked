@@ -4,13 +4,11 @@ import * as THREE from 'three'
 import { spineTitle, varyNeighbours, type BookPlace, type Pose } from '../../domain/shelves'
 import type { Book } from '../../domain/types'
 import { stableIndex, stablePick } from '../../domain/variety'
-import { bookShape, coverEdge, covers, print, type Cover } from './look'
-import type { RoomMaterials } from './materials'
+import { bookShape, coverEdge, print, type Cloth, type Cover } from './look'
 import { paint, randomBetween } from './painting'
-import places from './places.json'
-import { coverHole, shelfLight, spineHole } from './shaders'
-
-const RIDGES = [0.07, 0.17, 0.83, 0.93] // raised bands of the old leather spines
+import type { BookKit } from './scenery'
+import { coverHole, spineHole } from './shaders'
+import type { Shelving } from './shelving'
 
 /** Decor of a spine: raised bands, double lines, a frame, or flowers. */
 type Decor = 'ridges' | 'lines' | 'frame' | 'flowers'
@@ -35,47 +33,15 @@ export interface ShelfBook {
   shadeFrom: THREE.Vector2 // from the middle of the book to the middle of its shade
 }
 
-const { case: bookcase } = places
-const SHELF_START = bookcase.x - bookcase.w / 2 + bookShape.shelfMargin
-
-/** Height of a shelf. In: its number, 0 = top. Out: the height in the room. Effects: none. */
-function floorOf(row: number): number {
-  return bookcase.bottom + (bookcase.rows - 1 - row) * bookcase.row + 0.038
-}
-
-/**
- * Finds the shelf and the place of a point.
- * In: the middle of a book in the room. Out: the shelf, and the middle of
- * the book along it. Effects: none.
- */
-export function placeAt(x: number, y: number): { row: number; middle: number } {
-  const row = bookcase.rows - 1 - Math.floor((y - bookcase.bottom) / bookcase.row)
-  return { row: Math.max(0, Math.min(row, bookcase.rows - 1)), middle: x - SHELF_START }
-}
-
-/** Adds the light of the strips under the shelves. In: a material. Out: the same. Effects: changes it. */
-function lightFromShelf<T extends THREE.Material>(material: T): T {
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;')
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
-      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${shelfLight}`)
-  }
-  return material
-}
-
 /**
  * Makes a hole in the drawing, through which the page behind it is seen.
- * In: a material, the end of its drawing (see shaders.ts), and a name for
- * this kind of hole. Out: the same material. Effects: changes it.
+ * In: a material already lit, the end of its drawing (see shaders.ts), and a
+ * name for this kind of hole. Out: the same material. Effects: changes it.
  */
 function cutHole(material: THREE.MeshStandardMaterial, ending: string, name: string): THREE.MeshStandardMaterial {
-  lightFromShelf(material)
-  const light = material.onBeforeCompile.bind(material)
+  const lit = material.onBeforeCompile.bind(material)
   material.onBeforeCompile = (shader, renderer) => {
-    light(shader, renderer)
+    lit(shader, renderer)
     shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', ending)
   }
   material.customProgramCacheKey = () => name
@@ -126,7 +92,8 @@ function edgeColor(image: HTMLImageElement, height: number): HTMLElement[] {
  * Prints the decor and the text of a spine, in white, read from bottom to
  * top as on French books.
  * In: the drawing, its size in pixels, the title, the author (may be
- * absent) and the decor. Out: nothing. Effects: draws.
+ * absent), the decor, the raised bands (from bottom to top), and whether
+ * they frame ornaments. Out: nothing. Effects: draws.
  */
 function printSpine(
   g: CanvasRenderingContext2D,
@@ -135,6 +102,8 @@ function printSpine(
   title: string,
   author: string | undefined,
   decor: Decor,
+  ridges: readonly number[],
+  ornate: boolean,
 ): void {
   g.strokeStyle = g.fillStyle = '#fff'
   g.lineWidth = 3
@@ -145,9 +114,18 @@ function printSpine(
       line(y + 11, 2)
     }
   } else if (decor === 'ridges') {
-    for (const ridge of RIDGES) {
-      line(height * ridge - 17, 2)
-      line(height * ridge + 15, 2)
+    for (const ridge of ridges) {
+      const far = ornate ? 20 : 17
+      line(height * ridge - far, ornate ? 4 : 2)
+      line(height * ridge + far - 2, ornate ? 4 : 2)
+    }
+    if (ornate) {
+      const [first = 0, second = 0] = ridges
+      line(8, 4)
+      line(height - 12, 4)
+      for (const middle of [(first + second) / 2, 1 - (first + second) / 2]) {
+        printFleuron(g, width / 2, height * middle, Math.min(width * 0.2, 24))
+      }
     }
   } else if (decor === 'frame') {
     g.strokeRect(width * 0.13, 24, width * 0.74, height - 48)
@@ -169,7 +147,7 @@ function printSpine(
     }
   }
 
-  const edge = decor === 'ridges' ? height * 0.2 + 12 : 82
+  const edge = decor === 'ridges' ? height * (ornate ? (ridges[1] ?? 0) + 0.035 : 0.2) + 12 : 82
   const room = height - 2 * edge
   const { line: text, halves } = spineTitle(title)
   const measure = (words: string) => g.measureText(words).width
@@ -207,6 +185,23 @@ function printSpine(
   g.restore()
 
   wear(g, width, height, 90)
+}
+
+/** Prints a small tulip between two raised bands. In: the drawing, its middle, its size. Out: nothing. Effects: draws. */
+function printFleuron(g: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+  g.save()
+  g.translate(x, y)
+  g.scale(size, size)
+  g.beginPath()
+  g.ellipse(0, -0.25, 0.2, 0.6, 0, 0, 2 * Math.PI)
+  for (const side of [-1, 1]) {
+    g.moveTo(0, 0.55)
+    g.bezierCurveTo(side * 0.9, 0.35, side * 0.75, -0.35, side * 0.62, -0.7)
+    g.bezierCurveTo(side * 0.4, -0.3, side * 0.35, 0.1, 0, 0.3)
+  }
+  g.rect(-0.05, 0.4, 0.1, 0.5)
+  g.fill()
+  g.restore()
 }
 
 /** Wears the gilding with tiny scratches. In: the drawing, its size, their number. Out: nothing. Effects: draws. */
@@ -277,14 +272,17 @@ function printFront(g: CanvasRenderingContext2D, width: number, height: number, 
 /**
  * Makes the two pictures of a printed face: its colors, and where it is
  * metal.
- * In: the size of the face, the cover, and what prints it in white. Out:
- * the two textures. Effects: none.
+ * In: the size of the face, the cover, the color of the gilding, what prints
+ * it in white, and the part of its height that the label covers, from the
+ * top, if it has one. Out: the two textures. Effects: none.
  */
 function facePictures(
   width: number,
   height: number,
-  cover: { color: string; gilt: boolean },
+  cover: Cover,
+  gilding: string,
   printFace: (g: CanvasRenderingContext2D, width: number, height: number) => void,
+  label?: readonly [number, number],
 ) {
   const h = 768
   const w = Math.max(64, Math.round((h * width) / height))
@@ -299,13 +297,17 @@ function facePictures(
         g.globalCompositeOperation = 'destination-in'
         g.drawImage(mask.image, 0, 0)
         g.globalCompositeOperation = 'destination-over'
+        if (label && color && cover.label !== undefined) {
+          g.fillStyle = cover.label
+          g.fillRect(0, h * label[0], w, h * (label[1] - label[0]))
+        }
         g.fillStyle = back
         g.fillRect(0, 0, w, h)
       },
       color,
     )
   return {
-    colors: over(cover.color, cover.gilt ? print.gilding : print.ink, true),
+    colors: over(cover.color, cover.gilt ? gilding : print.ink, true),
     // Green is the roughness, blue the metal: only the gilding is metal.
     surface: over('rgb(255, 200, 0)', cover.gilt ? 'rgb(255, 95, 135)' : 'rgb(255, 190, 0)', false),
   }
@@ -350,10 +352,10 @@ function flipFaces(geometry: THREE.BufferGeometry): void {
   geometry.computeVertexNormals()
 }
 
-/** The printed face of a spine, along its curve. In: its size, its curve, and whether it has raised bands. Out: the geometry. Effects: none. */
-function spineFace(width: number, height: number, curve: number, ridged: boolean): THREE.BufferGeometry {
+/** The printed face of a spine, along its curve. In: its size, its curve, and its raised bands. Out: the geometry. Effects: none. */
+function spineFace(width: number, height: number, curve: number, ridges: readonly number[]): THREE.BufferGeometry {
   const across = 16
-  const up = ridged ? 120 : 1
+  const up = ridges.length > 0 ? 120 : 1
   const position: number[] = []
   const uv: number[] = []
   const index: number[] = []
@@ -362,10 +364,8 @@ function spineFace(width: number, height: number, curve: number, ridged: boolean
       const u = (i / across) * 2 - 1
       const v = j / up
       let z = curve * (1 - u * u) + 0.0045
-      if (ridged) {
-        for (const ridge of RIDGES) {
-          z += 0.011 * Math.exp(-(((v - ridge) / 0.011) ** 4)) * (1 - u * u * 0.5)
-        }
+      for (const ridge of ridges) {
+        z += 0.011 * Math.exp(-(((v - ridge) / 0.011) ** 4)) * (1 - u * u * 0.5)
       }
       position.push(u * (width / 2 + 0.002), (v - 0.5) * (height - 0.004), z)
       uv.push(i / across, v)
@@ -385,7 +385,8 @@ function spineFace(width: number, height: number, curve: number, ridged: boolean
 
 /**
  * Fills the shelves of the 3D room.
- * In: the materials of the room, and whether motion is reduced. Out: the
+ * In: the bookcase, what the books are made with, and whether motion is
+ * reduced. Out: the
  * object to add to the scene; show(books), which replaces the books and
  * returns them; covers, the page element that holds the real covers, to put
  * behind the drawing; followCamera, which keeps them in place;
@@ -394,19 +395,20 @@ function spineFace(width: number, height: number, curve: number, ridged: boolean
  * object belongs to. Effects: show frees what it replaces, and loads the
  * covers (network).
  */
-export function createBooks({ texture }: RoomMaterials, still: boolean) {
+export function createBooks({ shelves, line }: Shelving, kit: BookKit, still: boolean) {
+  const { texture, light, shadeAt, covers, gilding } = kit
   const shelf = new THREE.Group()
   // Google Books does not let its covers be used as textures: they stay
   // pictures of the page, bent by CSS to match the perspective.
   const coversBox = document.createElement('div')
   coversBox.style.cssText = 'position:absolute;inset:0;overflow:hidden;isolation:isolate'
   const pictures = new Set<PagePicture>()
-  const hole = cutHole(new THREE.MeshStandardMaterial({ roughness: 1 }), coverHole, 'cover hole')
+  const hole = cutHole(light(new THREE.MeshStandardMaterial({ roughness: 1 })), coverHole, 'cover hole')
   const owners = new Map<THREE.Object3D, number>()
   // Asked for now, to be loaded with the room.
   const grains = { cloth: texture('cloth_n'), leather: texture('cover_n') }
 
-  const paper = lightFromShelf(
+  const paper = light(
     new THREE.MeshStandardMaterial({
       roughness: 0.95,
       map: paint(64, 64, (g) => {
@@ -441,9 +443,16 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
 
   const build = ({ width, height, depth }: BookPlace, book: Book, cover: Cover) => {
     const { title } = book
-    const cloth = stableIndex(`${title}k`, 3) === 1
-    const decor: Decor =
-      stableIndex(`${title}k`, 3) === 2 ? 'ridges' : stablePick<Decor>(`${title}d`, ['lines', 'frame', 'flowers', 'lines'])
+    const bound = cover.bound ?? stablePick<Cloth | 'ridged'>(`${title}k`, ['leather', 'cloth', 'ridged'])
+    const cloth = bound === 'cloth' || bound === 'paper'
+    const ridged = bound === 'ridged' || cover.bound === 'leather'
+    const decor: Decor = ridged ? 'ridges' : stablePick<Decor>(`${title}d`, ['lines', 'frame', 'flowers', 'lines'])
+    const ridges = ridged ? kit.ridges : []
+    const ornate = cover.bound === 'leather'
+    const shine = kit.shine?.[bound === 'ridged' ? 'leather' : bound]
+    const own = { bound: bound === 'ridged' ? 'leather' : bound, seed: stableIndex(`${title}g`, 97) } as const
+    const [, low = 0] = kit.ridges
+    const label = cover.label === undefined ? undefined : ([low + 0.03, 1 - low - 0.03] as const)
     const curve = 0.1 * width + 0.008
     const grain = cloth ? grains.cloth : grains.leather
     const group = new THREE.Group()
@@ -462,8 +471,9 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
     flipFaces(casing)
     const body = new THREE.Mesh(
       casing,
-      lightFromShelf(
-        new THREE.MeshStandardMaterial({ color: cover.color, roughness: cloth ? 0.88 : 0.62, normalMap: grain }),
+      light(
+        new THREE.MeshStandardMaterial({ color: cover.color, roughness: shine ?? (cloth ? 0.88 : 0.62), normalMap: grain }),
+        own,
       ),
     )
     body.castShadow = body.receiveShadow = true
@@ -472,11 +482,11 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
     pages.position.z = -(depth - 0.035) / 2 - 0.02
     pages.castShadow = true
 
-    const printed = (across: number, printFace: Parameters<typeof facePictures>[3]) => {
-      const { colors, surface } = facePictures(across, height, cover, printFace)
+    const printed = (across: number, printFace: Parameters<typeof facePictures>[4], band?: typeof label) => {
+      const { colors, surface } = facePictures(across, height, cover, gilding, printFace, band)
       const faceGrain = grain.clone()
       faceGrain.repeat.set(across * 2.2, height * 2.2)
-      return lightFromShelf(
+      return light(
         new THREE.MeshStandardMaterial({
           map: colors,
           roughnessMap: surface,
@@ -486,11 +496,12 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
           normalMap: faceGrain,
           normalScale: new THREE.Vector2(0.9, 0.9),
         }),
+        own,
       )
     }
     const spine = new THREE.Mesh(
-      spineFace(width, height, curve, decor === 'ridges'),
-      printed(width, (g, w, h) => printSpine(g, w, h, title, book.authors[0], decor)),
+      spineFace(width, height, curve, ridges),
+      printed(width, (g, w, h) => printSpine(g, w, h, title, book.authors[0], decor, ridges, ornate), label),
     )
     spine.receiveShadow = true
     group.add(body, pages, spine)
@@ -547,19 +558,22 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
       const plane = new THREE.Object3D()
       plane.position.z = curve * 0.7
       showPicture(image, picture, plane, size, () => {
-        const { colors, surface } = facePictures(width, height, { ...cover, gilt: true }, (g, w, h) =>
-          printSpine(g, w, h, title, book.authors[0], decor),
+        const { colors, surface } = facePictures(width, height, { ...cover, gilt: true }, gilding, (g, w, h) =>
+          printSpine(g, w, h, title, book.authors[0], decor, ridges, ornate),
         )
         colors.dispose() // the gilding has only one color
         const drawn = spine.material
         spine.material = cutHole(
-          new THREE.MeshStandardMaterial({
-            color: print.gilding,
-            roughnessMap: surface,
-            metalnessMap: surface,
-            roughness: 0.75,
-            metalness: 1,
-          }),
+          light(
+            new THREE.MeshStandardMaterial({
+              color: gilding,
+              roughnessMap: surface,
+              metalnessMap: surface,
+              roughness: 0.75,
+              metalness: 1,
+            }),
+            own,
+          ),
           spineHole,
           'spine hole',
         )
@@ -625,8 +639,8 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
         return
       }
       const { title } = book
-      const x = SHELF_START + spot.left + spot.room / 2
-      const floor = floorOf(spot.row)
+      const { left = 0, floor = 0 } = shelves[spot.row] ?? {}
+      const x = left + spot.left + spot.room / 2
       const jitter = (stableIndex(`${title}r`, 5) - 2) * 0.006
       book.pose = spot.pose
       book.group.scale.setScalar(spot.pose === 'standing' ? 1 : spot.height / book.height)
@@ -668,10 +682,11 @@ export function createBooks({ texture }: RoomMaterials, still: boolean) {
       const { title } = book
       const { width, height, depth: deep } = spot
       const { group, showCover } = build(spot, book, cover)
-      const depth = 0.5 + (stableIndex(`${title}z`, 7) - 3) * 0.006
+      const depth = line + (stableIndex(`${title}z`, 7) - 3) * 0.006
       owners.set(group, i)
       const dark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shade.clone()) // each one fades by itself
-      dark.position.z = 0.075
+      dark.position.z = shadeAt ?? 0
+      dark.visible = shadeAt !== null
       shelf.add(group, dark)
       return [
         {

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import styled from 'styled-components'
 import { placeInBookcase, putBackInBookcase } from '../db/books'
-import { yearShelves } from '../domain/home'
+import { lastShelfYear, yearShelves } from '../domain/home'
+import { roomOfYear } from '../domain/room'
 import type { Book } from '../domain/types'
 import { hasRoomInCase, placesInCase } from '../theme/room/space'
 import { TextButton } from './Button'
@@ -25,11 +26,12 @@ export function BookcaseButton({
 }) {
   const [currentYear] = useState(() => new Date().getFullYear())
   const [refused, setRefused] = useState(false)
-  const shelf = yearShelves(books, currentYear).find((s) => s.books.some((b) => b.id === book.id))
+  const shelf = yearShelves(books, lastShelfYear(currentYear)).find((s) => s.books.some((b) => b.id === book.id))
   if (!shelf) {
     return null
   }
-  const places = placesInCase(shelf.books)
+  const room = roomOfYear(shelf.year)
+  const places = placesInCase(shelf.books, room)
   const inside = places.some(({ id }) => id === book.id)
 
   // change
@@ -45,7 +47,7 @@ export function BookcaseButton({
       const kept = places.filter(({ id }) => id !== book.id)
       const out = shelf.books.map(({ id }) => id).filter((id) => !kept.some((place) => place.id === id))
       void onSave(placeInBookcase(kept, out))
-    } else if (hasRoomInCase(shelf.books, book.id)) {
+    } else if (hasRoomInCase(shelf.books, book.id, room)) {
       setRefused(false)
       void onSave(putBackInBookcase(book.id))
     } else {

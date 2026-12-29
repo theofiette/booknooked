@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent 
 import styled from 'styled-components'
 import { describePlace, tagLines, type Pose } from '../domain/shelves'
 import type { Fabric } from '../domain/fabric'
+import type { RoomName } from '../domain/room'
 import type { Book } from '../domain/types'
 import { playGesture } from '../hooks/useSound'
 import { outOfSight, serifTitle } from '../theme/mixins'
@@ -25,16 +26,17 @@ const NO_ROOM = 'Pas assez de place sur cette étagère pour tourner ce livre.'
 const POSES: Readonly<Record<Pose, string>> = { standing: 'debout', lying: 'allongé', facing: 'de face' }
 
 // LibraryRoom
-// Inputs: books, the books of one year that have room, in reading order; label, their name
+// Inputs: room, the name of the room, which does not change while it is
+// shown; books, the books of one year that have room, in reading order; label, their name
 // for screen readers; onOpen, called when the user chooses a book;
 // onArrange, called with the place of every book when one was moved, or of
 // all the others when one was taken out, which tells if it was saved; onNear,
 // called when the view comes close to the shelves (true) or moves away; rug,
 // the fabric of the rug; onRug, called by a click on it. Nothing on screen
 // tells that the rug can be clicked: it is a surprise.
-// Output: a 3D room on a winter night, the books on its shelves. The view
+// Output: a 3D room, the books on its shelves. The view
 // comes closer when the mouse is on the bookcase, then only moves along the
-// shelves when the mouse is at the top or at the bottom of the window. A
+// shelves when the mouse is at an edge of the window. A
 // paper tag tells about the book under the mouse. A book can be dragged to
 // another place, or out of the bookcase, and a right click turns it:
 // standing, lying, cover out. While it is dragged, the right button or T turns it too. When
@@ -45,6 +47,7 @@ const POSES: Readonly<Record<Pose, string>> = { standing: 'debout', lying: 'allo
 // Effects: loads the room (network) and draws it on the graphics card, 30
 // times per second; the short sounds of the books taken, put down or turned.
 export function LibraryRoom({
+  room: name,
   books,
   label,
   onOpen,
@@ -53,6 +56,7 @@ export function LibraryRoom({
   rug,
   onRug,
 }: {
+  room: RoomName
   books: readonly Book[]
   label: string
   onOpen: (book: Book) => void
@@ -101,7 +105,7 @@ export function LibraryRoom({
   useEffect(() => {
     let here = true
     let shown: Room | null = null
-    let leave: ((now?: boolean) => void) | undefined
+    let leave: (() => void) | undefined
     const fail = (error: unknown) => {
       console.error('Could not show the 3D room', error)
       if (here) {
@@ -116,8 +120,8 @@ export function LibraryRoom({
         if (!here) {
           return
         }
-        leave = leaveRoom
-        const taken = await takeRoom((percent) => here && setProgress(percent))
+        leave = () => leaveRoom(name)
+        const taken = await takeRoom(name, (percent) => here && setProgress(percent))
         const place = placeRef.current
         const tag = tagRef.current
         if (!here || !place || !tag) {
@@ -135,7 +139,7 @@ export function LibraryRoom({
           onRug: clickRug,
           onGesture: playGesture,
           onLost: () => {
-            leaveRoom(true)
+            leaveRoom(name, true)
             fail('The graphics card stopped')
           },
         })
@@ -148,7 +152,7 @@ export function LibraryRoom({
       shown?.view.remove()
       leave?.()
     }
-  }, [])
+  }, [name])
 
   useEffect(() => {
     room?.showBooks(books)
