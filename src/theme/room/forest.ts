@@ -25,11 +25,17 @@ import { bindings, bindingShine, forestLight, forestView, grains, motion, print,
 import type { Grain, Kit, Scenery } from './scenery'
 import { FOREST_METRE as METRE, shelvingOf } from './shelving'
 
-/** What the pictures of the furniture cover of the whole view: left, bottom, width, height. */
+/**
+ * The furniture, from the farthest to the nearest: its picture, and what it
+ * covers of the whole view (left, bottom, width, height). An « edge » is flat,
+ * under a shape: it has the fringes and hairs that the shape does not have.
+ */
 const PARTS = {
-  seats: [0, 0, 1, 1],
-  table: [0.55, 156 / 1568, 0.25, 471 / 1568],
-  near: [0.3, 1129 / 3136, 0.4, 1694 / 3136],
+  near: { from: 'near', area: [0.3, 1129 / 3136, 0.4, 1694 / 3136] },
+  tableEdge: { from: 'table', area: [0.55, 156 / 1568, 0.25, 471 / 1568] },
+  table: { from: 'table', area: [0.55, 156 / 1568, 0.25, 471 / 1568] },
+  seatsEdge: { from: 'seats', area: [0, 0, 1, 1] },
+  seats: { from: 'seats', area: [0, 0, 1, 1] },
 } as const
 type Part = keyof typeof PARTS
 const isPart = (name: string): name is Part => name in PARTS
@@ -95,6 +101,8 @@ export async function createForest({ renderer, manager, scene }: Kit): Promise<S
   const room = { value: picture('view') }
   const close = { value: 0 }
   const shown = { value: 1 }
+  const edgesShown = { value: 1 }
+  const pictures = { near: { value: picture('near') }, table: { value: picture('table') }, seats: { value: picture('seats') } }
   const drawing = (fragmentShader: string, uniforms: Record<string, THREE.IUniform<unknown>>, clear = false) =>
     new THREE.ShaderMaterial({
       vertexShader: forestVertex,
@@ -105,16 +113,20 @@ export async function createForest({ renderer, manager, scene }: Kit): Promise<S
       transparent: clear,
       depthWrite: !clear,
     })
-  const relief = (part: Part) =>
-    drawing(
+  const relief = (part: Part) => {
+    const { from, area } = PARTS[part]
+    const material = drawing(
       reliefDrawing,
       {
-        own: { value: picture(part) },
-        part: { value: new THREE.Vector4(...PARTS[part]) },
-        shown: part === 'near' ? { value: 1 } : shown,
+        own: pictures[from],
+        part: { value: new THREE.Vector4(...area) },
+        shown: part === 'near' ? { value: 1 } : part === 'table' || part === 'seats' ? shown : edgesShown,
       },
       true,
     )
+    material.depthWrite = part === 'table' || part === 'seats' // a full shape, which hides its own back
+    return material
+  }
 
   // ---------- the books ----------
   const grain = picture('grain')
@@ -174,7 +186,7 @@ export async function createForest({ renderer, manager, scene }: Kit): Promise<S
     const made = isPart(name) ? relief(name) : materials[name]?.()
     if (made) {
       mesh.material = made
-      mesh.renderOrder = ['near', 'table', 'seats'].indexOf(name) + 1 // from the farthest to the nearest
+      mesh.renderOrder = Object.keys(PARTS).indexOf(name) + 1
       scene.add(mesh)
     } else {
       rugs.add(mesh) // it is drawn with the floor: this shape is only there for the mouse
@@ -253,6 +265,7 @@ export async function createForest({ renderer, manager, scene }: Kit): Promise<S
     camera.updateMatrixWorld()
     close.value = smoothstep(s, 0, forestView.sharpFrom)
     shown.value = 1 - smoothstep(s, ...forestView.furnitureFades)
+    edgesShown.value = 1 - smoothstep(s, ...forestView.edgesFade)
   }
 
   /** Writes the height of the books along each shelf. */

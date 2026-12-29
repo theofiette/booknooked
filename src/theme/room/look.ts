@@ -261,4 +261,5 @@ export const forestView = {
   over: 0.2,
   sharpFrom: 0.2, // share of the way where the sharper pictures have taken the place of the first one
   furnitureFades: [0.55, 0.9], // the camera goes between the seats
+  edgesFade: [0.02, 0.14], // the fringes around the seats are flat: they do not last once the camera moves
 } as const
