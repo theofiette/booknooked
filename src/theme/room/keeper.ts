@@ -1,69 +1,81 @@
-// Keeps the 3D room for a while after the home page is left, so that coming
-// back from a book is immediate; then frees the graphics card.
+// Keeps the 3D rooms for a while after they are left, so that coming back
+// from a book or from another year is immediate; then frees the graphics card.
+import type { RoomName } from '../../domain/room'
 import { createRoom, type Room } from './room'
 
 const KEEP = 2 * 60 * 1000 // in milliseconds
 
-let kept: Promise<Room> | null = null
-let timer = 0
-let report: (percent: number) => void = () => undefined // the page may change while files load
+/** A room, or the one being built. */
+interface Kept {
+  room: Promise<Room>
+  timer: number // frees it, once it is left
+  report: (percent: number) => void // the page may change while files load
+}
+
+const rooms = new Map<RoomName, Kept>()
 
 /**
- * Gives the room, and builds it if it is not there or if the graphics card
+ * Gives a room, and builds it if it is not there or if the graphics card
  * gave it up while no page showed it.
- * In: onProgress, called with a percentage if files are loaded. Out: the
- * room. Effects: see createRoom. Rejects when it cannot be built; the next
- * call tries again.
+ * In: its name; onProgress, called with a percentage if files are loaded.
+ * Out: the room. Effects: see createRoom. Rejects when it cannot be built;
+ * the next call tries again.
  */
-export function takeRoom(onProgress: (percent: number) => void): Promise<Room> {
-  window.clearTimeout(timer)
-  report = onProgress
-  if (!kept) {
-    kept = build()
+export async function takeRoom(name: RoomName, onProgress: (percent: number) => void): Promise<Room> {
+  const kept = rooms.get(name) ?? build(name)
+  window.clearTimeout(kept.timer)
+  kept.report = onProgress
+  const room = await kept.room
+  if (!room.isLost()) {
+    return room
   }
-  const taken = kept
-  return taken.then((room) => {
-    if (!room.isLost()) {
-      return room
-    }
-    if (kept === taken) {
-      kept = null
-      room.dispose()
-    }
-    return takeRoom(onProgress)
-  })
+  if (rooms.get(name) === kept) {
+    rooms.delete(name)
+    room.dispose()
+  }
+  return takeRoom(name, onProgress)
 }
 
 /**
- * Starts to build the room.
- * In: nothing. Out: the room. Effects: see createRoom; forgets it if it
- * cannot be built.
+ * Starts to build a room.
+ * In: its name. Out: what is kept of it. Effects: see createRoom; forgets it
+ * if it cannot be built.
  */
-function build(): Promise<Room> {
-  const building = createRoom((percent) => report(percent))
-  building.catch(() => {
-    if (kept === building) {
-      kept = null
+function build(name: RoomName): Kept {
+  const kept: Kept = {
+    room: createRoom(name, (percent) => kept.report(percent)),
+    timer: 0,
+    report: () => undefined,
+  }
+  rooms.set(name, kept)
+  kept.room.catch(() => {
+    if (rooms.get(name) === kept) {
+      rooms.delete(name)
     }
   })
-  return building
+  return kept
 }
 
 /**
- * Says that the room is no longer shown.
- * In: true to free it now, because it is broken. Out: nothing. Effects:
- * frees the room, after two minutes unless it is taken again.
+ * Says that a room is no longer shown.
+ * In: its name, and true to free it now, because it is broken. Out: nothing.
+ * Effects: frees the room, after two minutes unless it is taken again.
  */
-export function leaveRoom(now = false): void {
-  window.clearTimeout(timer)
+export function leaveRoom(name: RoomName, now = false): void {
+  const kept = rooms.get(name)
+  if (!kept) {
+    return
+  }
+  window.clearTimeout(kept.timer)
   const free = () => {
-    const room = kept
-    kept = null
-    room?.then((r) => r.dispose()).catch(() => undefined)
+    if (rooms.get(name) === kept) {
+      rooms.delete(name)
+    }
+    kept.room.then((room) => room.dispose()).catch(() => undefined)
   }
   if (now) {
     free()
   } else {
-    timer = window.setTimeout(free, KEEP)
+    kept.timer = window.setTimeout(free, KEEP)
   }
 }

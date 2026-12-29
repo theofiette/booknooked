@@ -56,6 +56,7 @@ export const motion = {
   shadeFrom: 0.5, // radians: a turning book has its shade back once it is closer than this
   grip: 6, // pixels: below, it is a click and not a move
   hesitation: 0.12, // seconds: ignores a mouse that only crosses
+  patience: 0.9, // seconds: the same, for a mouse that has just moved the camera as far as it goes
 } as const
 
 /** Lamps for what moves: the room itself has its light painted on it. */
@@ -120,12 +121,52 @@ export const covers = [
   { color: '#26211f', gilt: true },
 ] as const
 
-export type Cover = (typeof covers)[number]
+/** What a book is bound with: it changes its grain, its shine and its decor. */
+export type Cloth = 'leather' | 'cloth' | 'paper'
+
+export interface Cover {
+  color: string
+  gilt: boolean // gilded letters, or dark ink
+  bound?: Cloth // chosen from the title when absent
+  label?: string // color of the piece of leather under the title
+}
+
+/** Bindings of the forest room: old leathers with a label, cloths, papers. */
+export const bindings: readonly Cover[] = [
+  { color: '#7d5533', gilt: true, bound: 'leather' },
+  { color: '#5e2327', gilt: true, bound: 'cloth' },
+  { color: '#66301f', gilt: true, bound: 'leather', label: '#1d2a22' },
+  { color: '#4e5a5e', gilt: true, bound: 'cloth' },
+  { color: '#e2d9c6', gilt: false, bound: 'paper' },
+  { color: '#3f2417', gilt: true, bound: 'leather', label: '#4a1512' },
+  { color: '#35505a', gilt: true, bound: 'cloth' },
+  { color: '#6e3c21', gilt: true, bound: 'leather' },
+  { color: '#8d7c5d', gilt: true, bound: 'cloth' },
+  { color: '#232b2c', gilt: true, bound: 'leather' },
+  { color: '#775150', gilt: true, bound: 'cloth' },
+  { color: '#5a2f1c', gilt: true, bound: 'leather', label: '#1c1512' },
+  { color: '#3c4a35', gilt: true, bound: 'cloth' },
+  { color: '#7d5533', gilt: true, bound: 'leather', label: '#4a1512' },
+  { color: '#d3c4a3', gilt: false, bound: 'paper' },
+  { color: '#55201c', gilt: true, bound: 'leather' },
+  { color: '#2c3b4e', gilt: true, bound: 'cloth' },
+  { color: '#6b2b22', gilt: true, bound: 'cloth' },
+  { color: '#2f2a1c', gilt: true, bound: 'leather' },
+  { color: '#8f6d46', gilt: true, bound: 'cloth' },
+  { color: '#3d3044', gilt: true, bound: 'cloth' },
+  { color: '#66301f', gilt: true, bound: 'leather' },
+  { color: '#7c4a36', gilt: true, bound: 'cloth' },
+]
+
+/** Thinnest and thickest spines of each room. The shelves of the forest are
+ * shorter: its books are thinner, for about 120 of them. */
+export const bookWidths = {
+  winter: { minWidth: 0.118, maxWidth: 0.23 },
+  forest: { minWidth: 0.08, maxWidth: 0.16 },
+} as const
 
 /** Shape of the books, in units of the room. */
 export const bookShape = {
-  minWidth: 0.118,
-  maxWidth: 0.23,
   heights: [0.6, 0.64, 0.67, 0.71, 0.735],
   gap: 0.004,
   leanRoom: 0.2, // space the last book needs to lean
@@ -153,6 +194,7 @@ export const coverEdge = {
 /** Print of the spines. */
 export const print = {
   gilding: '#f2cd7c',
+  oldGilding: '#d9aa62', // rubbed by the hands
   ink: '#120b06',
   frame: { margin: 0.05, thick: 0.007, inner: 0.074, thin: 0.003 }, // on a front cover, shares of its height
   titleFont: '"DM Serif Display"',
@@ -183,3 +225,40 @@ export const fairyLights = { wire: '#2a1d10', color: [1, 0.42, 0.1], power: 2.6,
 
 /** Final image. shade: darkness of the edges, around the bookcase (0 to 1). */
 export const finish = { bloom: 0.22, bloomRadius: 0.7, bloomFrom: 1, exposure: 1.05, shade: 0.75 } as const
+
+/** Glare of the forest room: how far each blur spreads, in widths of the picture, and the size of its image. */
+export const glare = [
+  { spread: 0.0117, share: 0.25 },
+  { spread: 0.05, share: 0.0625 },
+  { spread: 0.158, share: 0.03125 },
+] as const
+
+/** Light of the books of the forest room, as measured in Blender. */
+export const forestLight = { books: 0.4786, reflections: 12 } as const
+
+/** Raised bands of the old leather spines, as shares of their height. */
+export const ridges = {
+  winter: [0.07, 0.17, 0.83, 0.93],
+  forest: [0.1, 0.235, 0.765, 0.9],
+} as const
+
+/** Picture of the grain of each binding of the forest: leather, cloth or paper, how many times on 1 unit, and how strong. */
+export const grains: Readonly<Record<Cloth, readonly [number, number, number]>> = {
+  leather: [0, 1.1, 1],
+  cloth: [1, 1.8, 0.8],
+  paper: [2, 0.9, 0.7],
+}
+
+/** Shine of the bindings of the forest: roughness of each. */
+export const bindingShine: Readonly<Record<Cloth, number>> = { leather: 0.42, cloth: 0.86, paper: 0.8 }
+
+/** Camera of the forest room, close to the shelves. In metres. */
+export const forestView = {
+  across: 1.6, // what it sees of the shelves, at most
+  up: 1.2,
+  beside: 0.17, // what it can show past the bookcase
+  under: 0.1,
+  over: 0.2,
+  sharpFrom: 0.2, // share of the way where the sharper pictures have taken the place of the first one
+  furnitureFades: [0.55, 0.9], // the camera goes between the seats
+} as const

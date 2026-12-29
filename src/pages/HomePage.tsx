@@ -10,6 +10,7 @@ import { PageTitle } from '../components/PageTitle'
 import { placeInBookcase } from '../db/books'
 import { fabricOfYear } from '../domain/fabric'
 import { parseYear, yearShelves } from '../domain/home'
+import { roomOfYear } from '../domain/room'
 import { DEFAULT_SOUND } from '../domain/sound'
 import type { Book } from '../domain/types'
 import { useBooks } from '../hooks/useBooks'
@@ -21,8 +22,8 @@ import { booksInCase, type ChosenPlace } from '../theme/room/space'
 // HomePage
 // Inputs: the year, read from the address (#/?annee=2025), so that « back »
 // and « Retour » from a book find it again; absent = the current year.
-// Output: the home page (#/), the first one shown: a 3D reading room that
-// fills the window, its shelves holding the books finished during one
+// Output: the home page (#/), the first one shown: a 3D reading room, which
+// depends on the year, that fills the window, its shelves holding the books finished during one
 // year, as long as there is room, without those taken out on their page. The arrows go through the years since 2026; an arrow only shows
 // when there is a year on its side. A click on a book opens its page, a
 // book can be dragged to another place on the shelves, or out of them,
@@ -50,7 +51,8 @@ export function HomePage() {
   const found = shelves.findIndex((s) => s.year === chosenYear)
   const index = found >= 0 ? found : shelves.findIndex((s) => s.year === currentYear)
   const shelf = shelves[index]
-  const shown = useMemo(() => booksInCase(shelf?.books ?? []), [shelf])
+  const room = roomOfYear(shelf?.year ?? currentYear)
+  const shown = useMemo(() => booksInCase(shelf?.books ?? [], room), [shelf, room])
   const before = shelves[index - 1]
   const after = shelves[index + 1]
 
@@ -90,6 +92,8 @@ export function HomePage() {
     <Frame data-full-window>
       {books && shelf && (
         <LibraryRoom
+          key={room} // another room is built from the start
+          room={room}
           books={shown}
           label={`Livres lus en ${shelf.year}`}
           onOpen={openBook}

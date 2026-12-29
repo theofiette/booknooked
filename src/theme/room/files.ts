@@ -9,6 +9,21 @@ const textures = import.meta.glob<string>('./textures/*.webp', { eager: true, qu
 
 export const roomModel = model
 
+const forest = import.meta.glob<string>('./forest/*.{webp,glb}', { eager: true, query: '?url', import: 'default' })
+
+/**
+ * Finds a file of the forest room: its shapes (« room.glb ») or a picture.
+ * In: « room » for the shapes, or the name of a picture. Out: its address.
+ * Effects: none. Throws on an unknown name.
+ */
+export function forestFile(name: string): string {
+  const url = forest[`./forest/${name === 'room' ? 'room.glb' : `${name}.webp`}`]
+  if (url === undefined) {
+    throw new Error(`Unknown file: ${name}`)
+  }
+  return url
+}
+
 /**
  * Finds a picture of the room.
  * In: its name, or the name of a fabric, for the rug. Out: its address. Effects: none. Throws on an unknown name.

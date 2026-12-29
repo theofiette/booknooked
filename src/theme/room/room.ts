@@ -1,33 +1,22 @@
-// The 3D room of the home page: a reading room on a winter night, with the
-// books of one year on its shelves. It was modelled in Blender, where its
-// light was computed once and painted on it; here it is loaded, brought to
-// life and drawn. No React here: components/LibraryRoom.tsx shows it.
+// The 3D room of the home page, with the books of one year on its shelves:
+// what the mouse and the keyboard do in it, whichever room it is. The decor
+// is apart: winter.ts and forest.ts. No React here:
+// components/LibraryRoom.tsx shows it.
 import * as THREE from 'three'
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import type { Fabric } from '../../domain/fabric'
+import type { RoomName } from '../../domain/room'
 import type { Gesture } from '../../domain/sound'
 import type { Book } from '../../domain/types'
 import { arrangeBooks, moveOnShelves, NEXT_POSE, spanOf, turnOnShelf, type BookPlace, type Pose } from '../../domain/shelves'
-import { createBooks, placeAt, type ShelfBook } from './books'
-import { roomModel } from './files'
-import { createFlames, createLamps, flicker } from './fire'
-import { bookShape, bookTag, finish, lamps, motion, print } from './look'
-import { createMaterials } from './materials'
-import { createNight } from './night'
-import places from './places.json'
-import { finishDrawing, finishVertex } from './shaders'
+import { createBooks, type ShelfBook } from './books'
+import { createForest } from './forest'
+import { bookShape, bookTag, motion, print } from './look'
+import type { Scenery } from './scenery'
+import { placeAt, shelfBeside, type Area } from './shelving'
 import { chosenPlaces, scrollSpeed, shelfSpace, sized, tagSide, type ChosenPlace, type TagSide } from './space'
+import { createWinter } from './winter'
 
-const FILES = 70 // about; the total is only known at the end
-const LENS = 30 // field of view, in degrees
-const HALF_VIEW = Math.tan(THREE.MathUtils.degToRad(LENS / 2))
-const CASE = places.case
-const CASE_TOP = CASE.bottom + CASE.row * CASE.rows
+const FILES: Readonly<Record<RoomName, number>> = { winter: 70, forest: 12 } // about; the total is only known at the end
 const TALLEST = Math.max(...bookShape.heights)
 
 /** What the room tells the page. Books are given by their place in the list. */
@@ -71,16 +60,16 @@ export interface Room {
 
 /**
  * Loads and builds the room.
- * In: onProgress, called with a percentage while the files load. Out: the
- * room, ready to start. Effects: network (its files) and a WebGL context.
+ * In: its name; onProgress, called with a percentage while the files load.
+ * Out: the room, ready to start. Effects: network (its files) and a WebGL context.
  * Rejects when the browser has no WebGL or when the model is missing.
  */
-export async function createRoom(onProgress: (percent: number) => void): Promise<Room> {
+export async function createRoom(name: RoomName, onProgress: (percent: number) => void): Promise<Room> {
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const renderer = new THREE.WebGLRenderer({ alpha: true, powerPreference: 'high-performance' })
   const canvas = renderer.domElement
   try {
-    return await buildRoom(renderer, canvas, still, onProgress)
+    return await buildRoom(name, renderer, canvas, still, onProgress)
   } catch (error) {
     renderer.dispose()
     renderer.forceContextLoss()
@@ -100,12 +89,12 @@ interface Held {
 
 /** Second half of createRoom, once WebGL works. */
 async function buildRoom(
+  name: RoomName,
   renderer: THREE.WebGLRenderer,
   canvas: HTMLCanvasElement,
   still: boolean,
   onProgress: (percent: number) => void,
 ): Promise<Room> {
-  renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false // only when a book moves
 
@@ -114,94 +103,28 @@ async function buildRoom(
   const loaded = new Promise<void>((resolve) => {
     manager.onLoad = resolve
   })
-  manager.onProgress = (_url, done, total) => onProgress(Math.min(100, Math.round((done / Math.max(total, FILES)) * 100)))
-  const materials = createMaterials(manager)
-  const [model] = await Promise.all([
-    new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).loadAsync(roomModel),
+  manager.onProgress = (_url, done, total) =>
+    onProgress(Math.min(100, Math.round((done / Math.max(total, FILES[name])) * 100)))
+  const scene = new THREE.Scene()
+  const kit = { renderer, manager, scene }
+  const [scenery] = await Promise.all([
+    name === 'winter' ? createWinter(kit) : createForest(kit),
     document.fonts.load(`20px ${print.titleFont}`),
     document.fonts.load(`20px ${print.authorFont}`),
   ])
-
-  // ---------- what is in the room ----------
-  const scene = new THREE.Scene()
-  scene.background = new THREE.Color(lamps.background)
-  model.scene.updateMatrixWorld(true)
-  const solids: THREE.Mesh[] = [] // walls, furniture and floor
-  const rugs = new Set<THREE.Object3D>()
-  model.scene.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) {
-      return
-    }
-    const geometry = o.geometry as THREE.BufferGeometry
-    const { name } = o.material as THREE.Material
-    const painted = geometry.hasAttribute('uv1') // it has a place on the light maps
-    const mesh = new THREE.Mesh(geometry, materials.material(name, painted))
-    mesh.matrixAutoUpdate = false
-    mesh.matrix.copy(o.matrixWorld)
-    mesh.castShadow = !/plaster|parquet|rug|brass/.test(name)
-    mesh.receiveShadow = !painted
-    scene.add(mesh)
-    solids.push(mesh)
-    if (name.split('.')[0] === 'rug') {
-      rugs.add(mesh)
-    }
-  })
-  const { objects: lampObjects, fire } = createLamps()
-  const night = createNight(materials)
-  const burning = createFlames()
-  const books = createBooks(materials, still)
+  const { shelving, camera, solids, rugs, shadows }: Scenery = scenery
+  renderer.shadowMap.enabled = shadows
+  const space = shelfSpace(name)
+  const books = createBooks(shelving, scenery.bookKit, still)
   const view = document.createElement('div')
   view.style.cssText = 'position:absolute;inset:0'
   canvas.style.position = 'relative' // over the covers
   view.append(books.covers, canvas)
-  scene.add(lampObjects, night.objects, burning.objects, books.shelf)
+  scene.add(books.shelf)
 
   await loaded
+  scenery.ready()
 
-  // The room photographs itself once: this picture gives the reflections.
-  const cube = new THREE.WebGLCubeRenderTarget(256, {
-    type: THREE.HalfFloatType,
-    generateMipmaps: true,
-    minFilter: THREE.LinearMipmapLinearFilter,
-  })
-  const photographer = new THREE.CubeCamera(0.05, 30, cube)
-  photographer.position.set(0.4, 2.1, 3.4)
-  renderer.shadowMap.needsUpdate = true
-  photographer.update(renderer, scene)
-  const filter = new THREE.PMREMGenerator(renderer)
-  const reflections = filter.fromCubemap(cube.texture)
-  scene.environment = reflections.texture
-  filter.dispose()
-  cube.dispose()
-
-  // ---------- camera and final image ----------
-  const camera = new THREE.PerspectiveCamera(LENS, 1, 0.1, 40)
-  const composer = new EffectComposer(
-    renderer,
-    new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }),
-  )
-  const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), finish.bloom, finish.bloomRadius, finish.bloomFrom)
-  const grain = { value: 0 }
-  const develop = new ShaderPass(
-    new THREE.ShaderMaterial({
-      uniforms: {
-        tDiffuse: { value: null },
-        toneMappingExposure: { value: finish.exposure },
-        shade: { value: finish.shade },
-        t: grain,
-      },
-      toneMapped: false,
-      vertexShader: finishVertex,
-      fragmentShader: finishDrawing,
-    }),
-    'tDiffuse',
-  )
-  composer.addPass(new RenderPass(scene, camera))
-  composer.addPass(bloom)
-  composer.addPass(develop)
-
-  let wide = 11 // distance of the camera, for the whole room and for the books
-  let close = 5.5
   const resize = () => {
     const width = canvas.clientWidth
     const height = canvas.clientHeight
@@ -211,13 +134,7 @@ async function buildRoom(
     const ratio = Math.min(window.devicePixelRatio, 2)
     renderer.setPixelRatio(ratio)
     renderer.setSize(width, height, false)
-    composer.setPixelRatio(ratio)
-    composer.setSize(width, height)
-    bloom.setSize((width * ratio) / 2, (height * ratio) / 2)
-    camera.aspect = width / height
-    camera.updateProjectionMatrix()
-    wide = Math.max(5.95 / 2 / HALF_VIEW, 8.35 / 2 / HALF_VIEW / camera.aspect) + 0.3
-    close = 4.1 / 2 / HALF_VIEW / camera.aspect + 0.55
+    scenery.resize(width, height, ratio)
   }
   const sizes = new ResizeObserver(resize)
   sizes.observe(canvas)
@@ -240,9 +157,6 @@ async function buildRoom(
   let mouseHere = false
   const mouse = new THREE.Vector2()
   const ray = new THREE.Raycaster()
-  const zone = new THREE.Mesh(new THREE.BoxGeometry(CASE.w + 0.16, CASE_TOP - 0.45, 0.1))
-  zone.position.set(CASE.x, (CASE_TOP + 0.6) / 2, CASE.d)
-  zone.updateMatrixWorld()
 
   // ---------- moving a book ----------
   const setCursor = () => {
@@ -250,7 +164,7 @@ async function buildRoom(
   }
   /** Shows the books as they would be with the held one there; a full shelf changes nothing. */
   const aim = (row: number, middle: number) => {
-    const next = held && moveOnShelves(held.base, held.book, row, middle, shelfSpace)
+    const next = held && moveOnShelves(held.base, held.book, row, middle, space)
     if (held && next) {
       held.places = next
       books.arrange(standing, next)
@@ -270,13 +184,13 @@ async function buildRoom(
   /** Keeps new places, and has them saved. */
   const keepPlaces = (places: readonly BookPlace[]) => {
     spots = places
-    host?.onArrange(chosenPlaces(ids, places))
+    host?.onArrange(chosenPlaces(ids, places, name))
   }
   /** Takes the held book out of the bookcase; the page then shows the others. */
   const takeOut = () => {
     const id = held && ids[held.book]
     putDown(false)
-    host?.onArrange(chosenPlaces(ids, spots).filter((place) => place.id !== id))
+    host?.onArrange(chosenPlaces(ids, spots, name).filter((place) => place.id !== id))
   }
   /** Turns the book held by the mouse, which goes on moving. Out of the bookcase, nothing limits it. */
   const turnInHand = (hand: Held) => {
@@ -288,7 +202,7 @@ async function buildRoom(
     // Over a full shelf, the last place found may still have the old pose.
     const places = hand.places.map((place, i) => (i === book ? { ...place, pose: now.pose, level: 0 } : place))
     const onCase = underMouse().onCase
-    const next = onCase ? turnOnShelf(places, book, shelfSpace) : places
+    const next = onCase ? turnOnShelf(places, book, space) : places
     if (onCase && next === places) {
       host?.onNoRoom(true)
       return
@@ -309,7 +223,7 @@ async function buildRoom(
     if (held) {
       const { book, places } = held
       const row = places[book]?.row ?? 0
-      const next = turnOnShelf(places, book, shelfSpace)
+      const next = turnOnShelf(places, book, space)
       const pose = next[book]?.pose
       if (next === places) {
         host?.onNoRoom(true)
@@ -322,7 +236,7 @@ async function buildRoom(
       host?.onGesture('turnBook')
       return held.places
     }
-    const next = turnOnShelf(spots, index, shelfSpace)
+    const next = turnOnShelf(spots, index, space)
     if (next === spots) {
       host?.onNoRoom(true)
       return null
@@ -434,12 +348,16 @@ async function buildRoom(
       mouseHere = false
     }
   }
+  const isIn = ({ left, right, bottom, top }: Area, { x, y }: THREE.Vector3) =>
+    x > left && x < right && y > bottom && y < top
   const underMouse = (): { onCase: boolean; book: number | null } => {
     if (!mouseHere) {
       return { onCase: false, book: null }
     }
-    ray.setFromCamera(mouse, camera)
-    if (ray.intersectObject(zone, false).length === 0) {
+    // Once close, or with a book in hand, all the bookcase counts.
+    const areas = inside || held || shelving.areas.length === 0 ? [shelving.whole] : shelving.areas
+    const point = pointAtDepth(shelving.front, corner)
+    if (!areas.some((area) => isIn(area, point))) {
       return { onCase: false, book: null }
     }
     for (const { object } of ray.intersectObjects(books.shelf.children, true)) {
@@ -450,8 +368,13 @@ async function buildRoom(
     }
     return { onCase: true, book: null }
   }
-  /** Tells if the mouse is between the two sides of the bookcase, at any height. */
-  const beforeCase = () => Math.abs(pointAtDepth(CASE.d, corner).x - CASE.x) < CASE.w / 2
+  /** Speed of the camera that the mouse asks for, at the edges of the view; 0 where the camera can go no further. */
+  const scroll = (): THREE.Vector2 => {
+    speed.set(scenery.sideways ? scrollSpeed(mouse.x) : 0, scrollSpeed(mouse.y))
+    further.copy(goal).addScaledVector(speed, 0.01)
+    scenery.keepAlong(further)
+    return speed
+  }
   const click = (event: MouseEvent) => {
     followMouse(event)
     if (justMoved) {
@@ -523,8 +446,8 @@ async function buildRoom(
       setHovered(null) // its tag would hide the shelves
       const { grip } = held
       if (grip) {
-        const at = pointAtDepth(0.5, corner)
-        const { row, middle } = placeAt(at.x + grip.x, at.y + grip.y)
+        const at = pointAtDepth(shelving.line, corner)
+        const { row, middle } = placeAt(shelving, at.x + grip.x, at.y + grip.y)
         if (underMouse().onCase) {
           const before = held.places[held.book]?.row
           if (aim(row, middle) && row !== before) {
@@ -543,63 +466,54 @@ async function buildRoom(
       return
     }
     const { onCase, book } = underMouse()
-    // Close to the top or to the bottom, the camera shows more than the
-    // bookcase: the mouse that moves it there must not send it away.
-    const stays = onCase || (inside && mouseHere && scrollSpeed(mouse.y) !== 0 && beforeCase())
-    undecided = stays === inside ? 0 : undecided + seconds
-    if (undecided > motion.hesitation) {
+    // Close to its edges, the camera shows more than the bookcase: the mouse
+    // that moves it there must not send it away.
+    const edge = !onCase && inside && mouseHere && scroll().lengthSq() > 0
+    const patience = edge ? scenery.patience(pointAtDepth(shelving.front, corner), further.distanceTo(goal) > 1e-6) : 0
+    undecided = onCase === inside || patience === Infinity ? 0 : undecided + seconds
+    if (undecided > Math.max(motion.hesitation, patience)) {
       undecided = 0
-      setInside(stays)
+      setInside(onCase)
     }
     setHovered(book)
   }
 
   // ---------- one image ----------
-  const { lerp, clamp } = THREE.MathUtils
+  const { clamp } = THREE.MathUtils
   let approach = 0 // 0 = the whole room, 1 = close to the books
-  let height = 2.4 // of the camera along the shelves
-  let heightGoal = height
+  const at = new THREE.Vector2(0, 2.4) // the point of the shelves in front of the camera
+  const goal = at.clone()
+  const speed = new THREE.Vector2()
+  const further = new THREE.Vector2()
   let side: TagSide = 'above' // of the paper tag
   const corner = new THREE.Vector3()
   /** Share of a move done in some time. */
   const step = (speed: number, seconds: number) => (still ? 1 : 1 - Math.exp(-seconds * speed))
 
-  /** Keeps the camera along the shelves. */
-  const alongShelves = (y: number) => {
-    const halfHeight = HALF_VIEW * (close - 0.5)
-    const low = CASE.bottom + halfHeight - 0.12
-    return clamp(y, low, Math.max(low, CASE_TOP - halfHeight + 0.8))
-  }
   /** The camera is about to come closer: what is under the mouse stays under it. */
   const approachMouse = () => {
     if (mouseHere) {
-      const { y } = pointAtDepth(0.5, corner)
-      heightGoal = alongShelves(y - mouse.y * HALF_VIEW * (close - 0.5))
+      const { x, y } = pointAtDepth(shelving.line, corner)
+      goal.set(x - mouse.x * scenery.half.x, y - mouse.y * scenery.half.y)
+      scenery.keepAlong(goal)
       if (approach < 0.01) {
-        height = heightGoal // not seen from afar
+        at.copy(goal) // not seen from afar
       }
     }
   }
 
   const moveCamera = (seconds: number) => {
     approach += ((inside ? 1 : 0) - approach) * step(motion.approach, seconds)
-    const target = pointed === null ? undefined : standing[pointed]?.home.y
-    if (target !== undefined) {
-      heightGoal = target
+    const target = pointed === null ? undefined : standing[pointed]?.home
+    if (target) {
+      goal.copy(target)
     } else if (mouseHere && inside && approach > 0.9) {
       // Still while the mouse is on the books: only the edges of the view move it.
-      heightGoal += scrollSpeed(mouse.y) * seconds
+      goal.addScaledVector(scroll(), seconds)
     }
-    heightGoal = alongShelves(heightGoal)
-    height += (heightGoal - height) * step(motion.climb, seconds)
-    const s = approach * approach * (3 - 2 * approach)
-    camera.position.set(
-      lerp(0.1, CASE.x, s),
-      lerp(3.05, height + 0.18, s),
-      lerp(wide, close, s),
-    )
-    camera.lookAt(lerp(0.1, CASE.x, s), lerp(2.36, height, s), 0.25)
-    camera.updateMatrixWorld()
+    scenery.keepAlong(goal)
+    at.lerp(goal, step(motion.climb, seconds))
+    scenery.pose(approach * approach * (3 - 2 * approach), at)
   }
 
   const moveBooks = (seconds: number) => {
@@ -626,8 +540,8 @@ async function buildRoom(
         book.drop * book.drop * 0.45
       if (inHand?.grip) {
         inHand.grip.lerp(inHand.gripGoal, shift)
-        const at = pointAtDepth(group.position.z, corner)
-        middle.set(at.x + inHand.grip.x, at.y + inHand.grip.y)
+        const hand = pointAtDepth(group.position.z, corner)
+        middle.set(hand.x + inHand.grip.x, hand.y + inHand.grip.y)
       } else {
         const lift = inHand ? up : 0
         const dx = home.x - middle.x
@@ -651,7 +565,7 @@ async function buildRoom(
       const there = (1 - book.carry) * (1 - Math.min(1, left / motion.shadeFrom))
       shade.position.set(middle.x + shadeFrom.x, middle.y + shadeFrom.y, shade.position.z)
       shade.material.opacity = bookShape.shade * there
-      shade.visible = there > 0
+      shade.visible = scenery.bookKit.shadeAt !== null && there > 0
       sliding ||= inHand !== null || book.carry > 0
     })
     if (sliding) {
@@ -687,17 +601,11 @@ async function buildRoom(
     moveCamera(seconds)
     moveBooks(seconds)
     books.followCamera(camera, canvas.clientWidth, canvas.clientHeight)
-    night.move(t)
-    burning.move(t)
-    grain.value = t
-    const level = flicker(t)
-    materials.fireLevel.value = level
-    fire.intensity = lamps.fire.power * level
     const book = hovered === null ? undefined : standing[hovered]
     if (host && book) {
       moveTag(host.tag, book)
     }
-    composer.render(seconds)
+    scenery.draw(t, seconds, standing)
   }
 
   // ---------- what the page uses ----------
@@ -736,7 +644,7 @@ async function buildRoom(
     showBooks: (list) => {
       const key = JSON.stringify(list.map(({ id, title, authors, pageCount, coverUrl }) => [id, title, authors, pageCount, coverUrl]))
       // Every book has a place: the page leaves out those without room.
-      const next = arrangeBooks(list.map(sized), shelfSpace).flatMap((place) => place ?? [])
+      const next = arrangeBooks(list.map(sized), space).flatMap((place) => place ?? [])
       const sameWidths = next.every(({ width }, i) => Math.abs(width - (standing[i]?.width ?? 0)) < 1e-9)
       if (key === shownKey && sameWidths) {
         if (JSON.stringify(next) !== JSON.stringify(spots)) {
@@ -764,7 +672,7 @@ async function buildRoom(
       }
       renderer.shadowMap.needsUpdate = true
     },
-    showRug: materials.dressRug,
+    showRug: scenery.dressRug,
     pointAt: (index) => {
       pointed = index
     },
@@ -777,13 +685,28 @@ async function buildRoom(
       if (!held || !place) {
         return null
       }
-      const { minWidth, length } = shelfSpace
-      const edge = place.room / 2 - minWidth
-      held.aimed = clamp(held.aimed + right * minWidth, edge, length - edge)
+      const { minWidth } = space
+      const half = place.room / 2
+      const { left = 0, length = 0 } = shelving.shelves[place.row] ?? {}
+      const wanted = held.aimed + right * minWidth
+      const x = left + clamp(wanted, half, length - half) // along the room
+      // Past the end of a shelf: the one beside it, if there is one.
+      const over = right !== 0 && (wanted < half - minWidth || wanted > length - half + minWidth)
+      const way = { right: over ? right : 0, down }
+      held.aimed = clamp(wanted, half - minWidth, length - half + minWidth)
+      if (!over && down === 0) {
+        aim(place.row, held.aimed)
+        return held.places
+      }
       // A full shelf is jumped over.
-      let row = place.row + down
-      while (!aim(row, held.aimed) && down !== 0 && row > 0 && row < shelfSpace.rows - 1) {
-        row += down
+      let row = shelfBeside(shelving, place.row, x, way)
+      while (row !== undefined) {
+        const next = x - (shelving.shelves[row]?.left ?? 0)
+        if (aim(row, next)) {
+          held.aimed = next
+          break
+        }
+        row = shelfBeside(shelving, row, x, way)
       }
       return held.places
     },
@@ -794,9 +717,7 @@ async function buildRoom(
       sizes.disconnect()
       canvas.removeEventListener('webglcontextlost', lost)
       books.show([], [])
-      reflections.dispose()
-      bloom.dispose()
-      composer.dispose()
+      scenery.dispose()
       renderer.dispose()
       // Gives everything left (pictures, shapes) back at once.
       renderer.forceContextLoss()

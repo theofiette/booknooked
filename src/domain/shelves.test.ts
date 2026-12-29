@@ -3,7 +3,7 @@ import { createBook } from './book'
 import { arrangeBooks, booksThatFit, describePlace, fitsWith, moveOnShelves, placeOnShelves, spineTitle, tagLines, turnOnShelf, varyNeighbours, type BookPlace, type Pose } from './shelves'
 import type { Book } from './types'
 
-const space = { length: 100, rows: 2, minWidth: 10, maxWidth: 30, gap: 0, leanRoom: 20, clearance: 45 }
+const space = { lengths: [100, 100], minWidth: 10, maxWidth: 30, gap: 0, leanRoom: 20, clearance: 45 }
 const size = { height: 40, depth: 30 }
 
 describe('placeOnShelves', () => {
@@ -19,6 +19,12 @@ describe('placeOnShelves', () => {
   it('goes on to the next shelf when one is full', () => {
     const places = placeOnShelves([700, 700, 700, 700], space)
     expect(places.map((p) => [p?.left, p?.row])).toEqual([[0, 0], [30, 0], [60, 0], [0, 1]])
+  })
+
+  it('fills shelves of different lengths, each up to its own end', () => {
+    const uneven = { ...space, lengths: [40, 100, 60] }
+    const places = placeOnShelves([700, 700, 700, 700, 700, 700, 700], uneven)
+    expect(places.map((p) => p && [p.left, p.row])).toEqual([[0, 0], [0, 1], [30, 1], [60, 1], [0, 2], [30, 2], undefined])
   })
 
   it('keeps the size of the books: those without room get no place', () => {
@@ -63,6 +69,13 @@ describe('arrangeBooks', () => {
     expect(seen([0, 0.9], [0, 0.85])).toEqual([[0, 80], [0, 60]])
   })
 
+  it('reads a place saved as a share of its own shelf', () => {
+    const uneven = { ...space, lengths: [40, 200] }
+    expect(arrangeBooks(books([0, 0.25], [1, 0.25]), uneven).map((p) => p?.left)).toEqual([10, 50])
+    // No room for a third book of 20 on the short shelf.
+    expect(arrangeBooks(books([0, 0], [0, 0.5], [0, 0.6]), uneven).map((p) => p?.row)).toEqual([0, 0, 1])
+  })
+
   it('closes the gaps when there is no room left', () => {
     const full = Array.from({ length: 4 }, (): [number, number] => [1, 0])
     const places = seen([0, 0], [0, 0.4], [0, 0.8], ...full, null, null, null)
@@ -104,7 +117,7 @@ describe('the books of a full year', () => {
         const all = arrangeBooks(books.map(sized), tight).filter((place) => place !== undefined)
         const places = arrangeBooks(inside.map(sized), tight)
         expect(places).toEqual(all)
-        expect(all.every((p) => p.left >= 0 && p.left + p.room <= tight.length + 1e-6 && p.row < tight.rows)).toBe(true)
+        expect(all.every((p) => p.left >= 0 && p.left + p.room <= (tight.lengths[p.row] ?? 0) + 1e-6)).toBe(true)
       }
     }
   })
@@ -154,7 +167,7 @@ describe('moveOnShelves', () => {
       places.forEach(({ row, left, width }, i) => {
         const moved = moveOnShelves(places, i, row, left + width, tight)
         expect(moved?.[i]?.row).toBe(row)
-        expect(moved?.every((p) => p.left >= 0 && p.left + p.room <= tight.length + 1e-6)).toBe(true)
+        expect(moved?.every((p) => p.left >= 0 && p.left + p.room <= (tight.lengths[p.row] ?? 0) + 1e-6)).toBe(true)
       })
     }
   })
