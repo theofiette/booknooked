@@ -6,7 +6,7 @@ import { bookPath } from '../app/routes'
 import { BookForm } from '../components/BookForm'
 import { BookSearchForm } from '../components/BookSearchForm'
 import { TextButton } from '../components/Button'
-import { Field, Select } from '../components/Field'
+import { Field, Input, Select } from '../components/Field'
 import { Icon } from '../components/Icon'
 import { PageTitle } from '../components/PageTitle'
 import { SearchResultList } from '../components/SearchResultList'
@@ -20,6 +20,7 @@ import {
   type BookFormValues,
 } from '../domain/bookForm'
 import { findDuplicate } from '../domain/duplicates'
+import { dayOf, isDay, isEndPossible, LATE_END } from '../domain/readingDates'
 import { isBookStatus, STATUS_LABELS } from '../domain/status'
 import { BOOK_STATUSES, type BookStatus } from '../domain/types'
 import { useBooks } from '../hooks/useBooks'
@@ -54,7 +55,8 @@ type SearchState =
 // (title and/or author) with its results, 20 more each time the user
 // scrolls to the bottom (100 at most), and a "Saisie manuelle" link.
 // A click on a result saves that book at once, with the status chosen in
-// « Ajouter en » (« voulu » at first), and marks it « Ajouté », a link to
+// « Ajouter en » (« a_lire » at first; « lu » also asks for the last day of
+// this book, optional), and marks it « Ajouté », a link to
 // its page, with « Annuler » beside it, so several books can be added in
 // a row; manual entry shows the book form, with the typed title and
 // author. A book already in the library cannot
@@ -71,7 +73,10 @@ export function AddBookPage() {
   const [query, setQuery] = useState<BookSearchQuery>({ title: initial.title, author: initial.author })
   const [typed, setTyped] = useState<BookSearchQuery>(query) // not searched yet
   const [status, setStatus] = useState<BookStatus>(initial.status)
+  const [endDate, setEndDate] = useState('') // of the next book added as « lu »
   const statusId = useId()
+  const endDateId = useId()
+  const possibleEnd = !isDay(endDate) || isEndPossible(status, endDate, dayOf(new Date()))
   const [search, setSearch] = useState<SearchState>({ kind: isSearchable(query) ? 'loading' : 'idle' })
   const [form, setForm] = useState<BookFormValues | null>(null)
   const [saving, setSaving] = useState(false)
@@ -181,7 +186,8 @@ export function AddBookPage() {
     setAdding((s) => new Set(s).add(id))
     setAddFailed((s) => without(s, id))
     try {
-      const book = await addBook(bookInputFromSource(result, status))
+      const book = await addBook(bookInputFromSource(result, status, endDate))
+      setEndDate('') // the next book was not finished the same day
       setAdded((m) => new Map(m).set(id, book.id))
     } catch (error) {
       // A duplicate shows as « Déjà dans la bibliothèque » by itself.
@@ -357,11 +363,17 @@ export function AddBookPage() {
                 ))}
               </Select>
             </Field>
+            {status === 'lu' && (
+              <Field label="Terminé le" htmlFor={endDateId} error={possibleEnd ? undefined : LATE_END}>
+                <Input id={endDateId} type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+              </Field>
+            )}
           </StatusChoice>
           <SearchResultList
             results={search.results}
             canSelect={(result) =>
               books !== undefined &&
+              possibleEnd &&
               !adding.has(result.googleBooksId) &&
               !added.has(result.googleBooksId) &&
               !findDuplicate(result, books)
@@ -406,6 +418,9 @@ const Message = styled.p`
 
 // As wide as its content, not as the page.
 const StatusChoice = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing.md};
   align-self: flex-start;
 `
 

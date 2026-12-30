@@ -2,24 +2,22 @@ import type { ReactNode } from 'react'
 import styled, { css, keyframes, useTheme } from 'styled-components'
 import type { PaperKind } from '../domain/types'
 import { pickAt } from '../domain/variety'
+import { useFinishSound } from '../hooks/useSound'
 import { capsLabel } from '../theme/mixins'
 import type { AppTheme } from '../theme/theme'
-import { EngravedFrame } from './EngravedFrame'
 
 // Notebook
 // Inputs: children, the papers; read, true when the book is « lu »: the
 // « LU » stamp is in the top right corner; justRead, true when it has just been
 // finished: the stamp is then put down with a short movement.
-// Output: a ring-bound page with small dots. In the whimsical look, it has an
-// engraved border.
-// Effects: none.
+// Output: a ring-bound page with small dots.
+// Effects: sound of success, when the stamp is put down.
 export function Notebook({ read, justRead, children }: { read: boolean; justRead: boolean; children: ReactNode }) {
-  const { whimsical } = useTheme()
+  useFinishSound(read && justRead, useTheme().motion.stampLands)
   return (
     <Binding aria-label="Fiche de lecture">
       <Rings aria-hidden="true" />
       <Page>
-        {whimsical && <EngravedFrame of="notebook" />}
         {read && (
           <Stamp $animated={justRead} aria-hidden="true">
             LU
@@ -158,7 +156,7 @@ const Paper = styled.div<{ $kind: PaperKind; $color: string }>`
 // PaperHeading
 // Inputs: children, the name of the section. Output: a heading written as
 // a field name, in spaced capitals. Effects: none.
-export const PaperHeading = styled.h3`
+export const PaperHeading = styled.h2`
   ${capsLabel}
   flex: 1;
   margin: 0;

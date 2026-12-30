@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DRAFT_PREFIX, type DraftStorage } from '../services/drafts'
+import { DRAFT_PREFIX, keepDraft, type DraftStorage } from '../services/drafts'
 import { addBook, getBook } from './books'
 import { db, openDatabase } from './database'
 import { restoreDrafts } from './drafts'
+import { addImage } from './images'
 
 beforeEach(async () => {
   await db.delete()
@@ -48,6 +49,29 @@ describe('restoreDrafts', () => {
     await restoreDrafts(memoryStorage(entries))
     expect(entries.size).toBe(0)
     expect((await getBook(book.id))?.sheet).toEqual(book.sheet)
+  })
+
+  it('puts back the libraries, and an emptied field too', async () => {
+    const book = await addBook({ title: 'A', authors: [] })
+    const storage = memoryStorage(new Map())
+    keepDraft({ bookId: book.id, field: 'libraries', text: ' Italie ' }, storage)
+    await restoreDrafts(storage)
+    expect((await getBook(book.id))?.libraries).toBe('Italie')
+    keepDraft({ bookId: book.id, field: 'libraries', text: '' }, storage)
+    await restoreDrafts(storage)
+    expect((await getBook(book.id))?.libraries).toBeUndefined()
+    expect(storage.length).toBe(0)
+  })
+
+  it('puts back the caption of a picture', async () => {
+    const book = await addBook({ title: 'A', authors: [] })
+    const imageId = await addImage(book.id, 'data:image/webp;base64,x')
+    const storage = memoryStorage(new Map())
+    keepDraft({ bookId: book.id, captionOf: imageId, text: ' Carte ' }, storage)
+    keepDraft({ bookId: book.id, captionOf: 'gone', text: 'x' }, storage)
+    await restoreDrafts(storage)
+    expect((await getBook(book.id))?.sheet.images?.map((i) => i.caption)).toEqual(['Carte'])
+    expect(storage.length).toBe(0)
   })
 
   it('keeps a draft that could not be saved', async () => {

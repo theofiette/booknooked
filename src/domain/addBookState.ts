@@ -23,7 +23,7 @@ const PARAMS = {
 /**
  * Reads the page state from the address.
  * In: the query parameters. Out: the state; a missing text is empty, a
- * missing or unknown status is « voulu ». Effects: none.
+ * missing or unknown status is « a_lire ». Effects: none.
  */
 export function parseAddBookState(params: URLSearchParams): AddBookState {
   const status = params.get(PARAMS.status) ?? ''

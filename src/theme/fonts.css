@@ -33,7 +33,7 @@
   src: url('./fonts/courier-prime-latin-700-normal.woff2') format('woff2');
 }
 
-/* The old printed letters of the whimsical look. The browser only fetches
+/* The old printed letters of the titles and tabs. The browser only fetches
    them once something on the page uses them. */
 
 @font-face {

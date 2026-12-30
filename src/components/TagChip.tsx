@@ -86,43 +86,11 @@ const ToggleTilt = styled.button<{ $name: string }>`
   cursor: pointer;
 `
 
-/** Cut of each paper shape. */
-const shapeStyles: Readonly<Record<TagShape, ReturnType<typeof css>>> = {
-  circle: css`
-    border-radius: ${({ theme }) => theme.radii.pill};
-  `,
-  square: css`
-    -webkit-mask: ${({ theme }) => theme.edges.tagTicket};
-    mask: ${({ theme }) => theme.edges.tagTicket};
-  `,
-  star: css`
-    clip-path: ${({ theme }) => theme.edges.tagTorn};
-  `,
-  triangle: css`
-    padding: ${({ theme }) => theme.layout.tagLabelPadding};
-    clip-path: ${({ theme }) => theme.edges.tagLabel};
-
-    &::after {
-      content: '';
-      position: absolute;
-      top: 50%;
-      left: ${({ theme }) => theme.layout.tagEyeletLeft};
-      width: ${({ theme }) => theme.layout.tagEyelet};
-      height: ${({ theme }) => theme.layout.tagEyelet};
-      border-radius: ${({ theme }) => theme.radii.pill};
-      background: ${({ theme }) => theme.surface.windowSolid};
-      transform: translateY(-50%);
-    }
-  `,
-}
-
-/** What the whimsical look adds to each shape: a stitched label with its
- * string, a stitched pill, or a torn paper with a white edge.
+/** Look of each paper shape: a stitched label with its string, a stitched
+ * pill, a stitched label with an eyelet, or a torn paper with a white edge.
  * In: the color of the tag. Out: its styles. Effects: none. */
-const handmadeStyles: Readonly<Record<TagShape, (color: string) => ReturnType<typeof css>>> = {
+const shapeStyles: Readonly<Record<TagShape, (color: string) => ReturnType<typeof css>>> = {
   square: () => css`
-    -webkit-mask: none;
-    mask: none;
     margin-left: ${handmade.stringRoom};
     padding: ${handmade.labelPadding};
     border-radius: ${handmade.labelRadius};
@@ -140,17 +108,33 @@ const handmadeStyles: Readonly<Record<TagShape, (color: string) => ReturnType<ty
     }
   `,
   circle: () => css`
+    border-radius: ${({ theme }) => theme.radii.pill};
     outline: ${handmade.seam};
     outline-offset: ${handmade.seamInset};
   `,
   triangle: () => css`
+    padding: ${({ theme }) => theme.layout.tagLabelPadding};
+    clip-path: ${({ theme }) => theme.edges.tagLabel};
     outline: ${handmade.seam};
     outline-offset: ${handmade.seamInset};
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: ${({ theme }) => theme.layout.tagEyeletLeft};
+      width: ${({ theme }) => theme.layout.tagEyelet};
+      height: ${({ theme }) => theme.layout.tagEyelet};
+      border-radius: ${({ theme }) => theme.radii.pill};
+      background: ${({ theme }) => theme.surface.windowSolid};
+      transform: translateY(-50%);
+    }
   `,
   star: (color) => css`
     isolation: isolate;
     padding: ${handmade.tornPadding};
     background: ${handmade.tornEdge};
+    clip-path: ${({ theme }) => theme.edges.tagTorn};
 
     &::before {
       content: '';
@@ -180,7 +164,5 @@ export const TagPaper = styled.span<{ $color: string; $shape: TagShape; $pale?: 
   font-size: ${({ theme }) => theme.fontSizes.small};
   overflow-wrap: anywhere;
   transition: background ${({ theme }) => theme.motion.fade};
-  ${({ $shape }) => shapeStyles[$shape]}
-  ${({ theme, $color, $shape, $pale }) =>
-    theme.whimsical && handmadeStyles[$shape](paperColor(theme, $color, $pale))}
+  ${({ theme, $color, $shape, $pale }) => shapeStyles[$shape](paperColor(theme, $color, $pale))}
 `

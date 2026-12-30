@@ -8,6 +8,7 @@ import {
   type BookFormErrors,
   type BookFormValues,
 } from '../domain/bookForm'
+import { dayOf } from '../domain/readingDates'
 import { isBookStatus, STATUS_LABELS } from '../domain/status'
 import { BOOK_STATUSES, type Book } from '../domain/types'
 import { BookCover } from './BookCover'
@@ -23,7 +24,7 @@ import { Field, Input, Select, TextArea } from './Field'
 // « Annuler » in edit mode; duplicateLinkState, handed to the page of the
 // existing book, for its « Retour » (optional).
 // Output: every field of the book (prefilled or empty), the starting
-// status when adding, and "Enregistrer". When a duplicate exists, the
+// status when adding (with its last day for a book already read), and "Enregistrer". When a duplicate exists, the
 // button is disabled and a message links to the existing book. Errors
 // appear after the first save attempt. When adding, the cursor starts in
 // the title.
@@ -53,6 +54,7 @@ export function BookForm({
     title: useId(),
     authors: useId(),
     status: useId(),
+    endDate: useId(),
     coverUrl: useId(),
     pageCount: useId(),
     language: useId(),
@@ -67,7 +69,7 @@ export function BookForm({
     const next = { ...values, [field]: text }
     onChange(next)
     if (attempted) {
-      setErrors(validateBookForm(next))
+      setErrors(validateBookForm(next, dayOf(new Date())))
     }
   }
 
@@ -76,7 +78,7 @@ export function BookForm({
   // Effects: shows the errors, or calls onSubmit when the form is valid.
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const found = validateBookForm(values)
+    const found = validateBookForm(values, dayOf(new Date()))
     setErrors(found)
     setAttempted(true)
     if (Object.keys(found).length === 0 && !duplicate) {
@@ -112,6 +114,7 @@ export function BookForm({
                 onChange={(e) => {
                   if (isBookStatus(e.target.value)) {
                     onChange({ ...values, status: e.target.value })
+                    setErrors({ ...errors, endDate: undefined })
                   }
                 }}
               >
@@ -121,6 +124,16 @@ export function BookForm({
                   </option>
                 ))}
               </Select>
+            </Field>
+          )}
+          {mode === 'add' && values.status === 'lu' && (
+            <Field label="Terminé le" htmlFor={ids.endDate} error={errors.endDate}>
+              <Input
+                id={ids.endDate}
+                type="date"
+                value={values.endDate ?? ''}
+                onChange={(e) => update('endDate', e.target.value)}
+              />
             </Field>
           )}
         </Fields>

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createBook, type NewBookInput } from './book'
 import {
   authorSortKey,
+  changeTab,
   defaultBookListState,
   emptyFilters,
   formatRating,
@@ -11,6 +12,7 @@ import {
   parseBookListState,
   serializeBookListState,
   sortBooks,
+  sortsOf,
   tabCounts,
   visibleBooks,
   type BookListState,
@@ -214,5 +216,22 @@ describe('address state', () => {
   it('ignores unknown or malformed values', () => {
     const state = parseBookListState(new URLSearchParams('statut=lol&tri=price&tags=,a,,a'))
     expect(state).toEqual({ ...defaultBookListState(), filters: { ...emptyFilters(), tagIds: ['a'] } })
+  })
+})
+
+describe('reading order', () => {
+  it('is only offered for the books to read, and by default', () => {
+    expect(sortsOf('a_lire').map((s) => s.key)).toContain('plan')
+    expect(sortsOf('lu').map((s) => s.key)).not.toContain('plan')
+    expect(parseBookListState(new URLSearchParams('statut=a_lire')).sort).toBe('plan')
+    expect(parseBookListState(new URLSearchParams('statut=lu&tri=plan')).sort).toBe('createdAt')
+  })
+
+  it('comes with the TBR tab and leaves with it', () => {
+    const lus: BookListState = { ...defaultBookListState(), tab: 'lu', sort: 'title' }
+    const tbr = changeTab(lus, 'a_lire')
+    expect(tbr.sort).toBe('plan')
+    expect(changeTab(tbr, 'lu').sort).toBe('createdAt')
+    expect(changeTab(lus, 'tous').sort).toBe('title')
   })
 })

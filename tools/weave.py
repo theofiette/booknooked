@@ -1,8 +1,9 @@
 """Weaves the fabric textures of the background (src/theme/textures/).
 
 The wool is computed thread by thread, like on a real loom: the twill rule
-says which of the warp and the weft is on top at each crossing. The texture
-tiles. Run it again only to change the fabric; it needs numpy and Pillow.
+says which of the warp and the weft is on top at each crossing. The velvet
+is a brushed pile. The textures tile. Run it again only to change a fabric; it
+needs numpy and Pillow.
 
 Usage: python3 tools/weave.py src/theme/textures
 """
@@ -69,6 +70,19 @@ def weave(threads, seed, weft, herringbone):
     return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
 
 
+def velvet(size, seed):
+    """Red velvet: a short pile, brushed one way or the other, without shine."""
+    rng = np.random.default_rng(seed)
+    big, small = smooth_noise(rng, size, size, 58, 72), smooth_noise(rng, size, size, 17, 25)
+    brushed = np.tanh(1.3 * (big + 0.35 * small))
+    creases = smooth_noise(rng, size, size, 6.5, 11)
+    t = np.clip(0.42 + 0.15 * brushed + 0.045 * creases, 0, 1)[..., None]
+    dark, middle, light = (np.array(c, dtype=np.float32) for c in ((36, 7, 14), (70, 15, 25), (106, 32, 42)))
+    img = np.where(t < 0.5, dark + (middle - dark) * t * 2, middle + (light - middle) * (t - 0.5) * 2)
+    pile = smooth_noise(rng, size, size, 1.6, 0.8) * 0.1 + smooth_noise(rng, size, size, 0.5, 0.5) * 0.09
+    return Image.fromarray(np.clip(img * (1 + pile[..., None]), 0, 255).astype(np.uint8))
+
+
 def folds(w, h):
     """Soft folds of a blanket: a grey picture stretched over the window."""
     rng = np.random.default_rng(4)
@@ -84,4 +98,5 @@ if __name__ == '__main__':
     out = sys.argv[1]
     # Herringbone: a light warp and a dark weft, so that the zigzag shows.
     weave(['moss'] * 160, 30, herringbone=10, weft=['pine'] * 160).save(f'{out}/chevrons-foret.webp', quality=72, method=6)
+    velvet(1600, 1).save(f'{out}/velours-rouge.webp', quality=78, method=6)
     folds(480, 300).save(f'{out}/plis.webp', quality=80, method=6)

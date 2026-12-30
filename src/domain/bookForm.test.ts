@@ -13,11 +13,11 @@ import {
 } from './bookForm'
 
 describe('emptyBookForm', () => {
-  it('starts empty with the default status voulu', () => {
+  it('starts empty with the default status a_lire', () => {
     const values = emptyBookForm()
     expect(values.title).toBe('')
     expect(values.googleBooksId).toBeUndefined()
-    expect(values.status).toBe('voulu')
+    expect(values.status).toBe('a_lire')
   })
 })
 
@@ -42,7 +42,7 @@ describe('bookFormFromSource', () => {
       language: 'en',
       publishedDate: '1990',
       description: 'Armageddon.',
-      status: 'voulu',
+      status: 'a_lire',
     })
   })
 
@@ -78,11 +78,18 @@ describe('parsePageCount', () => {
 
 describe('validateBookForm', () => {
   it('requires a title', () => {
-    expect(validateBookForm({ ...emptyBookForm(), title: '  ' }).title).toBeTruthy()
-    expect(validateBookForm({ ...emptyBookForm(), title: 'Dune' })).toEqual({})
+    expect(validateBookForm({ ...emptyBookForm(), title: '  ' }, '2026-12-30').title).toBeTruthy()
+    expect(validateBookForm({ ...emptyBookForm(), title: 'Dune' }, '2026-12-30')).toEqual({})
   })
+  it('rejects the end of a book read that is still to come', () => {
+    const read = { ...emptyBookForm(), title: 'A', status: 'lu', endDate: '2026-12-31' } as const
+    expect(validateBookForm(read, '2026-12-30').endDate).toBeDefined()
+    expect(validateBookForm(read, '2026-12-31')).toEqual({})
+    expect(validateBookForm({ ...read, status: 'a_lire' }, '2026-12-30')).toEqual({})
+  })
+
   it('rejects an invalid page count', () => {
-    expect(validateBookForm({ ...emptyBookForm(), title: 'Dune', pageCount: 'x' }).pageCount).toBeTruthy()
+    expect(validateBookForm({ ...emptyBookForm(), title: 'Dune', pageCount: 'x' }, '2026-12-30').pageCount).toBeTruthy()
   })
 })
 
@@ -116,7 +123,7 @@ describe('bookFormToInput', () => {
 })
 
 describe('bookInputFromSource', () => {
-  it('saves a search result as is, with the status voulu', () => {
+  it('saves a search result as is, with the status a_lire', () => {
     expect(
       bookInputFromSource({
         googleBooksId: 'g1',
@@ -134,12 +141,20 @@ describe('bookInputFromSource', () => {
       language: 'fr',
       publishedDate: undefined,
       description: undefined,
-      status: 'voulu',
+      status: 'a_lire',
     })
   })
 
   it('takes the status chosen above the results', () => {
     expect(bookInputFromSource({ title: 'Dune', authors: [] }, 'lu').status).toBe('lu')
+  })
+
+  it('keeps the last day of a book already read, once it is fully typed', () => {
+    const dune = { title: 'Dune', authors: [] }
+    expect(bookInputFromSource(dune, 'lu', '2026-03-15').endDate).toBe('2026-03-15')
+    expect(bookInputFromSource(dune, 'lu', '0202-03-15').endDate).toBeUndefined()
+    expect(bookInputFromSource(dune, 'lu', '').endDate).toBeUndefined()
+    expect(bookInputFromSource(dune, 'a_lire', '2026-03-15').endDate).toBeUndefined()
   })
 })
 

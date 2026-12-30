@@ -1,4 +1,5 @@
-// Drafts of the reading sheets: every text being typed, copied at once in
+// Drafts of a book's page: every text being typed that saves by itself (reading
+// sheet, captions of its pictures, libraries), copied at once in
 // this browser (localStorage). The database takes a moment to save, and a
 // save under way is lost when the app is closed; localStorage is written
 // before the next key. A draft is erased as soon as its text is in the
@@ -7,23 +8,31 @@
 /** Start of the name of each localStorage entry; one entry per text. */
 export const DRAFT_PREFIX = 'booknooked.draft:'
 
+/** Where a text belongs: a block of a paper, the caption of a picture, or the
+ * libraries that have the book. */
+export type DraftPlace =
+  | { bookId: string; paperId: string; blockId: string }
+  | { bookId: string; captionOf: string }
+  | { bookId: string; field: 'libraries' }
+
 /** A text not saved in the database yet, and where it belongs. */
-export interface Draft {
-  bookId: string
-  paperId: string
-  blockId: string
-  text: string
-}
+export type Draft = DraftPlace & { text: string }
 
 /** The part of the browser's storage used here (replaced in tests). */
 export type DraftStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>
 
 /**
  * Names the localStorage entry of a draft.
- * In: the ids of the book, paper and block. Out: the name. Effects: none.
+ * In: where the text belongs. Out: the name. Effects: none.
  */
-function entryOf({ bookId, paperId, blockId }: Omit<Draft, 'text'>): string {
-  return `${DRAFT_PREFIX}${JSON.stringify([bookId, paperId, blockId])}`
+function entryOf(place: DraftPlace): string {
+  const ids =
+    'paperId' in place
+      ? [place.bookId, place.paperId, place.blockId]
+      : 'captionOf' in place
+        ? [place.bookId, 'caption', place.captionOf]
+        : [place.bookId, place.field]
+  return `${DRAFT_PREFIX}${JSON.stringify(ids)}`
 }
 
 /**
@@ -107,9 +116,12 @@ function parseDraft(content: string | null): Draft | undefined {
 
 /** Checks a draft. In: any value. Out: true if valid. Effects: none. */
 function isDraft(value: unknown): value is Draft {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  const hasTexts = (...names: string[]) => names.every((name) => typeof Reflect.get(value, name) === 'string')
   return (
-    typeof value === 'object' &&
-    value !== null &&
-    ['bookId', 'paperId', 'blockId', 'text'].every((field) => typeof Reflect.get(value, field) === 'string')
+    hasTexts('bookId', 'text') &&
+    (hasTexts('paperId', 'blockId') || hasTexts('captionOf') || Reflect.get(value, 'field') === 'libraries')
   )
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addNav, bookPath, bottomNav, mainNav, paths } from './routes'
+import { addNav, bookPath, bottomNav, isBookPage, mainNav, paths, sagasPath } from './routes'
 
 describe('routes', () => {
   it('uses the addresses from the project file', () => {
@@ -7,16 +7,22 @@ describe('routes', () => {
       home: '/',
       books: '/livres',
       book: '/livres/:id',
+      goals: '/objectifs',
       timeline: '/chronologie',
       addBook: '/ajouter',
       settings: '/reglages',
     })
   })
 
+  it('shows the sagas in the book list page', () => {
+    expect(sagasPath).toBe('/livres?vue=sagas')
+  })
+
   it('lists the main pages in the sidebar, settings apart at the bottom', () => {
     expect(mainNav.map((item) => item.path)).toEqual([
       '/',
       '/livres',
+      '/objectifs',
       '/chronologie',
     ])
     expect(bottomNav.map((item) => item.path)).toEqual(['/reglages'])
@@ -38,5 +44,10 @@ describe('routes', () => {
 
   it('encodes unsafe characters in a book id', () => {
     expect(bookPath('a/b')).toBe('/livres/a%2Fb')
+  })
+
+  it('tells the page of a book from the others', () => {
+    expect(isBookPage(bookPath('abc'))).toBe(true)
+    expect([paths.home, paths.books, paths.addBook].some(isBookPage)).toBe(false)
   })
 })

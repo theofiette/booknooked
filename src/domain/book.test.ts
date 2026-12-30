@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { applyBookChanges, createBook, emptyReadingSheet, publicationYear, removeUndefined } from './book'
+import { applyBookChanges, createBook, emptyReadingSheet, publicationDate, publicationYear, removeUndefined } from './book'
 
 const NOW = '2026-12-21T10:00:00.000Z'
 const LATER = '2026-12-22T10:00:00.000Z'
 
 describe('createBook', () => {
-  it('fills the defaults: voulu, no tags, empty sheet', () => {
+  it('fills the defaults: a_lire, no tags, empty sheet', () => {
     const book = createBook({ title: 'Fourth Wing', authors: ['Rebecca Yarros'] }, 'id-1', NOW)
     expect(book).toEqual({
       id: 'id-1',
       title: 'Fourth Wing',
       authors: ['Rebecca Yarros'],
-      status: 'voulu',
+      status: 'a_lire',
       tagIds: [],
       sheet: emptyReadingSheet(),
       createdAt: NOW,
@@ -80,5 +80,17 @@ describe('publicationYear', () => {
   it('returns undefined without a year', () => {
     expect(publicationYear(undefined)).toBeUndefined()
     expect(publicationYear('inconnue')).toBeUndefined()
+  })
+})
+
+describe('publicationDate', () => {
+  it('writes full and partial dates in French, and leaves any other text', () => {
+    expect(['2019-05-02', '2013-06', '2013', '2013-13-40', 'vers 1900'].map(publicationDate)).toEqual([
+      '2 mai 2019',
+      'juin 2013',
+      '2013',
+      '2013-13-40',
+      'vers 1900',
+    ])
   })
 })

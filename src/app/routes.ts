@@ -5,15 +5,25 @@ export const paths = {
   home: '/',
   books: '/livres',
   book: '/livres/:id',
+  goals: '/objectifs',
   timeline: '/chronologie',
   addBook: '/ajouter',
   settings: '/reglages',
 } as const
 
+/** Address parameter of a page with several views, such as ?vue=sagas. */
+export const VIEW_PARAM = 'vue'
+
+/** Its value for the sagas, a view of the book list page. */
+export const SAGAS_VIEW = 'sagas'
+
+/** Address of the sagas. */
+export const sagasPath = `${paths.books}?${VIEW_PARAM}=${SAGAS_VIEW}`
+
 export type AppPath = (typeof paths)[keyof typeof paths]
 
 /** Color of a folder tab: a key of theme.tabTint. */
-export type TabTint = 'burgundy' | 'sage' | 'mustard' | 'slate' | 'blue'
+export type TabTint = 'burgundy' | 'sage' | 'mustard' | 'slate' | 'blue' | 'pink'
 
 export interface NavItem {
   path: AppPath
@@ -25,6 +35,7 @@ export interface NavItem {
 export const mainNav: readonly NavItem[] = [
   { path: paths.home, label: 'Accueil', tint: 'burgundy' },
   { path: paths.books, label: 'Mes livres', tint: 'mustard' },
+  { path: paths.goals, label: 'Objectifs', tint: 'blue' },
   { path: paths.timeline, label: 'Chronologie', tint: 'sage' },
 ]
 
@@ -43,4 +54,12 @@ export const bottomNav: readonly NavItem[] = [
 // Effects: none.
 export function bookPath(id: string): string {
   return paths.book.replace(':id', encodeURIComponent(id))
+}
+
+// isBookPage
+// Input: an address without its parameters, e.g. "/livres/abc".
+// Output: true for the page of one book, the only page under another.
+// Effects: none.
+export function isBookPage(pathname: string): boolean {
+  return pathname.startsWith(`${paths.books}/`)
 }

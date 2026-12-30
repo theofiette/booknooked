@@ -1,0 +1,137 @@
+{
+  "app": "booknooked",
+  "schemaVersion": 1,
+  "exportedAt": "2026-12-22T12:00:00.000Z",
+  "books": [
+    {
+      "id": "book-1",
+      "title": "Ancienne fiche",
+      "authors": [
+        "Autrice 1"
+      ],
+      "status": "lu",
+      "tagIds": [
+        "tag-1"
+      ],
+      "sheet": {
+        "summary": "Résumé",
+        "review": "Mon avis",
+        "quotes": [
+          {
+            "id": "q1",
+            "text": "Une citation"
+          }
+        ],
+        "customSections": [
+          {
+            "id": "section-1",
+            "title": "Lieux",
+            "content": "Le Pôle"
+          }
+        ],
+        "sectionOrder": [
+          "section-1",
+          "quotes",
+          "review"
+        ],
+        "places": {
+          "review": {
+            "x": 0.1,
+            "y": 10,
+            "level": 1
+          }
+        },
+        "looks": {
+          "section-1": {
+            "paper": "ruled"
+          }
+        },
+        "images": [
+          {
+            "id": "image-1",
+            "caption": "Plan"
+          }
+        ]
+      },
+      "createdAt": "2026-12-22T01:00:00.000Z",
+      "updatedAt": "2026-12-23T01:00:00.000Z",
+      "favorite": true,
+      "rating": 3.5,
+      "endDate": "2026-12-01"
+    },
+    {
+      "id": "book-2",
+      "title": "Avis supprimé",
+      "authors": [
+        "Autrice 2"
+      ],
+      "status": "voulu",
+      "tagIds": [],
+      "sheet": {
+        "summary": "",
+        "review": "",
+        "quotes": [],
+        "customSections": [],
+        "removedSections": [
+          "review"
+        ]
+      },
+      "createdAt": "2026-12-22T02:00:00.000Z",
+      "updatedAt": "2026-12-23T02:00:00.000Z",
+      "wantedPosition": 0
+    }
+  ],
+  "tagCategories": [
+    {
+      "id": "cat-1",
+      "name": "Genre",
+      "color": "pink",
+      "shape": "square",
+      "order": 0
+    },
+    {
+      "id": "cat-2",
+      "name": "Trope",
+      "color": "mint",
+      "shape": "star",
+      "order": 1
+    },
+    {
+      "id": "cat-3",
+      "name": "Ma catégorie",
+      "color": "sage",
+      "shape": "triangle",
+      "order": 2
+    }
+  ],
+  "tags": [
+    {
+      "id": "tag-1",
+      "name": "Fantasy",
+      "categoryId": "cat-1"
+    },
+    {
+      "id": "tag-2",
+      "name": "Slow burn",
+      "categoryId": "cat-2"
+    },
+    {
+      "id": "tag-3",
+      "name": "Coup de cœur",
+      "color": "yellow",
+      "shape": "circle"
+    },
+    {
+      "id": "tag-4",
+      "name": "Jamais utilisé",
+      "categoryId": "cat-3"
+    }
+  ],
+  "images": [
+    {
+      "id": "image-1",
+      "bookId": "book-1",
+      "dataUrl": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q=="
+    }
+  ]
+}

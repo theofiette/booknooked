@@ -28,6 +28,9 @@ export interface PiecePlace {
   width?: number // share of the page; absent for a tag sticker
   height?: number // smallest height, in pixels; a longer text goes past it
   level: number // the highest is on top
+  // Turn around its center, in degrees, clockwise (-180 to 180). Absent =
+  // never turned: a paper or a picture then has its small usual tilt.
+  angle?: number
 }
 
 /** What holds a paper on the page. */
@@ -95,13 +98,29 @@ export interface Book {
   publishedDate?: string
   description?: string // publisher's summary (Google Books)
   status: BookStatus
+  // Month ('YYYY-MM') or year ('YYYY') the book is planned for.
+  // (see domain/readingPlan.ts); absent = not planned this way.
+  plannedFor?: string
   queuePosition?: number // order in the timeline, only when status = 'a_lire' without startDate
   wantedPosition?: number // order in the wanted list, only when status = 'voulu'
+  sagaId?: string // absent = in no saga
+  volume?: number // number in the saga, such as 1.5; only with sagaId
+  sagaRefused?: true // the user refused the saga guessed from the title
+  libraries?: string // libraries that have the book, free text
+  // Place chosen in the bookcase of the home page; absent = placed by the app.
+  shelf?: number // 0 = top
+  shelfPlace?: number // left edge of the book, share of the shelf's length (0 to 1); only with shelf
+  shelfPose?: 'lying' | 'facing' // absent = standing, spine out; only with shelf
+  shelfLevel?: number // lying books with the same place make a pile; absent = on the shelf itself
+  shelfOut?: true // read, but kept out of the bookcase; never with shelf
   bandRow?: number // row chosen on the horizontal timeline, 0 = top; absent = placed by the app
   // Reading dates, 'YYYY-MM-DD'. Planned or real depending on the status
   // (see domain/readingDates.ts); absent = not known, or not planned.
   startDate?: string
   endDate?: string
+  // End of the reading of a book set back from « lu » to « en_cours »: it
+  // comes back with « lu ». Only when status = 'en_cours'.
+  formerEndDate?: string
   rating?: number // 0.5 to 5 by steps of 0.5; absent = not rated
   tagIds: string[]
   sheet: ReadingSheet
@@ -144,9 +163,73 @@ export interface StoredImage {
   dataUrl: string // 'data:image/jpeg;base64,…'
 }
 
+/** A series of books. It exists as long as one book is in it. */
+export interface Saga {
+  id: string // UUID
+  name: string // unique, whatever the case, accents and spaces
+  total?: number // number of volumes, typed by the user; absent = unknown
+}
+
+/** What a goal counts over. */
+export type GoalPeriod = 'month' | 'year'
+
+/** What every reading goal has. */
+interface GoalBase {
+  id: string // UUID
+  createdAt: string // ISO 8601
+  order?: number // rank on the page, once the user has moved a goal; absent = after the others
+}
+
+/** A number of books, over and over until it is deleted. The only goal that
+ * existed at first: it has no kind, so that it stays readable. */
+export interface CountGoal extends GoalBase {
+  kind?: undefined
+  count: number // 1 or more
+  period: GoalPeriod
+  // At most one of the two; both absent = any book.
+  language?: string // ISO code, lowercase: 'fr', 'en'…
+  tagId?: string // may be a tag deleted since: the user then picks another one
+  startMonth: string // 'YYYY-MM', month of its creation
+  name?: string // title chosen by the user; absent = named by the app
+}
+
+/** One book to read during a year. */
+export interface BookGoal extends GoalBase {
+  kind: 'book'
+  year: number
+  bookId: string // may be a book deleted since: the user then picks another one
+  name?: string // title chosen by the user; absent = named by the app
+}
+
+/** A list of books to read during a year. */
+export interface ListGoal extends GoalBase {
+  kind: 'list'
+  year: number
+  name: string
+  bookIds: string[] // in the order chosen; a book deleted since is ignored
+}
+
+/** A box ticked by hand, with its text. */
+export interface GoalBox {
+  id: string // unique in its goal
+  text: string
+  done: boolean
+}
+
+/** Boxes to tick by hand during a year. */
+export interface BoxesGoal extends GoalBase {
+  kind: 'boxes'
+  year: number
+  name: string
+  boxes: GoalBox[]
+}
+
+/** A reading goal. */
+export type Goal = CountGoal | BookGoal | ListGoal | BoxesGoal
+
 /** Current version of the data model, written in every export. Version 1
- * had no blocks of text (see domain/oldSheet.ts). */
-export const SCHEMA_VERSION = 2
+ * had no blocks of text (see domain/oldSheet.ts), version 2 neither sagas nor goals. */
+export const SCHEMA_VERSION = 3
 
 export interface BackupFile {
   app: 'booknooked'
@@ -156,4 +239,6 @@ export interface BackupFile {
   tagCategories: TagCategory[]
   tags: Tag[]
   images: StoredImage[]
+  sagas: Saga[]
+  goals: Goal[]
 }

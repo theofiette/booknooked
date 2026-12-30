@@ -131,6 +131,20 @@ export async function searchBooks(
 }
 
 /**
+ * Searches books on Google Books from one text, title or author.
+ * In: the text, and options. Out: the first page, with the words searched
+ * anywhere in the book (empty page if the text is blank). Effects: network
+ * (one request). Throws like searchBooks.
+ */
+export async function searchBooksByText(text: string, options: SearchOptions = {}): Promise<SearchPage> {
+  const query = { title: text, author: '' }
+  if (!isSearchable(query)) {
+    return { results: [], mode: 'relaxed', nextIndex: 0, hasMore: false }
+  }
+  return fetchPage(query, 'relaxed', 0, options)
+}
+
+/**
  * Loads the page that follows a previous one (infinite scroll).
  * In: the same query, the previous page and the options.
  * Out: the next page, in the same mode; an empty page without request

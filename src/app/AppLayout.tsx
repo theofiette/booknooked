@@ -1,38 +1,53 @@
+import { useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
-import styled, { css, useTheme } from 'styled-components'
+import styled, { css } from 'styled-components'
 import { Backdrop } from '../components/Backdrop'
 import { EMBER_FREE, Embers } from '../components/Embers'
 import { EngravedFrame } from '../components/EngravedFrame'
 import { PageStickers } from '../components/PageStickers'
 import { Sidebar } from '../components/Sidebar'
+import { useOpeningSound, useSoundPermission } from '../hooks/useSound'
 import { fadeIn } from '../theme/mixins'
 import { overlay } from '../theme/room/look'
-import { frames } from '../theme/whimsical/look'
-import { paths } from './routes'
+import { frame, topStickersLeave } from '../theme/whimsical/look'
+import { isBookPage, paths } from './routes'
 
 // AppLayout
 // Inputs: none; the current page comes from the router through <Outlet />.
 // Output: the light window that holds the current page, laid on the
 // wool, the folder tabs of the navigation sticking out on its right, and
-// the embers around it. The home page gets all of it like the others. In
-// the whimsical look, an engraved border runs inside the window, except
-// around a book's page (its notebook has the border), with a few stickers.
-// Effects: none.
+// the embers around it. The home page gets all of it like the others. An
+// engraved border runs inside the window, except on a book's page, with a
+// few stickers.
+// Effects: sound (allowed from the first click, paused while the window is hidden; a page
+// turned when a book is opened).
 export function AppLayout() {
+  useSoundPermission()
+  useOpeningSound()
   const { pathname } = useLocation()
-  const { whimsical } = useTheme()
-  // A book's page is the only one under another: #/livres/:id.
-  const framed = whimsical && !pathname.startsWith(`${paths.books}/`)
+  const framed = !isBookPage(pathname)
+  const [scrolled, setScrolled] = useState(false)
+  const [seen, setSeen] = useState(pathname) // the page last shown
+  if (pathname !== seen) {
+    setSeen(pathname)
+    setScrolled(false)
+  }
   return (
     <Shell>
       <Backdrop />
       <Window {...EMBER_FREE} $framed={framed}>
-        {framed && <EngravedFrame of="window" />}
+        {framed && <EngravedFrame />}
         {/* A new page: it starts at its top and fades in. */}
-        <Main key={pathname} $framed={framed}>
+        <Main
+          key={pathname}
+          $framed={framed}
+          onScroll={({ target, currentTarget }) =>
+            target === currentTarget && setScrolled(currentTarget.scrollTop > topStickersLeave)
+          }
+        >
           <Outlet />
         </Main>
-        {framed && <PageStickers page={pathname} />}
+        <PageStickers page={framed ? pathname : paths.book} scrolled={scrolled} />
       </Window>
       <Sidebar />
       <Embers />
@@ -91,7 +106,7 @@ const Main = styled.main<{ $framed: boolean }>`
     $framed &&
     css`
       position: absolute;
-      inset: ${frames.window.content};
+      inset: ${frame.content};
       height: auto;
       padding: ${theme.layout.framedPadding};
       border-radius: 0;

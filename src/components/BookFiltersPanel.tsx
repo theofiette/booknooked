@@ -2,7 +2,6 @@ import { useId } from 'react'
 import styled from 'styled-components'
 import { capsLabel } from '../theme/mixins'
 import {
-  BOOK_SORTS,
   emptyFilters,
   hasActiveFilters,
   type BookFilters,
@@ -10,13 +9,14 @@ import {
 } from '../domain/bookList'
 import { groupTags, tagAppearance } from '../domain/tagAppearance'
 import type { Tag, TagCategory } from '../domain/types'
+import { playGesture } from '../hooks/useSound'
 import { TextButton } from './Button'
 import { Input, Select } from './Field'
 import { Icon } from './Icon'
 import { TagChip } from './TagChip'
 
 // BookFiltersPanel
-// Inputs: filters and sort, the current choices; tags and categories, to
+// Inputs: filters and sort, the current choices; sorts, the orders offered; tags and categories, to
 // build the tag filter; tagsOpen, whether the tag filter is unfolded;
 // onFiltersChange, onSortChange and onTagsOpenChange, called with the new
 // choices.
@@ -30,6 +30,7 @@ import { TagChip } from './TagChip'
 export function BookFiltersPanel({
   filters,
   sort,
+  sorts,
   tags,
   categories,
   tagsOpen,
@@ -39,6 +40,7 @@ export function BookFiltersPanel({
 }: {
   filters: BookFilters
   sort: BookSortKey
+  sorts: readonly { key: BookSortKey; label: string }[]
   tags: readonly Tag[]
   categories: readonly TagCategory[]
   tagsOpen: boolean
@@ -67,7 +69,10 @@ export function BookFiltersPanel({
       name={tag.name}
       appearance={tagAppearance(tag, categories)}
       selected={filters.tagIds.includes(tag.id)}
-      onClick={() => toggleTag(tag.id)}
+      onClick={() => {
+        playGesture('pick')
+        toggleTag(tag.id)
+      }}
     />
   )
 
@@ -87,13 +92,13 @@ export function BookFiltersPanel({
             id={ids.sort}
             value={sort}
             onChange={(e) => {
-              const found = BOOK_SORTS.find((s) => s.key === e.target.value)
+              const found = sorts.find((s) => s.key === e.target.value)
               if (found) {
                 onSortChange(found.key)
               }
             }}
           >
-            {BOOK_SORTS.map(({ key, label }) => (
+            {sorts.map(({ key, label }) => (
               <option key={key} value={key}>
                 {label}
               </option>
@@ -105,7 +110,10 @@ export function BookFiltersPanel({
             type="button"
             aria-expanded={tagsOpen}
             aria-controls={ids.tags}
-            onClick={() => onTagsOpenChange(!tagsOpen)}
+            onClick={() => {
+              playGesture('pick')
+              onTagsOpenChange(!tagsOpen)
+            }}
           >
             Tags <Icon name="expand" />
           </TagsButton>
@@ -126,7 +134,13 @@ export function BookFiltersPanel({
       {hasActiveFilters(filters) && (
         <Chips>
           {chosen.map(chip)}
-          <TextButton type="button" onClick={() => onFiltersChange(emptyFilters())}>
+          <TextButton
+            type="button"
+            onClick={() => {
+              playGesture('pick')
+              onFiltersChange(emptyFilters())
+            }}
+          >
             Effacer les filtres
           </TextButton>
         </Chips>

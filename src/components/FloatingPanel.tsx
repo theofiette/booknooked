@@ -13,8 +13,9 @@ export interface WindowPoint {
 // Output: a small window above everything, moved back inside the app's
 // window when it would go past its edges, even when its content grows; it
 // scrolls when it is taller than the window.
-// Effects: takes the focus when it opens; listens to the pointer and the
-// keyboard while it is open.
+// Effects: takes the focus when it opens, and gives it back to where it was
+// when Escape closes it; listens to the pointer and the keyboard while it is
+// open.
 export function FloatingPanel({
   at,
   label,
@@ -28,6 +29,7 @@ export function FloatingPanel({
 }) {
   const theme = useTheme()
   const panel = useRef<HTMLDivElement>(null)
+  const opener = useRef<Element | null>(null) // had the focus before the panel
 
   // A popover is drawn by the browser above the whole page: no edge of the
   // notebook cuts it.
@@ -49,6 +51,10 @@ export function FloatingPanel({
   }, [at, theme])
 
   useEffect(() => {
+    // The panel may already have the focus: React runs effects twice in development.
+    if (!panel.current?.contains(document.activeElement)) {
+      opener.current = document.activeElement
+    }
     panel.current?.querySelector<HTMLElement>('button, input')?.focus()
   }, [])
 
@@ -62,6 +68,9 @@ export function FloatingPanel({
       // Escape in a confirmation only closes the confirmation.
       const inDialog = event.target instanceof Element && event.target.closest('dialog') !== null
       if (event.key === 'Escape' && !inDialog) {
+        if (opener.current instanceof HTMLElement) {
+          opener.current.focus()
+        }
         onClose()
       }
     }

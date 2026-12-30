@@ -4,6 +4,9 @@
 
 import type { Book } from './types'
 
+/** Year of the first bookcase: the app did not exist before. */
+export const FIRST_YEAR = 2026
+
 /** The books finished during one year. */
 export interface YearShelf {
   year: number
@@ -12,22 +15,22 @@ export interface YearShelf {
 
 /**
  * Sorts the books read by year.
- * In: every book, and the current year. Out: one entry per year, oldest
- * first, only for years with a book, plus the current year even if it is
- * still empty. Only the books read (« lu ») with an end date count: an
+ * In: every book, and the current year. Out: one entry per year from
+ * FIRST_YEAR to the current one, oldest first, even without any book. A book
+ * finished before or after those years is in no bookcase. Only the books read (« lu ») with an end date count: an
  * abandoned book or one without a date is in no bookcase. Effects: none.
  */
 export function yearShelves(books: readonly Book[], currentYear: number): YearShelf[] {
-  const byYear = new Map<number, Book[]>([[currentYear, []]])
+  const byYear = new Map<number, Book[]>()
+  for (let year = FIRST_YEAR; year <= currentYear; year += 1) {
+    byYear.set(year, [])
+  }
   for (const book of books) {
     if (book.status === 'lu' && book.endDate !== undefined) {
-      const year = Number(book.endDate.slice(0, 4))
-      byYear.set(year, [...(byYear.get(year) ?? []), book])
+      byYear.get(Number(book.endDate.slice(0, 4)))?.push(book)
     }
   }
-  return [...byYear]
-    .sort(([a], [b]) => a - b)
-    .map(([year, read]) => ({ year, books: read.sort(compareEnd) }))
+  return [...byYear].map(([year, read]) => ({ year, books: read.sort(compareEnd) }))
 }
 
 /**

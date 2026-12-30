@@ -60,26 +60,43 @@ export function areDatesInOrder({ startDate, endDate }: ReadingDates): boolean {
   return startDate === undefined || endDate === undefined || startDate <= endDate
 }
 
+/** Shown for the end of a book read that is still to come. */
+export const LATE_END = 'La date de fin ne peut pas être dans le futur.'
+
+/**
+ * Checks that a book already read does not end after today: a wrong year
+ * would send it to the bookcase of another year.
+ * In: the status of the book, its end and the current day. Out: true if the
+ * end is possible, or missing. Effects: none.
+ */
+export function isEndPossible(status: BookStatus, endDate: string | undefined, today: string): boolean {
+  return status !== 'lu' || endDate === undefined || endDate <= today
+}
+
 /**
  * Gives the dates of a book whose status changes.
  * In: the book before the change, its new status and the current day.
  * Out: its new dates:
  * - « voulu », « a_lire »: none (nothing is planned yet);
  * - « en_cours »: starts today and keeps a planned end still to come;
- *   coming back from « lu » or « dnf », keeps its start and loses its end;
+ *   coming back from « lu » or « dnf », keeps its start and loses its end,
+ *   which is kept aside for a book that was read;
  * - « lu », « dnf »: ends today, with its start only if it was really
- *   being read; between these two, nothing changes.
+ *   being read; between these two, nothing changes, except
+ *   the end of a book read that would be still to come. A book read once, then
+ *   set back to « en_cours », is « lu » again with its former end, without
+ *   a start that would come after it.
  * Effects: none.
  */
 export function datesForStatus(
-  book: ReadingDates & { status: BookStatus },
+  book: ReadingDates & Pick<Book, 'status' | 'formerEndDate'>,
   status: BookStatus,
   today: string,
-): ReadingDates {
-  const { startDate, endDate } = book
+): ReadingDates & Pick<Book, 'formerEndDate'> {
+  const { startDate, endDate, formerEndDate } = book
   const wasFinished = book.status === 'lu' || book.status === 'dnf'
   if (status === book.status) {
-    return { startDate, endDate }
+    return { startDate, endDate, formerEndDate }
   }
   switch (status) {
     case 'voulu':
@@ -87,12 +104,16 @@ export function datesForStatus(
       return {}
     case 'en_cours':
       return wasFinished
-        ? { startDate: startDate ?? today }
+        ? { startDate: startDate ?? today, formerEndDate: book.status === 'lu' ? endDate : undefined }
         : { startDate: today, endDate: endDate !== undefined && endDate >= today ? endDate : undefined }
     case 'lu':
     case 'dnf': {
       if (wasFinished) {
-        return { startDate, endDate }
+        return { startDate, endDate: isEndPossible(status, endDate, today) ? endDate : today }
+      }
+      if (status === 'lu' && book.status === 'en_cours' && formerEndDate !== undefined && formerEndDate <= today) {
+        const inOrder = areDatesInOrder({ startDate, endDate: formerEndDate })
+        return { startDate: inOrder ? startDate : undefined, endDate: formerEndDate }
       }
       const started = book.status === 'en_cours' && startDate !== undefined && startDate <= today
       return { startDate: started ? startDate : undefined, endDate: today }
@@ -101,25 +122,11 @@ export function datesForStatus(
 }
 
 /**
- * Moves planned dates to another start, keeping the length of the reading.
- * In: the current dates and the new start. Out: the new dates (still
- * without an end if there was no full plan). Effects: none.
- */
-export function moveDates({ startDate, endDate }: ReadingDates, newStart: string): ReadingDates {
-  if (startDate === undefined || endDate === undefined) {
-    return { startDate: newStart }
-  }
-  const length = dayToNumber(endDate) - dayToNumber(startDate)
-  return { startDate: newStart, endDate: numberToDay(dayToNumber(newStart) + length) }
-}
-
-/**
  * Names the two dates in French, planned or real according to the status.
- * In: the status. Out: the label of the start and of the end. Effects: none.
+ * In: the status of any book but one to buy. Out: the label of the start and of the end. Effects: none.
  */
-export function dateLabels(status: BookStatus): { start: string; end: string } {
+export function dateLabels(status: Exclude<BookStatus, 'voulu'>): { start: string; end: string } {
   switch (status) {
-    case 'voulu':
     case 'a_lire':
       return { start: 'Début prévu', end: 'Fin prévue' }
     case 'en_cours':

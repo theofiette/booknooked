@@ -3,13 +3,20 @@
 // change here shows everywhere. Apart from theme.ts, because vite.config.ts
 // reads that one and cannot load pictures.
 
+import type { Fabric } from '../domain/fabric'
+import { fabrics } from './fabrics'
 import folds from './textures/plis.webp'
-import wool from './textures/chevrons-foret.webp'
 
-/** Layers of the background, from front to back, as in CSS `background`.
- * 'overlay' multiplies dark colors, so the wool stays deep under the light.
- * Both pictures are woven by tools/weave.py. */
-export const backdropLayers = [
+/** A layer of the background, as in CSS `background`. */
+interface Layer {
+  image: string
+  size: string
+  blend: string
+}
+
+/** The light and the folds, from front to back. 'overlay' multiplies dark
+ * colors, so the fabric stays deep under the light. */
+const lightLayers: readonly Layer[] = [
   // Corners in the shade.
   {
     image: 'radial-gradient(ellipse 90% 90% at 65% 35%, transparent 45%, rgba(8, 8, 14, 0.45) 100%)',
@@ -23,12 +30,18 @@ export const backdropLayers = [
     size: '100% 100%',
     blend: 'overlay',
   },
-  // Soft folds of a blanket: middle grey leaves the wool as it is.
+  // Soft folds of a blanket: middle grey leaves the fabric as it is.
   { image: `url(${folds})`, size: '100% 100%', blend: 'overlay' },
-  // Green wool with a herringbone. The picture is twice as large as shown,
-  // to stay sharp on a Mac's screen.
-  { image: `url(${wool})`, size: '400px', blend: 'normal' },
-] as const
+]
+
+/**
+ * Gives the layers of the background.
+ * In: the fabric. Out: the layers, from front to back. Effects: none.
+ */
+export function backdropLayers(fabric: Fabric): readonly Layer[] {
+  const { image, size } = fabrics[fabric]
+  return [...lightLayers, { image: `url(${image})`, size, blend: 'normal' }]
+}
 
 /** Golden embers. Sizes in pixels, speeds in pixels per second. Each pair
  * goes from the farthest embers to the nearest. */

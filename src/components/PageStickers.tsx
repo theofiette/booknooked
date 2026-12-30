@@ -1,24 +1,26 @@
 import styled, { css } from 'styled-components'
-import type { AppPath } from '../app/routes'
-import { gingham, pageStickers, sticker, type StickerPlace } from '../theme/whimsical/look'
+import { paths, type AppPath } from '../app/routes'
+import { gingham, pageStickers, sticker, tapeTops, type StickerPlace } from '../theme/whimsical/look'
 
 // PageStickers
-// Inputs: page, the address of the page shown.
+// Inputs: page, the address of the page shown (paths.book for any book);
+// scrolled, true once the page is no longer at its top.
 // Output: the stickers of this page, glued on the edges of the window and
-// on the wool beside it, and a piece of gingham tape. They never catch the
+// on the wool beside it, and a piece of gingham tape,
+// except on a book's page. They never catch the
 // mouse; in a small window they shrink, and those that would hide something
-// disappear.
+// disappear, as do those of the top when the content goes under them.
 // Effects: none.
-export function PageStickers({ page }: { page: string }) {
+export function PageStickers({ page, scrolled }: { page: string; scrolled: boolean }) {
   const places = Object.hasOwn(pageStickers, page) ? pageStickers[page as AppPath] : undefined
   if (!places) {
     return null
   }
   return (
     <Layer aria-hidden="true">
-      <Tape />
+      {page !== paths.book && <Tape $top={tapeTops[page as AppPath]} />}
       {places.map((place) => (
-        <Sticker key={place.image} src={place.image} alt="" $place={place} />
+        <Sticker key={place.image} src={place.image} alt="" $place={place} $gone={scrolled && place.atTop === true} />
       ))}
     </Layer>
   )
@@ -30,8 +32,10 @@ const Layer = styled.div`
   pointer-events: none;
 `
 
-const Sticker = styled.img<{ $place: StickerPlace }>`
+const Sticker = styled.img<{ $place: StickerPlace; $gone: boolean }>`
   position: absolute;
+  opacity: ${({ $gone }) => ($gone ? 0 : 1)};
+  transition: opacity ${({ theme }) => theme.motion.fade};
   filter: ${sticker.shadow};
   ${({ $place }) => css`
     top: ${$place.top};
@@ -51,9 +55,9 @@ const Sticker = styled.img<{ $place: StickerPlace }>`
   `}
 `
 
-const Tape = styled.div`
+const Tape = styled.div<{ $top?: string }>`
   position: absolute;
-  top: ${gingham.top};
+  top: ${({ $top }) => $top};
   left: ${gingham.left};
   width: ${gingham.width};
   height: ${gingham.height};

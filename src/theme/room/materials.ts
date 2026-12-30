@@ -1,8 +1,9 @@
 // Materials of the 3D room: scanned pictures, lit by the light painted in
 // Blender.
 import * as THREE from 'three'
+import { DEFAULT_FABRIC, type Fabric } from '../../domain/fabric'
 import { textureUrl } from './files'
-import { lamps, plainMaterials, relief, roughness, rug, tint, velvet } from './look'
+import { lamps, plainMaterials, relief, roughness, rugs, tint, velvet } from './look'
 import { paintedLight, paintedLightInputs } from './shaders'
 
 export interface RoomMaterials {
@@ -10,6 +11,8 @@ export interface RoomMaterials {
   texture: (name: string, color?: boolean) => THREE.Texture
   /** In: a material's name in the Blender file, and true if its light is painted. Out: the material. */
   material: (name: string, painted: boolean) => THREE.Material
+  /** In: a fabric. Out: nothing. Effects: network the first time; the rug takes this fabric once its picture is there. */
+  dressRug: (fabric: Fabric) => void
   /** Strength of the light of the fire on the room; changes at every image. */
   fireLevel: { value: number }
 }
@@ -29,7 +32,10 @@ export function createMaterials(manager: THREE.LoadingManager): RoomMaterials {
     if (known) {
       return known
     }
-    const made = loader.load(textureUrl(name))
+    return keep(name, loader.load(textureUrl(name)), color)
+  }
+
+  const keep = (name: string, made: THREE.Texture, color: boolean) => {
     made.wrapS = made.wrapT = THREE.RepeatWrapping
     made.flipY = false
     made.anisotropy = 8
@@ -80,7 +86,7 @@ export function createMaterials(manager: THREE.LoadingManager): RoomMaterials {
         side: THREE.DoubleSide,
       })
     }
-    const map = texture(name === 'rug' ? 'chevrons-foret' : `${name}_d`, true)
+    const map = texture(name === 'rug' ? DEFAULT_FABRIC : `${name}_d`, true)
     if (name === 'velvet') {
       return new THREE.MeshPhysicalMaterial({
         map,
@@ -108,6 +114,41 @@ export function createMaterials(manager: THREE.LoadingManager): RoomMaterials {
     return material
   }
 
+  // Every material of the rug takes a fabric whose picture is loaded.
+  const rugMaterials: THREE.MeshStandardMaterial[] = []
+  const layFabric = (fabric: Fabric) => {
+    const { tint: color, repeat } = rugs[fabric]
+    const map = texture(fabric, true)
+    map.repeat.set(repeat, repeat)
+    map.offset.set(-repeat / 2, -repeat / 2)
+    for (const made of rugMaterials) {
+      made.map = map
+      made.color.setRGB(...color)
+    }
+  }
+
+  let wanted: Fabric = DEFAULT_FABRIC
+  const dressRug = (fabric: Fabric) => {
+    wanted = fabric
+    const lay = () => {
+      if (wanted === fabric) {
+        layFabric(fabric)
+      }
+    }
+    if (textures.has(fabric)) {
+      lay()
+      return
+    }
+    // The rug keeps its fabric until the new one can be drawn.
+    new THREE.TextureLoader()
+      .loadAsync(textureUrl(fabric))
+      .then((made) => {
+        keep(fabric, made, true)
+        lay()
+      })
+      .catch((error: unknown) => console.error('Could not load the fabric of the rug', error))
+  }
+
   const material = (rawName: string, painted: boolean) => {
     const name = rawName.split('.')[0] ?? rawName // « rug.001 » in Blender
     const key = `${name} ${painted}`
@@ -122,9 +163,8 @@ export function createMaterials(manager: THREE.LoadingManager): RoomMaterials {
       map?.offset.set(-8, -8)
     }
     if (name === 'rug') {
-      made.color.setRGB(...rug.tint)
-      made.map?.repeat.set(rug.repeat, rug.repeat)
-      made.map?.offset.set(-rug.repeat / 2, -rug.repeat / 2)
+      rugMaterials.push(made)
+      layFabric(DEFAULT_FABRIC)
     } else {
       const light = tint[name]
       if (light !== undefined) {
@@ -138,5 +178,5 @@ export function createMaterials(manager: THREE.LoadingManager): RoomMaterials {
     return made
   }
 
-  return { texture, material, fireLevel: light.fireI }
+  return { texture, material, dressRug, fireLevel: light.fireI }
 }

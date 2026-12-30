@@ -17,6 +17,18 @@ function memoryStorage(entries = new Map<string, string>()): DraftStorage {
 const draft: Draft = { bookId: 'b1', paperId: 'review', blockId: 't1', text: 'Adoré' }
 
 describe('drafts', () => {
+  it('keep apart a text, a caption and the libraries of the same book', () => {
+    const storage = memoryStorage()
+    const caption: Draft = { bookId: 'b1', captionOf: 'i1', text: 'Carte' }
+    const libraries: Draft = { bookId: 'b1', field: 'libraries', text: 'Italie' }
+    keepDraft(draft, storage)
+    keepDraft(caption, storage)
+    keepDraft(libraries, storage)
+    expect(loadDrafts(storage)).toEqual([draft, caption, libraries])
+    dropDraft(caption, storage)
+    expect(loadDrafts(storage)).toEqual([draft, libraries])
+  })
+
   it('are read back, only the last one of each text', () => {
     const storage = memoryStorage()
     keepDraft(draft, storage)

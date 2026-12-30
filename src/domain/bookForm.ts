@@ -1,4 +1,5 @@
 import { DEFAULT_STATUS, type BookChanges, type NewBookInput } from './book'
+import { isDay, isEndPossible, LATE_END } from './readingDates'
 import type { Book, BookStatus } from './types'
 
 /**
@@ -15,6 +16,7 @@ export interface BookFormValues {
   publishedDate: string
   description: string
   status: BookStatus
+  endDate?: string // last day of a book added as « lu », as typed
 }
 
 /** Book data that can prefill the form (e.g. a Google Books result). */
@@ -33,6 +35,7 @@ export interface BookFormSource {
 export interface BookFormErrors {
   title?: string
   pageCount?: string
+  endDate?: string
 }
 
 /**
@@ -103,10 +106,10 @@ export function parsePageCount(text: string): number | undefined | null {
 
 /**
  * Checks the form.
- * In: the form values. Out: French error messages by field; an empty
+ * In: the form values and the current day. Out: French error messages by field; an empty
  * object means the form can be saved. Effects: none.
  */
-export function validateBookForm(values: BookFormValues): BookFormErrors {
+export function validateBookForm(values: BookFormValues, today: string): BookFormErrors {
   const errors: BookFormErrors = {}
   if (values.title.trim() === '') {
     errors.title = 'Le titre est obligatoire.'
@@ -114,13 +117,17 @@ export function validateBookForm(values: BookFormValues): BookFormErrors {
   if (parsePageCount(values.pageCount) === null) {
     errors.pageCount = 'Le nombre de pages doit être un nombre entier positif.'
   }
+  if (isDay(values.endDate) && !isEndPossible(values.status, values.endDate, today)) {
+    errors.endDate = LATE_END
+  }
   return errors
 }
 
 /**
  * Converts valid form values into the input of addBook.
  * In: form values (call validateBookForm first). Out: trimmed fields;
- * empty texts become absent fields. Effects: none.
+ * empty texts become absent fields, as does a day not fully typed. Effects:
+ * none.
  */
 export function bookFormToInput(values: BookFormValues): NewBookInput {
   return {
@@ -133,6 +140,7 @@ export function bookFormToInput(values: BookFormValues): NewBookInput {
     publishedDate: optionalText(values.publishedDate),
     description: optionalText(values.description),
     status: values.status,
+    endDate: values.status === 'lu' && isDay(values.endDate) ? values.endDate : undefined,
   }
 }
 
@@ -149,11 +157,15 @@ function optionalText(text: string): string | undefined {
  * Builds the input of addBook straight from book data, without the form:
  * a click on a search result saves the book as is.
  * In: the source (e.g. a search result) and the status of the new book
- * (« voulu » by default). Out: the same input the form would give
+ * (« a_lire » by default). Out: the same input the form would give
  * unchanged: trimmed fields, lowercase language. Effects: none.
  */
-export function bookInputFromSource(source: BookFormSource, status: BookStatus = DEFAULT_STATUS): NewBookInput {
-  return bookFormToInput({ ...bookFormFromSource(source), status })
+export function bookInputFromSource(
+  source: BookFormSource,
+  status: BookStatus = DEFAULT_STATUS,
+  endDate?: string,
+): NewBookInput {
+  return bookFormToInput({ ...bookFormFromSource(source), status, endDate })
 }
 
 /**

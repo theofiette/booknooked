@@ -1,0 +1,496 @@
+{
+  "app": "booknooked",
+  "schemaVersion": 2,
+  "exportedAt": "2026-12-23T20:00:00.000Z",
+  "books": [
+    {
+      "id": "book-1",
+      "title": "Les Fiancés de l’hiver, tome 1",
+      "authors": [
+        "Christelle Dabos",
+        "Deuxième Autrice"
+      ],
+      "status": "lu",
+      "tagIds": [
+        "tag-1",
+        "tag-2",
+        "tag-3"
+      ],
+      "sheet": {
+        "summary": "Ancien résumé",
+        "papers": [
+          {
+            "id": "paper-1",
+            "title": "Personnages",
+            "blocks": [
+              {
+                "id": "first",
+                "text": "Ophélie, Thorn"
+              },
+              {
+                "id": "block-2",
+                "text": "Suite « déplacée » 💛",
+                "place": {
+                  "x": 0.5,
+                  "y": 24,
+                  "width": 0.5,
+                  "height": 40,
+                  "level": 1
+                }
+              }
+            ]
+          },
+          {
+            "id": "quotes",
+            "title": "Citations préférées",
+            "blocks": [
+              {
+                "id": "quote-1",
+                "text": "Première citation"
+              },
+              {
+                "id": "quote-2",
+                "text": "Deuxième citation"
+              }
+            ]
+          },
+          {
+            "id": "paper-2",
+            "title": "Papier vide",
+            "blocks": []
+          }
+        ],
+        "images": [
+          {
+            "id": "image-1",
+            "caption": "L’arche"
+          },
+          {
+            "id": "image-2",
+            "caption": ""
+          }
+        ],
+        "places": {
+          "paper-1": {
+            "x": 0.1,
+            "y": 20.5,
+            "width": 0.45,
+            "height": 80,
+            "level": 3
+          },
+          "image-1": {
+            "x": 0.6,
+            "y": 300,
+            "width": 0.3,
+            "level": 5
+          },
+          "tag:tag-1": {
+            "x": 0,
+            "y": 0,
+            "level": 4
+          }
+        },
+        "looks": {
+          "paper-1": {
+            "color": "pink",
+            "paper": "grid",
+            "fastener": "pin"
+          },
+          "quotes": {
+            "paper": "kraft",
+            "fastener": "seal"
+          },
+          "image-1": {
+            "fastener": "ribbon"
+          },
+          "image-2": {}
+        }
+      },
+      "createdAt": "2026-12-22T01:00:00.000Z",
+      "updatedAt": "2026-12-23T01:00:00.000Z",
+      "googleBooksId": "g1",
+      "coverUrl": "https://books.google.com/books/content?id=g1",
+      "pageCount": 528,
+      "language": "fr",
+      "publishedDate": "2013-06-06",
+      "description": "Un résumé d’éditeur.\nSur deux lignes.",
+      "bandRow": 2,
+      "startDate": "2026-11-28",
+      "endDate": "2026-12-04",
+      "rating": 4.5
+    },
+    {
+      "id": "book-2",
+      "title": "Emma",
+      "authors": [
+        "Autrice 2"
+      ],
+      "status": "lu",
+      "tagIds": [
+        "tag-3"
+      ],
+      "sheet": {
+        "summary": "",
+        "papers": [
+          {
+            "id": "review",
+            "title": "Avis",
+            "blocks": [
+              {
+                "id": "first",
+                "text": ""
+              }
+            ]
+          },
+          {
+            "id": "quotes",
+            "title": "Citations",
+            "blocks": [
+              {
+                "id": "first",
+                "text": ""
+              }
+            ]
+          }
+        ]
+      },
+      "createdAt": "2026-12-22T02:00:00.000Z",
+      "updatedAt": "2026-12-23T02:00:00.000Z",
+      "endDate": "2025-07-14",
+      "rating": 5
+    },
+    {
+      "id": "book-3",
+      "title": "Lecture en cours",
+      "authors": [
+        "Autrice 3"
+      ],
+      "status": "en_cours",
+      "tagIds": [],
+      "sheet": {
+        "summary": "",
+        "papers": [
+          {
+            "id": "review",
+            "title": "Avis",
+            "blocks": [
+              {
+                "id": "first",
+                "text": ""
+              }
+            ]
+          },
+          {
+            "id": "quotes",
+            "title": "Citations",
+            "blocks": [
+              {
+                "id": "first",
+                "text": ""
+              }
+            ]
+          }
+        ],
+        "images": [
+          {
+            "id": "image-3",
+            "caption": "Carte"
+          }
+        ]
+      },
+      "createdAt": "2026-12-22T03:00:00.000Z",
+      "updatedAt": "2026-12-23T03:00:00.000Z",
+      "startDate": "2026-12-20",
+      "bandRow": 0
+    },
+    {
+      "id": "book-4",
+      "title": "TBR sans date, premier",
+      "authors": [
+        "Autrice 4"
+      ],
+      "status": "a_lire",
+      "tagIds": [],
+      "sheet": {
+        "summary": "",
+        "papers": [
+          {
+            "id": "review",
+            "title": "Avis",
+            "blocks": [
+              {
+                "id": "first",
+                "text": ""
+              }
+            ]
+          },
+          {
+            "id": "quotes",
+            "title": "Citations",
+            "blocks": [
+              {
+                "id": "first",
+                "text": ""
+              }
+            ]
+          }
+        ]
+      },
+      "createdAt": "2026-12-22T04:00:00.000Z",
+      "updatedAt": "2026-12-23T04:00:00.000Z",
+      "queuePosition": 0
+    },
+    {
+      "id": "book-5",
+      "title": "TBR sans date, deuxième",
+      "authors": [
+        "Autrice 5"
+      ],
+      "status": "a_lire",
+      "tagIds": [
+        "tag-gone"
+      ],
+      "sheet": {
+        "summary": "",
+        "papers": [
+          {
+            "id": "review",
+            "title": "Avis",
+            "blocks": [
+              {
+                "id": "first",
+                "text": ""
+              }
+            ]
+          },
+          {
+            "id": "quotes",
+            "title": "Citations",
+            "blocks": [
+              {
+                "id": "first",
+                "text": ""
+              }
+            ]
+          }
+        ]
+      },
+      "createdAt": "2026-12-22T05:00:00.000Z",
+      "updatedAt": "2026-12-23T05:00:00.000Z",
+      "queuePosition": 1
+    },
+    {
+      "id": "book-6",
+      "title": "TBR prévu sur la frise",
+      "authors": [
+        "Autrice 6"
+      ],
+      "status": "a_lire",
+      "tagIds": [],
+      "sheet": {
+        "summary": "",
+        "papers": [
+          {
+            "id": "review",
+            "title": "Avis",
+            "blocks": [
+              {
+                "id": "first",
+                "text": ""
+              }
+            ]
+          },
+          {
+            "id": "quotes",
+            "title": "Citations",
+            "blocks": [
+              {
+                "id": "first",
+                "text": ""
+              }
+            ]
+          }
+        ]
+      },
+      "createdAt": "2026-12-22T06:00:00.000Z",
+      "updatedAt": "2026-12-23T06:00:00.000Z",
+      "startDate": "2027-01-02",
+      "endDate": "2027-01-09",
+      "bandRow": 1
+    },
+    {
+      "id": "book-7",
+      "title": "Voulu, premier",
+      "authors": [
+        "Autrice 7"
+      ],
+      "status": "voulu",
+      "tagIds": [],
+      "sheet": {
+        "summary": "",
+        "papers": [
+          {
+            "id": "review",
+            "title": "Avis",
+            "blocks": [
+              {
+                "id": "first",
+                "text": ""
+              }
+            ]
+          },
+          {
+            "id": "quotes",
+            "title": "Citations",
+            "blocks": [
+              {
+                "id": "first",
+                "text": ""
+              }
+            ]
+          }
+        ]
+      },
+      "createdAt": "2026-12-22T07:00:00.000Z",
+      "updatedAt": "2026-12-23T07:00:00.000Z",
+      "wantedPosition": 0
+    },
+    {
+      "id": "book-8",
+      "title": "Voulu, deuxième",
+      "authors": [],
+      "status": "voulu",
+      "tagIds": [],
+      "sheet": {
+        "summary": "",
+        "papers": [
+          {
+            "id": "review",
+            "title": "Avis",
+            "blocks": [
+              {
+                "id": "first",
+                "text": ""
+              }
+            ]
+          },
+          {
+            "id": "quotes",
+            "title": "Citations",
+            "blocks": [
+              {
+                "id": "first",
+                "text": ""
+              }
+            ]
+          }
+        ]
+      },
+      "createdAt": "2026-12-22T08:00:00.000Z",
+      "updatedAt": "2026-12-23T08:00:00.000Z",
+      "wantedPosition": 1
+    },
+    {
+      "id": "book-9",
+      "title": "Abandonné",
+      "authors": [
+        "Autrice 9"
+      ],
+      "status": "dnf",
+      "tagIds": [],
+      "sheet": {
+        "summary": "",
+        "papers": [
+          {
+            "id": "review",
+            "title": "Avis",
+            "blocks": [
+              {
+                "id": "first",
+                "text": ""
+              }
+            ]
+          },
+          {
+            "id": "quotes",
+            "title": "Citations",
+            "blocks": [
+              {
+                "id": "first",
+                "text": ""
+              }
+            ]
+          }
+        ]
+      },
+      "createdAt": "2026-12-22T09:00:00.000Z",
+      "updatedAt": "2026-12-23T09:00:00.000Z",
+      "startDate": "2026-10-01",
+      "endDate": "2026-10-03",
+      "rating": 0.5
+    }
+  ],
+  "tagCategories": [
+    {
+      "id": "cat-1",
+      "name": "Genre",
+      "color": "pink",
+      "shape": "square",
+      "order": 0
+    },
+    {
+      "id": "cat-2",
+      "name": "Trope",
+      "color": "mint",
+      "shape": "star",
+      "order": 1
+    },
+    {
+      "id": "cat-3",
+      "name": "Ma catégorie",
+      "color": "sage",
+      "shape": "triangle",
+      "order": 2
+    }
+  ],
+  "tags": [
+    {
+      "id": "tag-1",
+      "name": "Fantasy",
+      "categoryId": "cat-1"
+    },
+    {
+      "id": "tag-2",
+      "name": "Slow burn",
+      "categoryId": "cat-2"
+    },
+    {
+      "id": "tag-3",
+      "name": "Coup de cœur",
+      "color": "yellow",
+      "shape": "circle"
+    },
+    {
+      "id": "tag-4",
+      "name": "Jamais utilisé",
+      "categoryId": "cat-3"
+    }
+  ],
+  "images": [
+    {
+      "id": "image-1",
+      "bookId": "book-1",
+      "dataUrl": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q=="
+    },
+    {
+      "id": "image-2",
+      "bookId": "book-1",
+      "dataUrl": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q=="
+    },
+    {
+      "id": "image-3",
+      "bookId": "book-3",
+      "dataUrl": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q=="
+    }
+  ]
+}
