@@ -26,6 +26,13 @@ export function languageName(key: string): string {
   }
 }
 
+/** Names a language at the start of a line. In: its code. Out: « Anglais »
+ * for 'en'. Effects: none. */
+export function capitalizedLanguage(key: string): string {
+  const name = languageName(key)
+  return name.charAt(0).toUpperCase() + name.slice(1)
+}
+
 /**
  * Lists the languages offered for a goal.
  * In: every book. Out: French, English and the languages of the library, by

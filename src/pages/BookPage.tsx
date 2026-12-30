@@ -22,9 +22,10 @@ import { StarRating } from '../components/StarRating'
 import { StatusActions } from '../components/StatusActions'
 import { deleteBook, DuplicateBookError, updateBook } from '../db/books'
 import { refuseSaga, setBookSaga } from '../db/sagas'
-import type { BookChanges } from '../domain/book'
+import { publicationDate, type BookChanges } from '../domain/book'
 import { bookFormFromBook, bookFormToChanges, parseAuthors, type BookFormValues } from '../domain/bookForm'
 import { findDuplicate } from '../domain/duplicates'
+import { capitalizedLanguage, languageKey } from '../domain/languages'
 import { canRate, isBookStatus, STATUS_LABELS } from '../domain/status'
 import { BOOK_STATUSES, type Book, type BookStatus } from '../domain/types'
 import { useBook } from '../hooks/useBook'
@@ -179,10 +180,11 @@ function BookDetails({
         )
       : undefined
 
+  const language = languageKey(book.language)
   const details: [string, string | undefined][] = [
     ['Pages', book.pageCount === undefined ? undefined : String(book.pageCount)],
-    ['Langue', book.language],
-    ['Date de publication', book.publishedDate],
+    ['Langue', language && capitalizedLanguage(language)],
+    ['Date de publication', book.publishedDate && publicationDate(book.publishedDate)],
   ]
   const shownDetails = details.filter((d): d is [string, string] => d[1] !== undefined)
 

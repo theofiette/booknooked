@@ -479,16 +479,37 @@ async function buildRoom(
   }
 
   // ---------- one image ----------
-  const { clamp } = THREE.MathUtils
+  const { clamp, lerp } = THREE.MathUtils
   let approach = 0 // 0 = the whole room, 1 = close to the books
+  let away = false // the book held by the mouse has left the part of the bookcase where it was
+  let stepBack = 0 // 1 = the whole bookcase is seen, for the book to go anywhere
   const at = new THREE.Vector2(0, 2.4) // the point of the shelves in front of the camera
   const goal = at.clone()
+  const between = new THREE.Vector2()
   const speed = new THREE.Vector2()
   const further = new THREE.Vector2()
   let side: TagSide = 'above' // of the paper tag
   const corner = new THREE.Vector3()
   /** Share of a move done in some time. */
   const step = (speed: number, seconds: number) => (still ? 1 : 1 - Math.exp(-seconds * speed))
+
+  /** Tells if the held book is over a place without shelves, such as the
+   * window of the forest: the camera then steps back until it is put down. */
+  const lookForShelves = () => {
+    const goes = held?.grip && scenery.overview && mouseHere
+    if (goes) {
+      const point = pointAtDepth(shelving.front, corner)
+      away ||= !shelving.areas.some((area) => isIn(area, point))
+    } else if (away) {
+      away = false
+      if (inside) {
+        approachMouse()
+        if (stepBack > 0.99) {
+          at.copy(goal) // not seen from there
+        }
+      }
+    }
+  }
 
   /** The camera is about to come closer: what is under the mouse stays under it. */
   const approachMouse = () => {
@@ -503,17 +524,25 @@ async function buildRoom(
   }
 
   const moveCamera = (seconds: number) => {
+    lookForShelves()
+    stepBack += ((away ? 1 : 0) - stepBack) * step(motion.stepBack, seconds)
     approach += ((inside ? 1 : 0) - approach) * step(motion.approach, seconds)
     const target = pointed === null ? undefined : standing[pointed]?.home
     if (target) {
       goal.copy(target)
-    } else if (mouseHere && inside && approach > 0.9) {
+    } else if (mouseHere && inside && approach > 0.9 && !away) {
       // Still while the mouse is on the books: only the edges of the view move it.
       goal.addScaledVector(scroll(), seconds)
     }
     scenery.keepAlong(goal)
     at.lerp(goal, step(motion.climb, seconds))
-    scenery.pose(approach * approach * (3 - 2 * approach), at)
+    const near = approach * approach * (3 - 2 * approach)
+    const { overview } = scenery
+    if (overview && stepBack > 0.001) {
+      scenery.pose(lerp(near, overview.near, stepBack), between.lerpVectors(at, overview.at, stepBack))
+    } else {
+      scenery.pose(near, at)
+    }
   }
 
   const moveBooks = (seconds: number) => {
@@ -619,6 +648,8 @@ async function buildRoom(
     setHovered(null)
     setInside(false)
     approach = 0
+    away = false
+    stepBack = 0
     host = null
   }
 

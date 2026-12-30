@@ -112,6 +112,7 @@ export interface StickerPlace {
   width: number // in pixels
   transform: string
   needs: string // media query: the sticker is hidden in a smaller window
+  atTop?: true // it leaves once the page is scrolled: the content would go under it
   maxWidth?: string // the sticker shrinks to fit a narrow window
   maxHeight?: string // the same, in a low window
   top?: string
@@ -119,6 +120,9 @@ export interface StickerPlace {
   bottom?: string
   left?: string
 }
+
+/** Scroll of a page, in pixels, after which the stickers of its top leave. */
+export const topStickersLeave = 8
 
 const always = '(min-width: 0)'
 
@@ -134,7 +138,7 @@ const onWool = {
 const nudge = 'clamp(0px, (100vh - 800px) / 4, 24px)'
 
 const moon: StickerPlace = {
-  image: lune, width: 124, top: '-28px', right: '-8px', transform: 'rotate(14deg)', needs: always,
+  image: lune, width: 124, top: '-28px', right: '-8px', transform: 'rotate(14deg)', needs: '(min-width: 880px)', // clear of the arrow to the next year
 }
 const heather: StickerPlace = {
   image: bruyere, width: 78, bottom: '66px', left: '-22px', transform: 'rotate(-8deg)', needs: always,
@@ -149,12 +153,12 @@ const dragonOnWool: StickerPlace = {
 export const pageStickers: Readonly<Partial<Record<AppPath, readonly StickerPlace[]>>> = {
   '/': [moon, heather, dragonOnWool],
   '/livres': [
-    { image: soleil, width: 124, top: '-30px', right: '12px', transform: 'rotate(-3deg)', needs: always },
+    { image: soleil, width: 124, top: '-30px', right: '12px', transform: 'rotate(-3deg)', needs: always, atTop: true },
     { image: lapin, width: 112, bottom: '82px', left: '-42px', transform: 'rotate(-2deg)', needs: always },
     { image: chateau, width: 172, left: 'calc(100% + 42px)', transform: `translateY(calc(-50% - ${nudge})) rotate(-2deg)`, ...onWool },
   ],
   '/livres/:id': [
-    { image: cygne, width: 112, top: '-26px', right: '18px', transform: 'rotate(-4deg)', needs: always },
+    { image: cygne, width: 112, top: '-26px', right: '18px', transform: 'rotate(-4deg)', needs: always, atTop: true },
     { image: astrolabe, width: 146, left: 'calc(100% + 62px)', transform: `translateY(calc(-50% + ${nudge})) rotate(10deg)`, ...onWool },
   ],
   '/objectifs': [
@@ -168,15 +172,15 @@ export const pageStickers: Readonly<Partial<Record<AppPath, readonly StickerPlac
     { image: papillonBleu, width: 168, left: 'calc(100% + 26px)', transform: `translateY(calc(-50% + ${nudge})) rotate(2deg)`, ...onWool },
   ],
   '/ajouter': [
-    { image: digitale, width: 110, top: '-20px', right: '62px', transform: 'rotate(6deg)', needs: '(min-width: 1200px)' },
+    { image: digitale, width: 110, top: '-20px', right: '62px', transform: 'rotate(6deg)', needs: '(min-width: 1320px)' },
     { image: rose, width: 98, bottom: '94px', left: '-36px', transform: 'rotate(-2deg)', needs: always },
-    { image: etoiles, width: 104, bottom: '78px', right: '82px', transform: 'rotate(-6deg)', needs: '(min-width: 1200px)' },
+    { image: etoiles, width: 104, bottom: '78px', right: '82px', transform: 'rotate(-6deg)', needs: '(min-width: 1320px)' },
     { image: cle, width: 120, left: 'calc(100% + 82px)', transform: `translateY(calc(-50% - ${nudge})) rotate(-4deg)`, ...onWool },
   ],
   '/reglages': [
     { image: couronne, width: 108, top: '-36px', right: '36px', transform: 'rotate(5deg)', needs: always },
     { image: faisans, width: 114, bottom: '70px', left: '-54px', transform: 'rotate(1deg)', needs: always },
-    { image: licorne, width: 220, bottom: '46px', right: '86px', transform: 'none', maxWidth: 'calc(50vw - 500px)', needs: '(min-width: 1240px)' },
+    { image: licorne, width: 220, bottom: '46px', right: '86px', transform: 'none', maxWidth: 'calc(50vw - 500px)', needs: '(min-width: 1400px)' },
     { image: enveloppe, width: 140, left: 'calc(100% + 72px)', transform: `translateY(calc(-50% + ${nudge})) rotate(-3deg)`, ...onWool },
   ],
 }

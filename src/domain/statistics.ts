@@ -4,7 +4,7 @@
 // Pure functions: no dependency on React or on the database.
 
 import { finishedIn, monthOf, monthsOf } from './goals'
-import { languageKey, languageName } from './languages'
+import { capitalizedLanguage, languageKey } from './languages'
 import { monthName } from './readingPlan'
 import { effectiveRating } from './status'
 import type { Book, Tag } from './types'
@@ -155,13 +155,6 @@ function countShares(keys: readonly string[], nameOf: (key: string) => string): 
   return [...counts]
     .map(([key, count]) => ({ key, name: nameOf(key), count }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'fr'))
-}
-
-/** Names a language at the start of a line. In: its code. Out: « Anglais »
- * for 'en'. Effects: none. */
-function capitalizedLanguage(key: string): string {
-  const name = languageName(key)
-  return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
 /**

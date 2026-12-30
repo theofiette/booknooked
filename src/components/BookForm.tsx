@@ -8,6 +8,7 @@ import {
   type BookFormErrors,
   type BookFormValues,
 } from '../domain/bookForm'
+import { dayOf } from '../domain/readingDates'
 import { isBookStatus, STATUS_LABELS } from '../domain/status'
 import { BOOK_STATUSES, type Book } from '../domain/types'
 import { BookCover } from './BookCover'
@@ -64,11 +65,11 @@ export function BookForm({
   // update
   // In: the field to change and its new text. Out: nothing.
   // Effects: calls onChange; re-checks the form after a first attempt.
-  function update(field: Exclude<keyof BookFormValues, 'googleBooksId' | 'status' | 'endDate'>, text: string) {
+  function update(field: Exclude<keyof BookFormValues, 'googleBooksId' | 'status'>, text: string) {
     const next = { ...values, [field]: text }
     onChange(next)
     if (attempted) {
-      setErrors(validateBookForm(next))
+      setErrors(validateBookForm(next, dayOf(new Date())))
     }
   }
 
@@ -77,7 +78,7 @@ export function BookForm({
   // Effects: shows the errors, or calls onSubmit when the form is valid.
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const found = validateBookForm(values)
+    const found = validateBookForm(values, dayOf(new Date()))
     setErrors(found)
     setAttempted(true)
     if (Object.keys(found).length === 0 && !duplicate) {
@@ -113,6 +114,7 @@ export function BookForm({
                 onChange={(e) => {
                   if (isBookStatus(e.target.value)) {
                     onChange({ ...values, status: e.target.value })
+                    setErrors({ ...errors, endDate: undefined })
                   }
                 }}
               >
@@ -125,12 +127,12 @@ export function BookForm({
             </Field>
           )}
           {mode === 'add' && values.status === 'lu' && (
-            <Field label="Terminé le" htmlFor={ids.endDate}>
+            <Field label="Terminé le" htmlFor={ids.endDate} error={errors.endDate}>
               <Input
                 id={ids.endDate}
                 type="date"
                 value={values.endDate ?? ''}
-                onChange={(e) => onChange({ ...values, endDate: e.target.value })}
+                onChange={(e) => update('endDate', e.target.value)}
               />
             </Field>
           )}

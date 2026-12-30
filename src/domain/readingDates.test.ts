@@ -48,8 +48,23 @@ describe('datesForStatus', () => {
 
   it('keeps the start of a book marked as read by mistake', () => {
     const read = { status: 'lu', startDate: '2026-12-01', endDate: TODAY } as const
-    expect(datesForStatus(read, 'en_cours', TODAY)).toEqual({ startDate: '2026-12-01' })
+    expect(datesForStatus(read, 'en_cours', TODAY)).toEqual({ startDate: '2026-12-01', formerEndDate: TODAY })
     expect(datesForStatus(read, 'dnf', TODAY)).toEqual({ startDate: '2026-12-01', endDate: TODAY })
+  })
+
+  it('gives its former end back to a book read, then set back to « en_cours »', () => {
+    const again = { status: 'en_cours', startDate: '2026-03-01', formerEndDate: '2026-03-10' } as const
+    expect(datesForStatus(again, 'lu', TODAY)).toEqual({ startDate: '2026-03-01', endDate: '2026-03-10' })
+    expect(datesForStatus({ ...again, startDate: TODAY }, 'lu', TODAY)).toEqual({ endDate: '2026-03-10' })
+    expect(datesForStatus(again, 'dnf', TODAY)).toEqual({ startDate: '2026-03-01', endDate: TODAY })
+    expect(datesForStatus({ ...again, formerEndDate: '2099-01-01' }, 'lu', TODAY).endDate).toBe(TODAY)
+  })
+
+  it('does not keep the end of a book given up', () => {
+    const dropped = { status: 'dnf', startDate: '2026-03-01', endDate: '2026-03-10' } as const
+    expect(datesForStatus(dropped, 'en_cours', TODAY)).toEqual({ startDate: '2026-03-01' })
+    expect(datesForStatus(dropped, 'lu', TODAY).endDate).toBe('2026-03-10')
+    expect(datesForStatus({ ...dropped, endDate: '2099-01-01' }, 'lu', TODAY).endDate).toBe(TODAY)
   })
 
   it('clears the dates of a book that is no longer started', () => {

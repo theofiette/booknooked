@@ -12,8 +12,8 @@ the same loudness.
 - `clic.mp3`: cabled_mess, « Click 02_Minimal UI Sounds »,
   https://freesound.org/people/cabled_mess/sounds/370960/. A synthetic sound,
   softened above 6 kHz.
-- `onglet.mp3`: Breviceps, « Click / Cursor SFX - Scroll through files / folder
-  / cabinet », https://freesound.org/people/Breviceps/sounds/445972/
+- `onglet.mp3`: BenDrain, « Cardboard_Slide_01.wav »,
+  https://freesound.org/people/BenDrain/sounds/487850/
 - `reussite.mp3`: a melody made from one note of moodyfingers, « Hand Crank
   Music Box [G5 Note] »,
   https://freesound.org/people/moodyfingers/sounds/732943/, lowered and

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createBook } from './book'
-import { languageChoices, languageKey, languageName } from './languages'
+import { capitalizedLanguage, languageChoices, languageKey, languageName } from './languages'
 
 describe('languageKey', () => {
   it('forgets the country, the case and the spaces', () => {
@@ -13,6 +13,12 @@ describe('languageName', () => {
   it('names a code in French, and leaves what is not one', () => {
     expect(languageName('en')).toBe('anglais')
     expect(languageName('une langue')).toBe('une langue')
+  })
+})
+
+describe('capitalizedLanguage', () => {
+  it('names a language at the start of a line', () => {
+    expect(['fr', 'en', 'une langue'].map(capitalizedLanguage)).toEqual(['Français', 'Anglais', 'Une langue'])
   })
 })
 

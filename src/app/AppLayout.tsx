@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import styled, { css } from 'styled-components'
 import { Backdrop } from '../components/Backdrop'
@@ -8,7 +9,7 @@ import { Sidebar } from '../components/Sidebar'
 import { useOpeningSound, useSoundPermission } from '../hooks/useSound'
 import { fadeIn } from '../theme/mixins'
 import { overlay } from '../theme/room/look'
-import { frame } from '../theme/whimsical/look'
+import { frame, topStickersLeave } from '../theme/whimsical/look'
 import { isBookPage, paths } from './routes'
 
 // AppLayout
@@ -25,16 +26,28 @@ export function AppLayout() {
   useOpeningSound()
   const { pathname } = useLocation()
   const framed = !isBookPage(pathname)
+  const [scrolled, setScrolled] = useState(false)
+  const [seen, setSeen] = useState(pathname) // the page last shown
+  if (pathname !== seen) {
+    setSeen(pathname)
+    setScrolled(false)
+  }
   return (
     <Shell>
       <Backdrop />
       <Window {...EMBER_FREE} $framed={framed}>
         {framed && <EngravedFrame />}
         {/* A new page: it starts at its top and fades in. */}
-        <Main key={pathname} $framed={framed}>
+        <Main
+          key={pathname}
+          $framed={framed}
+          onScroll={({ target, currentTarget }) =>
+            target === currentTarget && setScrolled(currentTarget.scrollTop > topStickersLeave)
+          }
+        >
           <Outlet />
         </Main>
-        <PageStickers page={framed ? pathname : paths.book} />
+        <PageStickers page={framed ? pathname : paths.book} scrolled={scrolled} />
       </Window>
       <Sidebar />
       <Embers />

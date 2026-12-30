@@ -28,6 +28,9 @@ export interface Scenery {
   sideways: boolean
   /** Half of what the camera sees of the shelves, once close. */
   half: THREE.Vector2
+  /** The view that shows the whole bookcase, as given to pose, for a book
+   * carried far; absent when the close view is enough. Changed by resize. */
+  overview?: { near: number; at: THREE.Vector2 }
   /** Called once, when every file is there. Effects: prepares the reflections. */
   ready: () => void
   /** The size of the view changed. In: pixels of the page, and pixels of the screen in one of them. Effects: prepares the images; changes half. */

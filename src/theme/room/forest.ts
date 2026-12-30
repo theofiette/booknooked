@@ -221,6 +221,7 @@ export async function createForest({ renderer, manager, scene }: Kit): Promise<S
   const half = new THREE.Vector2()
   const seen = new THREE.Vector2(shot.halfWidth, shot.halfHeight) // half of the view, at a distance of 1
   let back = 4 // distance from the camera to the spines, once close
+  const overview = { near: 0.6, at: new THREE.Vector2() }
   const resize = (width: number, height: number, ratio: number) => {
     composer.setPixelRatio(ratio)
     composer.setSize(width, height)
@@ -242,6 +243,12 @@ export async function createForest({ renderer, manager, scene }: Kit): Promise<S
     half.x = (Math.min(forestView.across, forestView.up * shape) / 2) * METRE
     half.y = half.x / shape
     back = half.x / seen.x
+    // From where the whole bookcase is seen, on the way between the two views.
+    const { halfWidth, halfHeight, middle } = forestView.whole
+    const far = shot.z * METRE - line
+    const wanted = Math.max(halfWidth / seen.x, halfHeight / seen.y) * METRE
+    overview.near = clamp((far - wanted) / (far - back), 0, 1)
+    overview.at.set(0, (shot.y + (middle - shot.y) / Math.max(overview.near, 0.1)) * METRE)
     glare.fit(width * ratio, height * ratio, seen.x / shot.halfWidth, seen.y / shot.halfHeight)
   }
 
@@ -325,6 +332,7 @@ export async function createForest({ renderer, manager, scene }: Kit): Promise<S
     shadows: false,
     sideways: true,
     half,
+    overview,
     ready,
     resize,
     keepAlong,

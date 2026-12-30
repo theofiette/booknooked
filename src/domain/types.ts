@@ -118,6 +118,9 @@ export interface Book {
   // (see domain/readingDates.ts); absent = not known, or not planned.
   startDate?: string
   endDate?: string
+  // End of the reading of a book set back from « lu » to « en_cours »: it
+  // comes back with « lu ». Only when status = 'en_cours'.
+  formerEndDate?: string
   rating?: number // 0.5 to 5 by steps of 0.5; absent = not rated
   tagIds: string[]
   sheet: ReadingSheet

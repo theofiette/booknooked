@@ -46,6 +46,7 @@ export const motion = {
   frame: 31, // milliseconds between two images: about 30 per second
   stillTime: 3, // moment shown when the system asks to reduce motion
   approach: 2.6, // camera toward the bookcase
+  stepBack: 4, // the same, to see the whole bookcase and back
   climb: 2, // camera along the shelves, toward what the mouse or the keyboard points at
   edge: 0.3, // share of each half of the view, at the top and at the bottom, where the mouse moves the camera
   scroll: 1.1, // units per second, with the mouse at the very edge
@@ -259,6 +260,7 @@ export const forestView = {
   beside: 0.17, // what it can show past the bookcase
   under: 0.1,
   over: 0.2,
+  whole: { halfWidth: 1.5, halfHeight: 0.82, middle: 1.68 }, // what it sees of the bookcase, at least, when a book is carried across the window
   sharpFrom: 0.2, // share of the way where the sharper pictures have taken the place of the first one
   furnitureFades: [0.55, 0.9], // the camera goes between the seats
   edgesFade: [0.02, 0.14], // the fringes around the seats are flat: they do not last once the camera moves

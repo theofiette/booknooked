@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { addBlock, setBlockText } from '../domain/readingSheet'
-import { addBook, deleteBook, DuplicateBookError, editReadingSheet, getBook, listBooks, placeInPlan, placeInBookcase, placeOnBand, putBackInBookcase, setBookTag, updateBook } from './books'
+import { addBook, deleteBook, DuplicateBookError, editReadingSheet, getBook, listBooks, placeInPlan, placeInBookcase, placeOnBand, putBackInBookcase, restoreStatus, setBookTag, updateBook } from './books'
 import { dayOf } from '../domain/readingDates'
 import { UNDATED } from '../domain/readingPlan'
 import { db, openDatabase } from './database'
@@ -376,6 +376,56 @@ describe('reading dates', () => {
     expect((await updateBook(id, { status: 'lu', endDate: '2025-05-04' })).endDate).toBe('2025-05-04')
   })
 
+  it('gives its end back to a book set back to « en_cours » by mistake', async () => {
+    const { id } = await addBook({ title: 'A', authors: [], status: 'lu', endDate: '2026-03-10' })
+    expect(await updateBook(id, { status: 'en_cours' })).toMatchObject({ startDate: today(), formerEndDate: '2026-03-10' })
+    await updateBook(id, { rating: 4 })
+    const read = await updateBook(id, { status: 'lu' })
+    expect(read.endDate).toBe('2026-03-10')
+    expect(read).not.toHaveProperty('startDate')
+    expect(read).not.toHaveProperty('formerEndDate')
+  })
+
+  it('forgets this end when the days show another reading, or the book is no longer started', async () => {
+    const { id } = await addBook({ title: 'A', authors: [], status: 'lu', endDate: '2020-03-10' })
+    await updateBook(id, { status: 'en_cours' })
+    await updateBook(id, { startDate: '2020-03-01' })
+    expect(await getBook(id)).toHaveProperty('formerEndDate')
+    await updateBook(id, { startDate: '2020-04-01' })
+    expect((await updateBook(id, { status: 'lu' })).endDate).toBe(today())
+    await updateBook(id, { status: 'en_cours' })
+    expect(await updateBook(id, { status: 'a_lire' })).not.toHaveProperty('formerEndDate')
+  })
+
+  it('refuses the end of a book read when it is still to come', async () => {
+    await expect(addBook({ title: 'A', authors: [], status: 'lu', endDate: '2099-01-01' })).rejects.toThrow('after today')
+    const { id } = await addBook({ title: 'A', authors: [], status: 'lu', endDate: '2026-03-10' })
+    await expect(updateBook(id, { endDate: '2099-01-01' })).rejects.toThrow('after today')
+    expect((await getBook(id))?.endDate).toBe('2026-03-10')
+    // One saved before this rule does not block the other changes.
+    await db.books.update(id, { endDate: '2099-01-01' })
+    expect((await updateBook(id, { rating: 4 })).rating).toBe(4)
+  })
+
+  it('puts a book back as it was, at its place in its list', async () => {
+    const a = await addBook({ title: 'A', authors: [], status: 'a_lire' })
+    await addBook({ title: 'B', authors: [], status: 'a_lire' })
+    await updateBook(a.id, { status: 'lu' })
+    await updateBook(a.id, { rating: 3 })
+    const back = await restoreStatus(a)
+    expect(back).toMatchObject({ status: 'a_lire', queuePosition: 0, rating: 3 })
+    expect(back).not.toHaveProperty('endDate')
+    expect(await queue()).toEqual([['A', 0], ['B', 1]])
+
+    const c = await addBook({ title: 'C', authors: [], status: 'voulu' })
+    await addBook({ title: 'D', authors: [], status: 'voulu' })
+    const before = (await getBook(c.id))!
+    await updateBook(c.id, { status: 'lu' })
+    await restoreStatus(before)
+    expect(await wanted()).toEqual([['D', 0], ['C', 1]])
+    await expect(restoreStatus({ ...a, id: 'nope' })).rejects.toThrow('not found')
+  })
+
   it('refuses an impossible day and an end before the start', async () => {
     const { id } = await addBook({ title: 'A', authors: [], status: 'lu' })
     await expect(updateBook(id, { endDate: '2026-02-30' })).rejects.toThrow('Invalid reading date')
@@ -528,14 +578,14 @@ describe('placeInBookcase', () => {
     const id = await addRead('A')
     await placeInBookcase([], [id])
     expect((await updateBook(id, { rating: 4 })).shelfOut).toBe(true)
-    expect((await updateBook(id, { endDate: '2027-01-02' })).shelfOut).toBeUndefined()
+    expect((await updateBook(id, { endDate: '2025-01-02' })).shelfOut).toBeUndefined()
   })
 
   it('forgets the place when the book changes year or is no longer read', async () => {
     const id = await addRead('A')
     await placeInBookcase([{ id, shelf: 1, shelfPlace: 0.2 }])
     expect((await updateBook(id, { endDate: '2026-06-01' })).shelf).toBe(1)
-    const moved = await updateBook(id, { endDate: '2027-01-02' })
+    const moved = await updateBook(id, { endDate: '2025-01-02' })
     expect([moved.shelf, moved.shelfPlace]).toEqual([undefined, undefined])
     await placeInBookcase([{ id, shelf: 1, shelfPlace: 0.2 }])
     expect((await updateBook(id, { status: 'dnf' })).shelf).toBeUndefined()

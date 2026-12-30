@@ -78,11 +78,18 @@ describe('parsePageCount', () => {
 
 describe('validateBookForm', () => {
   it('requires a title', () => {
-    expect(validateBookForm({ ...emptyBookForm(), title: '  ' }).title).toBeTruthy()
-    expect(validateBookForm({ ...emptyBookForm(), title: 'Dune' })).toEqual({})
+    expect(validateBookForm({ ...emptyBookForm(), title: '  ' }, '2026-12-30').title).toBeTruthy()
+    expect(validateBookForm({ ...emptyBookForm(), title: 'Dune' }, '2026-12-30')).toEqual({})
   })
+  it('rejects the end of a book read that is still to come', () => {
+    const read = { ...emptyBookForm(), title: 'A', status: 'lu', endDate: '2026-12-31' } as const
+    expect(validateBookForm(read, '2026-12-30').endDate).toBeDefined()
+    expect(validateBookForm(read, '2026-12-31')).toEqual({})
+    expect(validateBookForm({ ...read, status: 'a_lire' }, '2026-12-30')).toEqual({})
+  })
+
   it('rejects an invalid page count', () => {
-    expect(validateBookForm({ ...emptyBookForm(), title: 'Dune', pageCount: 'x' }).pageCount).toBeTruthy()
+    expect(validateBookForm({ ...emptyBookForm(), title: 'Dune', pageCount: 'x' }, '2026-12-30').pageCount).toBeTruthy()
   })
 })
 
