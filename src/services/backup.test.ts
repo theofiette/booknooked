@@ -183,6 +183,7 @@ describe('parseBackup', () => {
     ['a missing reading sheet', { sheet: null }],
     ['an angle that is not a number', { sheet: { ...book.sheet, places: { review: { x: 0, y: 0, level: 1, angle: '90' } } } }],
     ['a place that is not a number', { sheet: { ...book.sheet, places: { review: { x: 'left', y: 0, level: 1 } } } }],
+    ['a former end that is not a day', { formerEndDate: '2026-02-30' }],
     ['an unknown fastener', { sheet: { ...book.sheet, looks: { review: { fastener: 'glue' } } } }],
     ['an unknown paper', { sheet: { ...book.sheet, looks: { review: { paper: 'silk' } } } }],
     ['a sheet without papers', { sheet: { ...book.sheet, papers: undefined } }],

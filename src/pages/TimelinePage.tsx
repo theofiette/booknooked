@@ -20,7 +20,7 @@ import { BAND_ID, ReadingBand, type ReadingBandHandle } from '../components/Read
 import { ReadingPlan } from '../components/ReadingPlan'
 import { ReadingStatistics } from '../components/ReadingStatistics'
 import { ViewTitle } from '../components/ViewTitle'
-import { placeOnBand, updateBook } from '../db/books'
+import { placeOnBand, restoreStatus, updateBook } from '../db/books'
 import { bandSpan } from '../domain/readingBand'
 import { parseYear } from '../domain/home'
 import { dayOf } from '../domain/readingDates'
@@ -220,9 +220,9 @@ export function TimelinePage() {
 
   // undoFinish
   // In: the book as it was before « Terminer ». Out: nothing. Effects:
-  // database: gives it back its status and its two dates.
-  async function undoFinish({ id, status, startDate, endDate }: Book) {
-    if (await save(() => updateBook(id, { status, startDate, endDate }))) {
+  // database: puts it back as it was.
+  async function undoFinish(book: Book) {
+    if (await save(() => restoreStatus(book))) {
       setFinished(null)
     }
   }

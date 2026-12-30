@@ -13,7 +13,8 @@ const SHOWN = 2
 // onConfirm and onRefuse, called with the proposal the user answers.
 // Output: « Sagas à confirmer » and its count, then one line per book: cover,
 // title, saga guessed, « Confirmer » and « Refuser ». Only the first two
-// show until a click on « Voir les N autres ».
+// show until a click on « Voir les N autres ». In a narrow window, the two
+// buttons go under the texts.
 // Effects: none besides calling the handlers (the page saves).
 export function SagaProposals({
   proposals,
@@ -43,12 +44,14 @@ export function SagaProposals({
                 <Title>{book.title}</Title>
                 <Guess>{`Saga : ${guess.name}, tome ${formatVolume(guess.volume)}`}</Guess>
               </Texts>
-              <Button type="button" aria-label={`Confirmer la saga de ${book.title}`} onClick={() => onConfirm(proposal)}>
-                Confirmer
-              </Button>
-              <OutlineButton type="button" aria-label={`Refuser la saga de ${book.title}`} onClick={() => onRefuse(proposal)}>
-                Refuser
-              </OutlineButton>
+              <Answers>
+                <Button type="button" aria-label={`Confirmer la saga de ${book.title}`} onClick={() => onConfirm(proposal)}>
+                  Confirmer
+                </Button>
+                <OutlineButton type="button" aria-label={`Refuser la saga de ${book.title}`} onClick={() => onRefuse(proposal)}>
+                  Refuser
+                </OutlineButton>
+              </Answers>
             </Line>
           )
         })}
@@ -97,6 +100,20 @@ const List = styled.ul`
 const Line = styled.li`
   display: flex;
   align-items: center;
+  gap: ${({ theme }) => theme.spacing.sm};
+
+  @media ${({ theme }) => theme.narrow.window} {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+
+    & > :first-child {
+      grid-row: span 2;
+    }
+  }
+`
+
+const Answers = styled.span`
+  display: flex;
   gap: ${({ theme }) => theme.spacing.sm};
 `
 

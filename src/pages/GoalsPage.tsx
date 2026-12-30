@@ -11,7 +11,7 @@ import { GoalSheet } from '../components/GoalSheet'
 import { Icon } from '../components/Icon'
 import { IconButton } from '../components/IconButton'
 import { PageTitle } from '../components/PageTitle'
-import { updateBook } from '../db/books'
+import { restoreStatus, updateBook } from '../db/books'
 import { addGoal, deleteGoal, setGoalBox, setGoalOrder, updateGoal } from '../db/goals'
 import { firstGoalYear, goalName, goalsOfYear, type GoalInput } from '../domain/goals'
 import { parseYear } from '../domain/home'
@@ -102,15 +102,15 @@ export function GoalsPage() {
 
   // setRead
   // In: a book of a goal, and whether it is read. Out: nothing.
-  // Effects: database: sets it to « lu », finished today; or, for a book
-  // ticked since the page opened, gives it back its status and its dates.
+  // Effects: database: sets it to « lu », finished today, even if it had been
+  // given up; or, for a book ticked since the page opened, puts it back as it
+  // was, at the same place in its list.
   async function setRead(book: Book, read: boolean) {
     const before = justRead.get(book.id)
-    if (read && (await save(updateBook(book.id, { status: 'lu' })))) {
+    if (read && (await save(updateBook(book.id, { status: 'lu', ...(book.status === 'dnf' ? { endDate: dayOf(new Date()) } : {}) })))) {
       setJustRead((all) => new Map(all).set(book.id, book))
     } else if (!read && before) {
-      const { status, startDate, endDate } = before
-      if (await save(updateBook(book.id, { status, startDate, endDate }))) {
+      if (await save(restoreStatus(before))) {
         setJustRead((all) => new Map([...all].filter(([id]) => id !== book.id)))
       }
     }

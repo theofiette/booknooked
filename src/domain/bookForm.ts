@@ -1,5 +1,5 @@
 import { DEFAULT_STATUS, type BookChanges, type NewBookInput } from './book'
-import { isDay } from './readingDates'
+import { isDay, isEndPossible, LATE_END } from './readingDates'
 import type { Book, BookStatus } from './types'
 
 /**
@@ -35,6 +35,7 @@ export interface BookFormSource {
 export interface BookFormErrors {
   title?: string
   pageCount?: string
+  endDate?: string
 }
 
 /**
@@ -105,16 +106,19 @@ export function parsePageCount(text: string): number | undefined | null {
 
 /**
  * Checks the form.
- * In: the form values. Out: French error messages by field; an empty
+ * In: the form values and the current day. Out: French error messages by field; an empty
  * object means the form can be saved. Effects: none.
  */
-export function validateBookForm(values: BookFormValues): BookFormErrors {
+export function validateBookForm(values: BookFormValues, today: string): BookFormErrors {
   const errors: BookFormErrors = {}
   if (values.title.trim() === '') {
     errors.title = 'Le titre est obligatoire.'
   }
   if (parsePageCount(values.pageCount) === null) {
     errors.pageCount = 'Le nombre de pages doit être un nombre entier positif.'
+  }
+  if (isDay(values.endDate) && !isEndPossible(values.status, values.endDate, today)) {
+    errors.endDate = LATE_END
   }
   return errors
 }

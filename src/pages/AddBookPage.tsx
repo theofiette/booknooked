@@ -20,6 +20,7 @@ import {
   type BookFormValues,
 } from '../domain/bookForm'
 import { findDuplicate } from '../domain/duplicates'
+import { dayOf, isDay, isEndPossible, LATE_END } from '../domain/readingDates'
 import { isBookStatus, STATUS_LABELS } from '../domain/status'
 import { BOOK_STATUSES, type BookStatus } from '../domain/types'
 import { useBooks } from '../hooks/useBooks'
@@ -75,6 +76,7 @@ export function AddBookPage() {
   const [endDate, setEndDate] = useState('') // of the next book added as « lu »
   const statusId = useId()
   const endDateId = useId()
+  const possibleEnd = !isDay(endDate) || isEndPossible(status, endDate, dayOf(new Date()))
   const [search, setSearch] = useState<SearchState>({ kind: isSearchable(query) ? 'loading' : 'idle' })
   const [form, setForm] = useState<BookFormValues | null>(null)
   const [saving, setSaving] = useState(false)
@@ -362,7 +364,7 @@ export function AddBookPage() {
               </Select>
             </Field>
             {status === 'lu' && (
-              <Field label="Terminé le" htmlFor={endDateId}>
+              <Field label="Terminé le" htmlFor={endDateId} error={possibleEnd ? undefined : LATE_END}>
                 <Input id={endDateId} type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
               </Field>
             )}
@@ -371,6 +373,7 @@ export function AddBookPage() {
             results={search.results}
             canSelect={(result) =>
               books !== undefined &&
+              possibleEnd &&
               !adding.has(result.googleBooksId) &&
               !added.has(result.googleBooksId) &&
               !findDuplicate(result, books)

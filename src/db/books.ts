@@ -1,11 +1,12 @@
 import {
   applyBookChanges,
   createBook,
+  removeUndefined,
   type BookChanges,
   type NewBookInput,
 } from '../domain/book'
 import { findDuplicate } from '../domain/duplicates'
-import { areDatesInOrder, datesForStatus, dayOf, isDay } from '../domain/readingDates'
+import { areDatesInOrder, datesForStatus, dayOf, isDay, isEndPossible } from '../domain/readingDates'
 import {
   booksOfList,
   insertInList,
@@ -22,8 +23,8 @@ import {
 import type { Book, ReadingSheet } from '../domain/types'
 import { db } from './database'
 
-/** Clears both reading dates. */
-const NO_DATES = { startDate: undefined, endDate: undefined } as const
+/** Clears the reading dates. */
+const NO_DATES = { startDate: undefined, endDate: undefined, formerEndDate: undefined } as const
 
 /** Thrown by addBook when the book is already in the library. */
 export class DuplicateBookError extends Error {
@@ -47,7 +48,8 @@ export class DuplicateBookError extends Error {
  * goes to the end of the books to read, one added as 'voulu' to the top of the
  * wanted list, one added as 'en_cours' starts today; one added as 'lu'
  * only has the last day given, if any, since it may have been read long ago.
- * Effects: database. Throws an error on a day that does not exist, and
+ * Effects: database. Throws an error on a day that does not exist or, for a
+ * book read, that is still to come, and
  * DuplicateBookError, and saves nothing, if the library already has the
  * same Google Books id, or the same title and first author.
  */
@@ -63,6 +65,7 @@ export async function addBook(input: NewBookInput): Promise<Book> {
       book.startDate = dayOf(now)
     }
     checkDates(book)
+    checkEnd(book, dayOf(now))
     await db.books.add(book)
     return enterList(book)
   })
@@ -91,11 +94,13 @@ export async function listBooks(): Promise<Book[]> {
  * Out: the updated book. A new status also updates the reading dates (see
  * datesForStatus), except those given in the changes; a book to buy has no
  * plan. For a book to read, a new month erases the planned days, and new
- * planned days set its month. A book that
+ * planned days set its month. A book set back from « lu » to « en_cours »
+ * forgets its former end when its days show another reading. A book that
  * becomes 'a_lire' goes to the end of the books to read; one that becomes
  * 'voulu', to the top of the wanted list; the list it leaves is renumbered.
  * Effects: database. Throws if the book does not exist, if a date or the
- * plan is invalid or the end before the start, and
+ * plan is invalid or the end before the start, if the new end of a book read
+ * is still to come, and
  * throws DuplicateBookError (saving nothing) if a new title or first
  * author makes it identical to another book of the library.
  */
@@ -110,13 +115,21 @@ export async function updateBook(id: string, changes: BookChanges): Promise<Book
     const dates = { ...NO_DATES, ...datesForStatus(current, status, dayOf(now)) }
     const plan = status === 'voulu' ? { plannedFor: undefined } : {}
     const replanned = 'plannedFor' in changes && status === 'a_lire' ? NO_DATES : {}
-    const dated = applyBookChanges(current, { ...dates, ...plan, ...replanned, ...changes }, now.toISOString())
     const daysChanged = 'startDate' in changes || 'endDate' in changes
+    const all = { ...dates, ...plan, ...replanned, ...changes }
+    const readAgain =
+      'endDate' in changes ||
+      (all.startDate !== undefined && all.formerEndDate !== undefined && all.startDate > all.formerEndDate)
+    const forgotten = daysChanged && status === current.status && readAgain ? { formerEndDate: undefined } : {}
+    const dated = applyBookChanges(current, { ...all, ...forgotten }, now.toISOString())
     const updated =
       status === 'a_lire' && daysChanged && !('plannedFor' in changes)
         ? { ...dated, plannedFor: monthOfDates(dated) ?? dated.plannedFor }
         : dated
     checkDates(updated)
+    if (changes.status !== undefined || 'endDate' in changes) {
+      checkEnd(updated, dayOf(now))
+    }
     if (updated.plannedFor !== undefined && !isPlan(updated.plannedFor)) {
       throw new Error(`Invalid plan: ${updated.plannedFor}`)
     }
@@ -128,6 +141,33 @@ export async function updateBook(id: string, changes: BookChanges): Promise<Book
       }
     }
     return saveInLists(current, updated)
+  })
+}
+
+/**
+ * Puts a book back as it was before its status changed, at the same place in
+ * its list: the way to undo a tick or « Terminer ».
+ * In: the book as it was then. Out: the updated book. Its other fields stay
+ * as they are now. Effects: database, all in one transaction; positions stay
+ * continuous. Throws if the book does not exist.
+ */
+export async function restoreStatus(before: Book): Promise<Book> {
+  return db.transaction('rw', db.books, async () => {
+    const current = await db.books.get(before.id)
+    if (!current) {
+      throw new Error(`Book not found: ${before.id}`)
+    }
+    const { status, startDate, endDate, formerEndDate, plannedFor, bandRow } = before
+    const changed = applyBookChanges(current, { status, startDate, endDate, plannedFor }, new Date().toISOString())
+    const saved = await saveInLists(current, removeUndefined({ ...changed, formerEndDate }))
+    const list = listOfBook(before)
+    const position = before.queuePosition ?? before.wantedPosition
+    if (list && position !== undefined) {
+      const others = (await listBooksOf(list)).map((b) => b.id).filter((id) => id !== before.id)
+      await writeOrder(list, others.toSpliced(position, 0, before.id))
+    }
+    await db.books.update(before.id, { bandRow })
+    return (await db.books.get(before.id)) ?? saved
   })
 }
 
@@ -312,6 +352,17 @@ function checkDates(book: Book): void {
   }
   if (!areDatesInOrder(book)) {
     throw new Error(`Reading ends before it starts: ${book.id}`)
+  }
+}
+
+/**
+ * Refuses the end of a reading that is still to come.
+ * In: a book and the current day. Out: nothing. Effects: none. Throws if the
+ * book is read and ends after today.
+ */
+function checkEnd({ status, endDate }: Book, today: string): void {
+  if (!isEndPossible(status, endDate, today)) {
+    throw new Error(`Reading ends after today: ${endDate}`)
   }
 }
 

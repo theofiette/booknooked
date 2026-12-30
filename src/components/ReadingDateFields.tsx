@@ -1,16 +1,19 @@
 import { useId, useState } from 'react'
 import styled from 'styled-components'
 import type { BookChanges } from '../domain/book'
-import { areDatesInOrder, dateLabels, isDay, type ReadingDates } from '../domain/readingDates'
+import { areDatesInOrder, dateLabels, dayOf, isDay, isEndPossible, LATE_END, type ReadingDates } from '../domain/readingDates'
 import type { Book } from '../domain/types'
 import { Field, Input } from './Field'
+
+const OUT_OF_ORDER = 'La fin doit suivre le début.'
 
 // ReadingDateFields
 // Inputs: book, the book shown; onSave, called with the changed dates.
 // Output: the start and the end of the reading, in two date fields named
 // after the status (« Début prévu », « Commencé le », « Terminé le »…).
 // Nothing for a book to buy. A day typed before the other one is corrected
-// waits, with a message, and both are saved once they are in order.
+// waits, with a message, and both are saved once they are in order. So does an
+// end still to come, for a book read.
 // Effects: none besides calling onSave (the caller saves).
 export function ReadingDateFields({ book, onSave }: { book: Book; onSave: (changes: BookChanges) => void }) {
   const { startDate, endDate } = book
@@ -26,6 +29,7 @@ export function ReadingDateFields({ book, onSave }: { book: Book; onSave: (chang
   const labels = dateLabels(book.status)
   const shown = { startDate, endDate, ...typed }
   const inOrder = areDatesInOrder(shown)
+  const possible = isEndPossible(book.status, typed.endDate, dayOf(new Date()))
 
   // change
   // In: the field, 'startDate' or 'endDate', and its new day, undefined once
@@ -34,7 +38,8 @@ export function ReadingDateFields({ book, onSave }: { book: Book; onSave: (chang
   function change(changes: ReadingDates) {
     const next = { ...typed, ...changes }
     setTyped(next)
-    if (areDatesInOrder({ startDate, endDate, ...next })) {
+    const inTime = isEndPossible(book.status, next.endDate, dayOf(new Date()))
+    if (inTime && areDatesInOrder({ startDate, endDate, ...next })) {
       onSave(next)
     }
   }
@@ -44,13 +49,13 @@ export function ReadingDateFields({ book, onSave }: { book: Book; onSave: (chang
       <DateField
         label={labels.start}
         day={shown.startDate}
-        outOfOrder={!inOrder && 'startDate' in typed}
+        error={!inOrder && 'startDate' in typed ? OUT_OF_ORDER : undefined}
         onChange={(day) => change({ startDate: day })}
       />
       <DateField
         label={labels.end}
         day={shown.endDate}
-        outOfOrder={!inOrder && 'endDate' in typed}
+        error={!possible ? LATE_END : !inOrder && 'endDate' in typed ? OUT_OF_ORDER : undefined}
         onChange={(day) => change({ endDate: day })}
       />
     </Fields>
@@ -58,8 +63,8 @@ export function ReadingDateFields({ book, onSave }: { book: Book; onSave: (chang
 }
 
 // DateField
-// Inputs: label; day, the day to show if any; outOfOrder, true to say that
-// the end comes before the start; onChange, called with the new day, or
+// Inputs: label; day, the day to show if any; error, what is wrong with it, if
+// anything; onChange, called with the new day, or
 // undefined when the field is emptied.
 // Output: the browser's own date field. While a year is being typed, the
 // field goes through years such as 0202: only a real day is given. A day changed
@@ -69,12 +74,12 @@ export function ReadingDateFields({ book, onSave }: { book: Book; onSave: (chang
 function DateField({
   label,
   day,
-  outOfOrder,
+  error,
   onChange,
 }: {
   label: string
   day: string | undefined
-  outOfOrder: boolean
+  error: string | undefined
   onChange: (day: string | undefined) => void
 }) {
   const id = useId()
@@ -99,7 +104,7 @@ function DateField({
   }
 
   return (
-    <Field label={label} htmlFor={id} error={outOfOrder ? 'La fin doit suivre le début.' : undefined}>
+    <Field label={label} htmlFor={id} error={error}>
       <Input
         id={id}
         type="date"

@@ -22,7 +22,7 @@ type ShelfField = 'shelf' | 'shelfPlace' | 'shelfPose' | 'shelfLevel' | 'shelfOu
 
 /** Fields that callers may change on an existing book. */
 export type BookChanges = Partial<
-  Omit<Book, 'id' | 'createdAt' | 'updatedAt' | 'queuePosition' | 'wantedPosition' | 'bandRow' | ShelfField>
+  Omit<Book, 'id' | 'createdAt' | 'updatedAt' | 'queuePosition' | 'wantedPosition' | 'bandRow' | 'formerEndDate' | ShelfField>
 >
 
 /** Status proposed by default when a book is added (validated decision). */
@@ -86,6 +86,26 @@ export function applyBookChanges(book: Book, changes: BookChanges, now: string):
  */
 export function publicationYear(date: string | undefined): string | undefined {
   return date?.match(/^\d{4}/)?.[0]
+}
+
+/**
+ * Writes a publication date in French.
+ * In: a date such as '2013', '2013-06' or '2013-06-06', or a text typed by the
+ * user. Out: « 2013 », « juin 2013 » or « 6 juin 2013 »; any other text as it
+ * is. Effects: none.
+ */
+export function publicationDate(date: string): string {
+  const [, month, day] = date.match(/^\d{4}-(\d{2})(?:-(\d{2}))?$/) ?? []
+  const time = Date.parse(date)
+  if (month === undefined || Number.isNaN(time)) {
+    return date
+  }
+  return new Date(time).toLocaleDateString('fr-FR', {
+    ...(day === undefined ? {} : { day: 'numeric' }),
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
 }
 
 /**
