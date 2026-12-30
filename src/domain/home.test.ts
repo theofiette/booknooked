@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createBook } from './book'
-import { lastShelfYear, parseYear, spineText, spineWidth, yearShelves } from './home'
+import { parseYear, spineText, spineWidth, yearShelves } from './home'
 import type { Book, BookStatus } from './types'
 
 /** Builds a book. In: its title, status and end. Out: the book. Effects: none. */
@@ -40,14 +40,6 @@ describe('yearShelves', () => {
   it('leaves out books without a date, unfinished or abandoned', () => {
     const books = [book('A', 'lu'), book('B', 'en_cours', '2026-12-30'), book('C', 'dnf', '2026-02-01')]
     expect(summary(books)).toEqual([[2026, []]])
-  })
-})
-
-describe('lastShelfYear', () => {
-  it('shows 2027 before its time, then follows the current year', () => {
-    expect(lastShelfYear(2026)).toBe(2027)
-    expect(lastShelfYear(2027)).toBe(2027)
-    expect(lastShelfYear(2028)).toBe(2028)
   })
 })
 

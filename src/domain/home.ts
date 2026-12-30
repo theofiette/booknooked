@@ -7,21 +7,6 @@ import type { Book } from './types'
 /** Year of the first bookcase: the app did not exist before. */
 export const FIRST_YEAR = 2026
 
-/**
- * TEMPORARY, to remove before the release of the v2 (with `lastShelfYear`):
- * the home page can already show the room of this year.
- */
-export const PREVIEW_YEAR = 2027
-
-/**
- * Gives the last year that has a bookcase.
- * In: the current year. Out: the current year, or PREVIEW_YEAR before it.
- * Effects: none.
- */
-export function lastShelfYear(currentYear: number): number {
-  return Math.max(currentYear, PREVIEW_YEAR)
-}
-
 /** The books finished during one year. */
 export interface YearShelf {
   year: number
