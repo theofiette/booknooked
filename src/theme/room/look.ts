@@ -186,6 +186,7 @@ export const bookShape = {
 /** Spine in the color of the edge of the real cover. */
 export const coverEdge = {
   share: 0.012, // of the width of the cover, on the side of the spine
+  samples: 64, // points of the edge its color is taken from, a power of two
   tone: 'brightness(0.72) saturate(1.2)', // deep enough for gilded letters
   darkest: '#2a211c', // a black cover does not make a black hole
   boards: '#33271f', // the sides of the book, whose color cannot be known
