@@ -17,7 +17,6 @@ import { bookPath, paths, VIEW_PARAM } from '../app/routes'
 import { BookCover } from '../components/BookCover'
 import { TextButton } from '../components/Button'
 import { BAND_ID, ReadingBand, type ReadingBandHandle } from '../components/ReadingBand'
-import { ReadingPlan } from '../components/ReadingPlan'
 import { ReadingStatistics } from '../components/ReadingStatistics'
 import { ViewTitle } from '../components/ViewTitle'
 import { placeOnBand, restoreStatus, updateBook } from '../db/books'
@@ -282,7 +281,6 @@ export function TimelinePage() {
           </Muted>
         )}
       </div>
-      <ReadingPlan books={books} />
     </Page>
   )
 }

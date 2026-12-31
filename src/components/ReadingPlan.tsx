@@ -25,6 +25,7 @@ import { FloatingPanel, type WindowPoint } from './FloatingPanel'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
 import { DraggedPlanBook, PlanBook } from './PlanBook'
+import { PageTitle } from './PageTitle'
 import { placeInPlan, updateBook } from '../db/books'
 import { dayOf } from '../domain/readingDates'
 import {
@@ -60,7 +61,7 @@ const DRAG_KEYS = { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'
 
 // ReadingPlan
 // Inputs: books, the whole library.
-// Output: « TBR », under the timeline, only about the books to read: a
+// Output: the content of the TBR page, with its title, only about the books to read: a
 // band of months, from the current one, scrolled with the mouse or the
 // arrows, and beside it, on a slightly darker ground, the books without a month, always visible. A
 // cover is dragged, with the mouse or the keyboard, to a month, back to
@@ -284,9 +285,9 @@ export function ReadingPlan({ books }: { books: readonly Book[] }) {
     })
 
   return (
-    <Plan aria-labelledby="plan-title">
+    <Plan>
       <Header>
-        <SectionTitle id="plan-title">TBR</SectionTitle>
+        <PageTitle>TBR</PageTitle>
         <div>
           <Arrow type="button" aria-label="Mois précédent" title="Mois précédent" onClick={() => scrollMonths(-1)}>
             <Icon name="back" />
@@ -470,13 +471,6 @@ const Undated = styled.section`
     flex: 1;
     min-height: 0;
   }
-`
-
-const SectionTitle = styled.h2`
-  ${serifTitle}
-  margin: 0;
-  border-bottom: 1px solid ${({ theme }) => theme.line.soft};
-  font-size: ${({ theme }) => theme.fontSizes.month};
 `
 
 const List = styled.ul<{ $over: boolean }>`
