@@ -70,22 +70,29 @@ function pagePicture(width: number, height: number, ...content: HTMLElement[]): 
 }
 
 /**
- * Makes a plain color from the edge of a cover: the edge is stretched, then
- * blurred until nothing but its average color is left. No pixel is read:
- * Google Books does not allow it.
- * In: the picture of the cover, and the height of the color in pixels.
- * Out: what shows the color. Effects: styles the picture.
+ * Makes a plain color from the edge of a cover: the edge is drawn as one
+ * column of pixels, halved again and again until a single one is left, its
+ * average color. That pixel is shown, never read: Google Books does not
+ * allow it. Safari turns a very wide CSS blur almost black, so none here.
+ * In: the picture of the cover, loaded. Out: what shows the color.
+ * Effects: none.
  */
-function edgeColor(image: HTMLImageElement, height: number): HTMLElement[] {
-  const wide = height * 0.65
-  const strip = document.createElement('div')
-  strip.style.cssText = `position:absolute;left:${-2 * height}px;top:${-1.5 * height}px;width:${4 * height}px;height:${4 * height}px;overflow:hidden;filter:blur(${0.8 * height}px)`
-  const stretch = (4 * height) / (wide * coverEdge.share)
-  image.style.cssText = `position:absolute;top:0;left:0;width:${wide}px;height:100%;transform-origin:0 0;transform:scaleX(${stretch});filter:${coverEdge.tone}`
-  strip.append(image)
+function edgeColor(image: HTMLImageElement): HTMLElement[] {
+  const shrink = (source: CanvasImageSource, width: number, height: number, tall: number) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1
+    canvas.height = tall
+    canvas.getContext('2d')?.drawImage(source, 0, 0, width, height, 0, 0, 1, tall)
+    return canvas
+  }
+  let color = shrink(image, Math.max(1, image.naturalWidth * coverEdge.share), image.naturalHeight, coverEdge.samples)
+  while (color.height > 1) {
+    color = shrink(color, 1, color.height, color.height / 2)
+  }
+  color.style.cssText = `position:absolute;top:0;left:0;width:100%;height:100%;filter:${coverEdge.tone}`
   const floor = document.createElement('div')
   floor.style.cssText = `position:absolute;inset:0;mix-blend-mode:lighten;background:${coverEdge.darkest}`
-  return [strip, floor]
+  return [color, floor]
 }
 
 /**
@@ -552,12 +559,12 @@ export function createBooks({ shelves, line }: Shelving, kit: BookKit, still: bo
       const size = { pixels: coverEdge.pixels, across: width + margin, height: height + margin }
       const tall = (size.pixels * size.height) / size.across
       const image = document.createElement('img')
-      image.alt = ''
-      const picture = pagePicture(size.pixels, tall, ...edgeColor(image, tall))
-      picture.style.willChange = 'transform' // the blur is computed only once
+      const picture = pagePicture(size.pixels, tall)
+      picture.style.willChange = 'transform' // the color is painted only once
       const plane = new THREE.Object3D()
       plane.position.z = curve * 0.7
       showPicture(image, picture, plane, size, () => {
+        picture.prepend(...edgeColor(image)) // under the light
         const { colors, surface } = facePictures(width, height, { ...cover, gilt: true }, gilding, (g, w, h) =>
           printSpine(g, w, h, title, book.authors[0], decor, ridges, ornate),
         )
